@@ -68,6 +68,8 @@ def test_the_build_bundle_lives_under_frontend_build():
     assert module.BUNDLE_OUTPUT == frontend / 'build' / 'backend'
     assert not (frontend / 'vendor').exists()
     assert not (frontend / 'scripts').exists()
-    package = json.loads((frontend / 'package.json').read_text(encoding='utf-8'))
+    package = json.loads((REPO / 'package.json').read_text(encoding='utf-8'))
     assert {'from': 'build/backend', 'to': 'backend'} in package['build']['extraResources']
+    frontend_package = json.loads((frontend / 'package.json').read_text(encoding='utf-8'))
+    assert 'build' not in frontend_package
     assert '/frontend/build/backend/' in (REPO / '.gitignore').read_text(encoding='utf-8')

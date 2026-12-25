@@ -1,5 +1,5 @@
 {
-  "name": "hx-edit-unbound",
+  "name": "HX Unbound Electron",
   "productName": "HX Edit Unbound",
   "version": "1.1.0",
   "description": "HX Edit Unbound desktop: the standalone Workbench editor in one self-contained Electron app.",
@@ -9,10 +9,7 @@
   "scripts": {
     "start": "electron .",
     "devtools": "electron . --devtools",
-    "test": "node --test test/*.test.js",
-    "bundle:backend": "python3 ../scripts/bundle-backend.py",
-    "dist:mac": "bash ../scripts/build-macos.sh",
-    "dist:win": "python ../scripts/build-windows.py"
+    "test": "node --test test/*.test.js"
   },
   "devDependencies": {
     "electron": "^45.8.2",
@@ -29,51 +26,6 @@
     },
     "node-gyp": {
       "tar": "^8.1.12"
-    }
-  },
-  "build": {
-    "appId": "com.hxeditunbound.desktop",
-    "productName": "HX Edit Unbound",
-    "artifactName": "HX-Edit-Unbound-${version}-${os}-${arch}.${ext}",
-    "directories": {
-      "output": "dist",
-      "buildResources": "build"
-    },
-    "afterPack": "../scripts/after-pack.js",
-    "files": [
-      "src/**/*",
-      "package.json"
-    ],
-    "extraResources": [
-      {
-        "from": "build/backend",
-        "to": "backend"
-      }
-    ],
-    "mac": {
-      "category": "public.app-category.music",
-      "target": [
-        "dmg",
-        "zip"
-      ],
-      "icon": "build/icon.icns",
-      "extendInfo": {
-        "LSMinimumSystemVersion": "11.0",
-        "NSHighResolutionCapable": true,
-        "NSMicrophoneUsageDescription": "HX Edit Unbound's Tuner listens to the audio input you pick (the microphone or the Helix USB input)."
-      }
-    },
-    "win": {
-      "target": [
-        "nsis"
-      ],
-      "icon": "build/icon.ico"
-    },
-    "nsis": {
-      "oneClick": false,
-      "allowToChangeInstallationDirectory": true,
-      "perMachine": false,
-      "differentialPackage": false
     }
   },
   "allowScripts": {

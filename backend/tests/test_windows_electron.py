@@ -21,7 +21,8 @@ def test_npm_dist_win_builds_the_runtime_then_the_electron_installer():
     package = json.loads((REPO / 'package.json').read_text(encoding='utf-8'))
     assert package['scripts']['dist:win'] == 'python scripts/build-windows.py'
     frontend_package = json.loads((FRONTEND / 'package.json').read_text(encoding='utf-8'))
-    assert frontend_package['scripts']['dist:win'] == 'python ../scripts/build-windows.py'
+    assert 'dist:win' not in frontend_package['scripts']
+    assert 'build' not in frontend_package
     script = (REPO / 'scripts' / 'build-windows.py').read_text(encoding='utf-8')
     assert 'FRONTEND / "node_modules"' in script
     assert 'bundle-backend.py' in script and '"--arch", "x64"' in script

@@ -31,14 +31,18 @@ test('root setup script installs the frontend with npm and backend requirements 
   assert.match(setupScript, /VENV = path\.join\(ROOT, '\.venv'\)/);
 });
 
-test('the build scripts live at the repository root and the frontend points at them', () => {
+test('the build scripts and build config live at the repository root', () => {
   for (const name of ['after-pack.js', 'build-macos.sh', 'build-windows.py', 'bundle-backend.py']) {
     assert.ok(fs.existsSync(path.join(ROOT, 'scripts', name)), name);
   }
   assert.equal(fs.existsSync(path.join(FRONTEND, 'scripts')), false);
-  assert.equal(frontendManifest.build.afterPack, '../scripts/after-pack.js');
-  assert.equal(frontendManifest.scripts['dist:mac'], 'bash ../scripts/build-macos.sh');
-  assert.equal(frontendManifest.scripts['dist:win'], 'python ../scripts/build-windows.py');
-  assert.equal(frontendManifest.scripts['bundle:backend'], 'python3 ../scripts/bundle-backend.py');
+  assert.equal(frontendManifest.build, undefined);
+  assert.deepEqual(Object.keys(frontendManifest.scripts).sort(), ['devtools', 'start', 'test']);
   assert.ok(fs.existsSync(path.join(FRONTEND, 'package-lock.json')));
+
+  const builderConfig = require(path.join(ROOT, 'electron-builder.config.cjs'));
+  assert.equal(builderConfig.appId, 'com.hxeditunbound.desktop');
+  assert.equal(typeof builderConfig.afterPack, 'function');
+  assert.deepEqual(builderConfig.extraResources, [{ from: 'build/backend', to: 'backend' }]);
+  assert.equal(manifest.build.appId, builderConfig.appId);
 });

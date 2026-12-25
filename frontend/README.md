@@ -29,6 +29,10 @@ backend keeps the offline demo session and the page's banner says why.
 | Bundler | `../scripts/bundle-backend.py` | builds `build/backend`: Python runtime, `backend/src` + `frontend/ui`, converter |
 | Packager | `../scripts/build-macos.sh`, `../scripts/build-windows.py`, `../scripts/after-pack.js` | `electron-builder` `.dmg` on macOS, the NSIS `.exe` on Windows (ad-hoc signed on macOS when no Developer ID is set) |
 
+The electron-builder settings now live in the root `package.json`, with `../electron-builder.config.cjs` supplying the
+`afterPack` function; this folder's manifest only keeps the app metadata, dependencies and Electron's local
+`start`/`devtools`/`test` scripts. Root commands are documented in [../README.md](../README.md).
+
 ### `build/backend` (packaged as `Contents/Resources/backend`)
 
 ```

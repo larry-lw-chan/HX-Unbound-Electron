@@ -45,4 +45,4 @@ cd "$FRONTEND"
 if [ ! -d node_modules ]; then
   npm install
 fi
-CSC_IDENTITY_AUTO_DISCOVERY=false npx electron-builder --mac dmg --"$ARCH"
+CSC_IDENTITY_AUTO_DISCOVERY=false npx electron-builder --config "$REPO/electron-builder.config.cjs" --mac dmg --"$ARCH"
