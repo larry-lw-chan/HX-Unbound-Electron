@@ -1,79 +1,94 @@
 # HX Edit Unbound — desktop app (Electron)
 
-The desktop app: the **Workbench** editor in its own window, with the app's own menus and file dialogs, and the Python
-backend beside it (`../backend`, one backend for Windows and macOS). This is the repository's frontend; `../backend`
-is everything it runs.
+The desktop app: the Workbench editor in its own window, its own menus and file dialogs, and the Python backend beside
+it (`../backend`; one backend for Windows and macOS). The packaged app carries a Python runtime, so a player needs
+nothing but the app and Line 6 HX Edit 3.82's catalog files. The same Electron app runs on both platforms.
 
-It carries a Python runtime of its own, so a player needs nothing but the app and Line 6 HX Edit 3.82. The same
-Electron app runs on macOS and Windows.
+The app starts its backend with `--live`. With HX Edit closed and a Helix Floor on USB, the Workbench shows the unit's
+preset and writes edits to its edit buffer (`../backend/src/floor_live.py`, over `floor_usb.py` and `helix_blob.py`).
+With HX Edit running (it holds the same USB interface) or no unit answering, the backend keeps the offline demo
+session and the page's banner says why.
 
-The Workbench is **live over USB**: the app starts its backend with `--live`, so with HX Edit closed the editor shows the
-preset that is on the Helix and writes the edits to the unit's edit buffer (`../backend/src/floor_live.py`, over
-`floor_usb.py` and `helix_blob.py`). With HX Edit running (it holds the same USB interface) or no Helix on USB, the
-backend keeps the offline demo session and the page's banner says why.
+## Session boundary
+
+The Electron app currently has two useful sessions and they do not offer the same commands:
+
+| | Live USB (`LiveSession`) | Offline demo (`DemoSession`) |
+|---|---|---|
+| Edit the loaded preset (parameters, bypass, snapshots, tempo, routing, models, add/remove/move, undo/redo) | Yes, in the unit's edit buffer | Yes, in memory |
+| Save to a stored preset | Yes, after confirmation (flash write) | No |
+| NAM capture library / IR slots | Not read or written | In-memory sample library; `.nam` import and conversion when possible |
+| Controller/footswitch assignments | No | Yes, in memory |
+| `.hlx`/`.hls`/`.hlb` and preset JSON import/export | No | Yes, in memory/conservative |
+| TONE3000 browser, Levels, optimization/A-B, art-pack send | Not wired | Not wired |
+
+The larger library/levels/optimization modules remain in `../backend/src` and have tests, but the Electron sessions do
+not expose them. Do not describe a control's presence as proof that its command works. See
+[../docs/FLOOR-WORKFLOW.md](../docs/FLOOR-WORKFLOW.md) and the [manual](../docs/guide/manual-en.html).
+
+One Electron-specific override matters to users: `src/preload.js` intercepts clicks on the top-bar `#save` button in
+the capture phase and invokes `hx:save-preset`, which exports preset JSON. That is also what the File menu's
+Ctrl/⌘+S does. The backend's confirmed `save` ask (the live flash write) is reached from the **Save** control in the
+**Presets** view and from **Save, then load**; do not document the top-bar button as a flash save.
 
 ## What is inside
 
 | Part | Where | What it does |
 |---|---|---|
-| Electron main process | `src/main.js` | the window, the menus, the backend child process and the TONE3000 key window |
-| Renderer server and API proxy | `src/app-protocol.js` | serves `hxapp://app/` from `src/renderer/`, the generated boot config, and proxies `/api/*` and `/assets/*` to the Python backend |
-| Preload | `src/preload.js`, `src/bridge.js` | is the page's only host: `window.hxWebview` over the backend's HTTP API, `choose` requests to the app's dialogs |
-| Library and files | `src/library.js` | the app's dialogs and uploads/downloads: NAM captures and folders, pictures (resized to 256 px), preset JSON, HLX/HLS/HLB, captures |
-| Backend supervisor | `src/backend.js` | starts `workbench_demo.py`, reads its ready line, stops it cleanly |
-| Paths and runtimes | `src/paths.js` | finds the backend, the Python runtime and HX Edit 3.82's `res` folder (checkout and packaged) |
-| TONE3000 key | `src/live.js` | the saved TONE3000 Publishable Key file |
-| Live Workbench over USB | `../backend/src/floor_live.py` | `workbench_demo.py --live`: the Helix's own preset in the editor (HX Edit must be closed) |
-| Pages and their pictures | `src/renderer/` | `workbench.html`, `focus_view.html`, their JavaScript and styles, and the image folders under `src/renderer/images/`; Electron's app protocol serves them. Python reads the pictures and metadata through `../backend/src/ui_assets.py`. The Workbench reads `/api/boot.js` before its script to choose its demo or live wording and controls. |
-| Menus | `src/menu.js` | File (library files, preset JSON, HLS), Workbench (Tuner, TONE3000 key, demo preset), View, Window, Help |
-| TONE3000 key window | `src/key.html`, `src/key-preload.js` | save or remove the Publishable Key; a saved key is never shown again |
-| Bundler | `../scripts/bundle-backend.py` | builds `build/backend`: Python runtime, `backend/src`, converter; the renderer is packaged by Electron |
-| Packager | `../scripts/build-macos.sh`, `../scripts/build-windows.py`, `../scripts/after-pack.js` | `electron-builder` `.dmg` on macOS, the NSIS `.exe` on Windows (ad-hoc signed on macOS when no Developer ID is set) |
-| Legacy HX Edit views | `src/renderer/legacy/` | Old injection-only pages kept for their guard tests; never loaded by the app and excluded from Electron packaging. `src/renderer/library_card.html` is still the Python library template. |
+| Electron main process | `src/main.js` | The window, menus, backend child process, file dialogs and TONE3000 key window |
+| Renderer server and API proxy | `src/app-protocol.js` | Serves `hxapp://app/` from `src/renderer/`, the generated boot config, and proxies `/api/*` and `/assets/*` to Python |
+| Preload | `src/preload.js`, `src/bridge.js` | The page's only host (`window.hxWebview` via `contextBridge`), the backend's HTTP API and the app dialogs |
+| Library and files | `src/library.js` | App dialogs and uploads/downloads: NAM captures and folders, pictures, preset JSON, HLX/HLS/HLB, capture export |
+| Backend supervisor | `src/backend.js` | Starts `workbench_demo.py`, reads its ready line, stops it cleanly |
+| Paths and runtimes | `src/paths.js` | Finds the backend, the Python runtime and HX Edit 3.82's `res` folder (checkout and packaged) |
+| TONE3000 key | `src/live.js` | The saved TONE3000 Publishable Key file |
+| Live Workbench over USB | `../backend/src/floor_live.py` | The Helix's own preset in the editor (HX Edit must be closed) |
+| Pages and pictures | `src/renderer/` | `workbench.html`, `focus_view.html`, their JavaScript/styles and `images/`; Electron serves them. Python reads pictures/metadata through `../backend/src/ui_assets.py` |
+| Menus | `src/menu.js` | File (library files, preset JSON, HLS, Reload From Helix Floor), Edit, Workbench (Tuner, TONE3000 key, demo preset), View, Window, Help |
+| TONE3000 key window | `src/key.html`, `src/key-preload.js` | Save or remove the Publishable Key; a saved key is never shown again |
+| Bundler | `../scripts/bundle-backend.py` | Builds `build/backend`: Python runtime, backend `src`, converter files, optional art |
+| Packager | `../scripts/build-macos.sh`, `../scripts/build-windows.py`, `../scripts/after-pack.js` | electron-builder `.dmg` on macOS and the NSIS `.exe` on Windows (ad-hoc signed on macOS when no Developer ID is set) |
+| Legacy HX Edit views | `src/renderer/legacy/` | Old injection-only pages kept for guard tests; never loaded by the app and excluded from Electron packaging. `src/renderer/library_card.html` is still the Python library template. |
 
-The electron-builder settings now live in the root `package.json`, with `../electron-builder.config.cjs` supplying the
-`afterPack` function; this folder's manifest only keeps the app metadata, dependencies and Electron's local
+The electron-builder settings live in the root `package.json`, with `../electron-builder.config.cjs` supplying the
+`afterPack` function. This folder's manifest only keeps the app metadata, dependencies and electron's local
 `start`/`devtools`/`test` scripts. Root commands are documented in [../README.md](../README.md).
 
 ### `build/backend` (packaged as `Contents/Resources/backend`)
 
 ```
 build/backend/
-  runtime/           python-build-standalone 3.13.7 (installed with uv) + msgpack, Pillow, pyusb (libusb-package on
-                     Windows); bin/python3.13 on macOS, python.exe on Windows
-  src/               backend/src: the Python modules only (workbench_demo.py, focus_view.py, …)
-  lib/               the 9 bundled NAM converter files: workbench_demo.py looks in lib/ (beside src/)
+  runtime/           python-build-standalone 3.13.7 (installed with uv) + msgpack, Pillow, pyusb
+                     (libusb-package on Windows); bin/python3.13 on macOS, python.exe on Windows
+  src/               backend/src: the Python modules only (workbench_demo.py, floor_live.py, …)
+  lib/               the 9 bundled NAM converter files; workbench_demo.py looks in lib/ beside src/
   art/               optional picture pack (--with-art)
   manifest.json      what the bundle holds
 ```
 
 ## Run it from a checkout
 
-From the repository root, `npm install` installs the frontend's npm packages into `frontend/node_modules/` and the
-backend's Python development requirements into the project `.venv` (`npm run setup` does the same explicitly). Then
-start the app from the root:
+From the repository root, `npm install` installs the frontend npm packages into `frontend/node_modules/` and the
+backend's development requirements into the project `.venv` (`npm run setup` does the same explicitly). Then:
 
 ```bash
 npm start
 ```
 
-In a checkout the app uses, in order:
+In a checkout the app uses:
 
-* the backend sources in `../backend` — the live Python files, always (`backend/src`); the copy inside
-  `frontend/build/backend` is only for the packaged app (set `HX_EDIT_UNBOUND_BACKEND="$PWD/frontend/build/backend"` to
-  run that bundled layout on purpose);
-* the renderer in `src/renderer/` — Electron serves it at `hxapp://app/`; Python reads its pictures and metadata
-  through `backend/src/ui_assets.py`. In a packaged app Electron's `asarUnpack` makes the renderer a real path under
-  `Resources/app.asar.unpacked/src/renderer` and passes it to Python;
-* the Python in `build/backend/runtime` if bundled, else a `.venv` in the project or in an existing install, else
-  `python3` on the PATH — each checked for `msgpack` and `Pillow`;
-* HX Edit 3.82's `res` folder (`/Applications/Line6/HX Edit.app/Contents/Resources` and the usual places); if it is
-  not there the app asks for it once and remembers the answer in `~/Library/Application Support/HX Edit Unbound/desktop.json`.
-  HX Edit Unbound itself only needs that folder — HX Edit does not have to run.
+* the backend sources in `../backend` — the live Python files, always (`backend/src`). The copy inside
+  `frontend/build/backend` is only for the packaged app; set `HX_EDIT_UNBOUND_BACKEND="$PWD/frontend/build/backend"`
+  to run that bundled layout on purpose.
+* the renderer in `src/renderer/` — Electron serves it at `hxapp://app/`. In a packaged app Electron's `asarUnpack`
+  makes the renderer a real path under `Resources/app.asar.unpacked/src/renderer` and passes it to Python.
+* the Python in `build/backend/runtime` if bundled, else a `.venv` in the project or an existing install, else
+  `python3`/`python` on `PATH` — each checked for `msgpack` and `Pillow`.
+* HX Edit 3.82's `res` folder (usual locations, or a remembered choice); if it is not there the app asks for it once
+  and remembers the answer in `~/Library/Application Support/HX Edit Unbound/desktop.json`.
 
-The root `npm install` creates `.venv` with the backend requirements. On a Mac whose `python3` has no
-`msgpack`/`Pillow`, either `brew install python@3.13` then rerun `npm install` from the repository root, or point
-the app at a Python of your own:
+The root `npm install` creates `.venv` with the backend requirements. If a Mac's `python3` has no `msgpack`/`Pillow`,
+`brew install python@3.13` then rerun `npm install`, or point the app at a Python of your own:
 
 ```bash
 HX_EDIT_UNBOUND_PYTHON=/path/to/python3 npm start
@@ -83,24 +98,25 @@ HX_EDIT_UNBOUND_PYTHON=/path/to/python3 npm start
 
 | Environment variable | Effect |
 |---|---|
-| `HX_EDIT_UNBOUND_PYTHON` | the Python to run the backend with (tried first) |
+| `HX_EDIT_UNBOUND_PYTHON` | The Python to run the backend with (tried first) |
 | `HX_EDIT_UNBOUND_RESOURCES` | HX Edit 3.82's `res` folder (wins over the saved choice) |
-| `HX_EDIT_UNBOUND_BACKEND` | the backend folder to use (instead of `backend/` in a checkout, or the packaged `backend/`) |
+| `HX_EDIT_UNBOUND_BACKEND` | The backend folder to use (instead of `backend/` in a checkout, or the packaged `backend/`) |
 | `HX_EDIT_UNBOUND_DEVTOOLS=1` | View → Developer Tools and Reload in a packaged build |
 
 ## Tests
 
 ```bash
-cd frontend  && npm test                    # node:test: paths, backend, bridge, live, menus, and a real backend smoke test
-cd .. && .venv/bin/python -m pytest -q       # the backend's API, catalog, session, asset and packaging tests
+cd frontend  && npm test                    # node:test: paths, backend, bridge, live, menus, protocol, real backend smoke
+cd .. && .venv/bin/python -m pytest -q       # backend API, catalog, sessions, assets and packaging tests
 ```
 
-The smoke test starts `workbench_demo.py` and speaks to it over HTTP; it is skipped when this machine has no
-Python with `msgpack`/`Pillow` or no HX Edit 3.82 `res` folder.
+The smoke test starts `workbench_demo.py` and speaks to it over HTTP; it is skipped when this machine has no Python
+with `msgpack`/`Pillow` or no HX Edit 3.82 `res` folder.
 
-Pushing a `v*` tag (for example `v1.2.0`) runs `.github/workflows/release.yml`, which calls the macOS and Windows
-build workflows and publishes one `.dmg` (macOS) and one `.exe` (Windows) on the GitHub Release. The two build
-workflows can still be run by hand from the Actions tab.
+At this checkout the suites report 53 Node tests passing and 399 Python tests passed with 23 skipped on the
+development Mac. Pushing a `v*` tag runs `.github/workflows/release.yml`, which calls the macOS and Windows build
+workflows and publishes the `.dmg` and `.exe` on the GitHub Release. The two build workflows can also be run by hand
+from the Actions tab.
 
 ## Build the self-contained macOS app
 
@@ -110,14 +126,14 @@ bash scripts/build-macos.sh
 
 It bundles the backend and its Python runtime into `frontend/build/backend`, then writes
 `frontend/dist/HX-Edit-Unbound-<version>-mac-<arch>.dmg` (the `.app` also stays in `frontend/dist/mac-<arch>/`).
-Run it on the Mac whose architecture the app is for (`arm64` on Apple Silicon, `x64` on Intel; `HX_UNBOUND_ARCH=…`
-names it explicitly). Options pass through to the bundler: `--skip-runtime`, `--with-art`.
+Run it on the Mac whose architecture the app is for (`arm64` or `x64`; `HX_UNBOUND_ARCH=…` names it explicitly).
+Options pass through to the bundler: `--skip-runtime`, `--with-art`. Rebuilding deletes managed files in
+`frontend/build/backend`, so `--skip-runtime` wipes a runtime earlier runs bundled.
 
 Needs:
 
 * **macOS 11 or newer**, Node 22 or newer and npm (`npm install` at the repository root happens on the first build);
-* **uv** for the Python runtime (`curl -LsSf https://astral.sh/uv/install.sh | sh`) — it installs
-  python-build-standalone, the runtime the app carries;
+* **uv** for the Python runtime (`curl -LsSf https://astral.sh/uv/install.sh | sh`);
 * Xcode command line tools (`codesign`) for the ad-hoc signing step;
 * network access the first time (runtime, wheels, electron-builder's tools).
 
@@ -133,8 +149,8 @@ player's own step for distribution.
 `npm audit` reports nothing: `electron-builder@26.18.0` (and its `app-builder-lib`, `dmg-builder`,
 `electron-builder-squirrel-windows`, `@electron/universal`, `node-gyp`) still asks for `minimatch@^9|^10`,
 `semver@~7.7.3` and `tar@^7`, whose patched releases only exist in newer majors (`minimatch@11.0.8+`, `semver@7.8.6`,
-`tar@8.1+`). `overrides` in `frontend/package.json` pins those three to the patched versions; all three keep the APIs used
-(`minimatch`, `Minimatch`, `tar.extract`, `tar.create`, the `semver` 7 API), and a full `bash scripts/build-macos.sh`
+`tar@8.1+`). `overrides` in `frontend/package.json` pins those three to the patched versions; all three keep the APIs
+used (`minimatch`, `Minimatch`, `tar.extract`, `tar.create`, the `semver` 7 API), and a full `bash scripts/build-macos.sh`
 runs with them. When electron-builder's own ranges move to patched versions, the `overrides` block can be dropped —
 `npm audit` will say so.
 
@@ -142,7 +158,7 @@ runs with them. When electron-builder's own ranges move to patched versions, the
 
 **Workbench → TONE3000 Publishable Key…** saves the key to
 `~/Library/Application Support/HX Edit NAM/tone3000-publishable-key`, or removes it. Only `t3k_pub_…` keys are
-accepted, and a saved key is never shown again.
+accepted, and a saved key is never shown again. The current app has no TONE3000 browser to use the key.
 
 ## Windows
 
@@ -156,17 +172,17 @@ npm run dist:win            # bundles the Windows runtime, then electron-builder
 
 It needs Windows x64, Node.js 22+, npm, uv and a Python 3.10+ to run the bundler (`scripts/build-windows.py`, which
 calls `bundle-backend.py --arch x64`). The result is `frontend\dist\HX-Edit-Unbound-<version>-win-x64.exe`.
-`bundle-backend.py --skip-runtime` still exists for a build that uses a Python already on the machine (`py`/`python`,
-or a `.venv` beside `frontend\` or `backend\`, with `msgpack` and `Pillow`). The app looks for HX Edit's `res` folder
-in `%ProgramFiles%\Line6\HX Edit\res` or `%LOCALAPPDATA%\HX Edit NAM`; the live Workbench over USB uses the
-`libusb-package` DLL bundled beside it.
+`bundle-backend.py --skip-runtime` still exists for a build that uses a Python already on the machine. The live
+Workbench over USB uses the `libusb-package` DLL bundled beside the app.
 
 ## Where things are kept
 
 * `~/Library/Application Support/HX Edit Unbound/` — the app's own `desktop.json` (saved `res` folder) and
-  `logs/desktop.log` (backend output, start-up details). `%APPDATA%\HX Edit Unbound\` on Windows.
-* `~/Library/Application Support/HX Edit NAM/` — the Python side's data (settings, library, TONE3000 key), the same
-  folder the macOS scripts use. `%LOCALAPPDATA%\HX Edit NAM\` on Windows.
+  `logs/desktop.log` (backend output, startup details). `%APPDATA%\HX Edit Unbound\` on Windows.
+* `~/Library/Application Support/HX Edit NAM/` — the Python side's data folder; in this build the app writes the
+  TONE3000 Publishable Key there. `%LOCALAPPDATA%\HX Edit NAM\` on Windows.
+
+The demo capture library and demo edits are in memory and are not written to either folder.
 
 ## How it talks to the page
 
@@ -184,6 +200,6 @@ and stops by itself when its stdin closes — so it cannot outlive the app. It s
 assets; Electron's `app-protocol.js` serves the static Workbench and Focus pages and the generated `/api/boot.js`.
 
 **Editor | Focus** in the Workbench's top bar opens the **Focus view** (`/focus`): Focus Mode's own page
-(`focus_view.html`) in the same window and the same session — the preset, the block you picked and the undo history are
-the same, and its **Editor** button comes back. The backend answers those two asks (`menu` `focus`, `exit`) with
+(`focus_view.html`) in the same window and the same session — the preset, the block you picked and the undo history
+are the same, and its **Editor** button comes back. The backend answers those asks (`menu` `focus`, `exit`) with
 `{type: "demoNavigate", href}` and the bridge moves the window there.

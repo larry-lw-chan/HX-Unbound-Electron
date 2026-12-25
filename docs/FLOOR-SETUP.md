@@ -1,91 +1,96 @@
-# Setup
+# Connecting a Helix Floor
 
-Updated November 26, 2026.
+HX Edit Unbound is a **standalone** desktop app. It is not a launcher for HX Edit and does not inject into it. The
+only thing it takes from Line 6 HX Edit is its installed data:
 
-> **Legacy — the previous script-based Windows app.** Windows now runs the Electron app: see
-> [README-WINDOWS.md](README-WINDOWS.md). This page and its `setup.ps1` / `start.ps1` commands are kept for reference
-> and no longer describe the app in this repository.
+- the model catalog (`HelixModelDefs.bin`, `HX_ModelCatalog.bin`, `HelixControls.json`, `Helix.sym`);
+- on macOS, HX Edit's `libusb-1.0.0.dylib`, used for the USB link;
+- on Windows, the Line 6 USB driver installed with HX Edit.
 
-## What you need
+You do not need to start HX Edit at any point. In fact you must not have it open while HX Edit Unbound uses the USB
+interface.
 
-| | |
+## 1. What you need
+
+| Component | What is required |
 |---|---|
-| Computer | Windows 10 or 11, 64-bit |
-| HX Edit | The official **HX Edit 3.82** with its Line 6 driver, installed in its usual folder (`C:\Program Files (x86)\Line6\HX Edit`) |
-| Python | 3.10 or newer, 64-bit ([python.org](https://www.python.org/downloads/windows/); tick "Add python.exe to PATH" or keep the `py` launcher) |
-| Git | [git-scm.com](https://git-scm.com/download/win) |
-| WebView2 Runtime | Already part of Windows 11; on Windows 10 it comes with Microsoft Edge |
-| Helix Floor | [HX Unbound Floor](https://github.com/Suddl3/hx-unbound-floor) firmware for anything with NAM; see [Firmware](README-WINDOWS.md#firmware) |
-| Optional | A [TONE3000](https://www.tone3000.com) account and its **Publishable Key** (TONE3000 → Settings → API Keys) for the TONE3000 browser |
+| Desktop app | HX Edit Unbound for macOS or Windows, from the project's Releases page |
+| HX Edit | Official Line 6 HX Edit **3.82** installed. HX Edit itself stays closed. |
+| Helix | A Helix Floor connected by USB |
+| Firmware | [HX Unbound Floor](https://github.com/Suddl3/hx-unbound-floor) for NAM blocks and their declared DSP costs |
+| Optional | A TONE3000 Publishable Key, if you want to store one from the Workbench menu |
 
-HX Edit itself is never copied into this repository or changed: every launch makes its own working copy from your installed HX Edit.
+The code also recognises a Helix LT USB product ID. This build has been tested against a Helix Floor; other units
+and other firmware builds have not been validated. Do not flash another unit's firmware.
 
-## Install
+## 2. Install the pieces
 
-In a folder of your choice:
+1. Install **HX Edit 3.82** in its usual folder:
+   - macOS: `/Applications/Line6/HX Edit.app`
+   - Windows: `C:\Program Files (x86)\Line6\HX Edit`
+2. Install **HX Edit Unbound** (`.dmg` on macOS, NSIS `.exe` on Windows).
+3. Start HX Edit Unbound once and let it find (or ask you to select) HX Edit's `res` folder. This is remembered in
+   the app's `desktop.json`.
+4. On macOS, confirm that `HX Edit.app/Contents/MacOS/libusb-1.0.0.dylib` exists; it comes with HX Edit 3.82. On
+   Windows, confirm the Line 6 USB driver is installed.
 
-```powershell
-git clone https://github.com/Suddl3/hx-edit-unbound.git
-cd hx-edit-unbound\packaging\windows
-.\setup.ps1
+## 3. Firmware
+
+Firmware is **not** included with HX Edit Unbound. HX Unbound Floor is a separate community project. Follow its
+installation and recovery instructions, and use the firmware build that matches your unit. Flashing modified
+firmware is at your own risk.
+
+The app asks the unit which NAM blocks it provides (the HX Unbound identify command `0x4f`). A firmware that answers
+that query lets the app offer the NAM block identifiers and costs the firmware declares. The current app also knows
+the four HX Unbound Floor NAM block IDs. Without compatible firmware the Workbench can still edit ordinary Helix
+models, but NAM editing is not available.
+
+The catalog read from HX Edit 3.82 still supplies the stock model definitions; HX Unbound Floor supplies the NAM
+blocks. This is why both are needed for the intended setup.
+
+## 4. Start a live session
+
+1. Quit **HX Edit** completely. It holds the Helix USB interface while it runs.
+2. Connect the Floor by USB and switch it on.
+3. Start **HX Edit Unbound**.
+
+The app always starts its backend in live mode. With the unit reachable it opens the preset that is on the Floor and
+the banner at the top of the Workbench shows something like:
+
+```
+LIVE · Helix Floor · setlist 1 · preset 1 · US Double Nrm
 ```
 
-`setup.ps1` checks Windows, HX Edit 3.82, Python and Git, and says plainly what is missing. Then it:
+If no unit answers, or HX Edit has the interface, the app keeps the in-memory demo preset and the banner states the
+reason. Close HX Edit and restart HX Edit Unbound to try again.
 
-1. puts the converter ([andreidevs/helix-lt-nam](https://github.com/andreidevs/helix-lt-nam) at a fixed commit) in `lib\`;
-2. puts the Floor tools (`hx-unbound-floor`) in `lib\` beside it and updates them when they are older than this editor;
-3. makes the Python environment (`backend\.venv`) with the packages the editor needs;
-4. offers the art pack: the sharper gear pictures and scenes (about 210 MB, from [this release](https://github.com/Suddl3/hx-edit-unbound/releases/tag/gear-art-2026-11-22)), unzipped into `backend\art\`;
-5. asks once for your TONE3000 Publishable Key (it starts with `t3k_pub_`; never paste a Secret Key). Press Enter to skip.
+While the Workbench is live, a five-second status check reads the unit's current preset and edit buffer. A preset
+switch, a knob move or another edit made on the Floor is then adopted by the page. Edits made in the app go to the
+edit buffer; the stored preset changes only when you use the **Presets** view's **Save** and confirm the flash write.
+The top-bar Save button in this Electron build runs preset-JSON export instead.
 
-Run it again any time: it skips what is done. Options: `-Art yes|no`, `-Key <key>|skip`.
+## 5. Good to know
 
-If Windows says running scripts is disabled: `powershell -ExecutionPolicy Bypass -File .\setup.ps1`.
+- **Save is a flash write.** The app asks before saving to the preset's stored slot. Undo in the Workbench does not
+  undo a saved preset.
+- **The live session edits the unit, not a file.** The current live session has no NAM/IR slot management, no
+  controller assignment and no library writes. Those actions belong to the offline demo session in this build.
+- **Close HX Edit before the app, not after.** Both programs use the same USB interface on interface 0.
+- **Logs and the remembered catalog folder** are under `~/Library/Application Support/HX Edit Unbound/` on macOS and
+  `%APPDATA%\HX Edit Unbound\` on Windows.
+- **Developer builds** can override the catalog folder with `HX_EDIT_UNBOUND_RESOURCES` and the Python interpreter
+  with `HX_EDIT_UNBOUND_PYTHON`. The normal packaged app bundles its own Python.
 
-## Start
+## 6. If the live session does not open
 
-Close any other HX Edit, then:
-
-```powershell
-.\start.ps1
-```
-
-The first launch opens the Workbench. The first time you open the Library, every occupied User IR slot on the Floor is read back once (about half a second each); later launches skip slots whose name has not changed. A capture that is on the Floor but not yet in this PC's library shows as "IR slot n" until you import its `.nam` file.
-
-TONE3000 opens at its sign-in page the first time: sign in with your own TONE3000 account.
-
-## Update
-
-Close HX Edit Unbound, then in `packaging\windows`:
-
-```powershell
-git pull
-.\setup.ps1
-.\start.ps1
-```
-
-Coming from an older clone (folder `hx-edit-nam`, or the `floor` / `floor-navigation` branches): `git remote set-url origin https://github.com/Suddl3/hx-edit-unbound.git`, `git fetch`, `git checkout main`, then the three lines above. Your library and settings in `%LOCALAPPDATA%\HX Edit NAM` are kept.
-
-## Good to know
-
-- **User IR 128 is the preview slot.** A preview puts the tone there and takes it away again. Do not keep an IR of your own there.
-- Your captures, recordings and settings live in `%LOCALAPPDATA%\HX Edit NAM` (the library in `NAM Library`, with `catalog.json`). Copy that folder to move your library to another PC.
-- A Floor slot used by the open preset cannot be cleared until you leave the preset (Clear is greyed out, "Used by: This preset").
-- Without the art pack the editor uses the smaller pictures kept in git (up to 256 px). Folders named in `settings.json` (`"focusArt": {"models", "captures", "scenes"}`) come before `art\`.
-- The TONE3000 key is saved in `%LOCALAPPDATA%\HX Edit NAM\tone3000-publishable-key`. The `T3K_PUBLISHABLE_KEY` environment variable, if set, wins.
-- Stock HX Edit's export/backup has omitted NAM data before. Keep your own copies of NAM presets.
-- **Lighter versions and Hear need the training tools**, downloaded the first time you use them: the editor asks first. They are PyTorch (CPU) and Neural Amp Modeler in `%LOCALAPPDATA%\HX Edit NAM\train-venv` (about 1.4 GB, pinned in `requirements-train.txt`) and helix-lt-nam's helper scripts in `helix-lt-nam-fit` next to the converter. **Remove the training tools** in the Make a lighter version window frees the space. Set `HX_EDIT_NO_OPTIMIZE=1` to hide both features.
-
-## Without the scripts
-
-`start.ps1` runs: `backend\.venv\Scripts\pythonw.exe backend\src\start-hx-edit-nam.pyw --unbound` (`--unbound` = `--floor-reference --navigation --nam-category`). The older command lines still work. The converter must sit in the repository's `lib\` folder as `helix-lt-nam` (the editor's `backend\src` looks in `lib\` one and two folders up).
-
-## Versions
-
-| Component | This release |
+| Message / symptom | What to check |
 |---|---|
-| Floor firmware | HX Unbound Floor's NAM A2 Lite block (HD2_AmpNAMLite, id 380) on Helix Floor 3.80.0 |
-| Desktop | Windows HX Edit 3.82 (`HX Edit.exe` SHA-256 `f7faac4996164f9039c9ae3ca8d85cd135c5bceae8a511c8921a1244046cab66`) |
-| Converter | andreidevs/helix-lt-nam at `c94834768546393420692794fdbb27c9cc31d718` (tools only; never flash LT firmware onto a Floor) |
-| Python packages | frida 17.5.2, msgpack 1.2.4, numpy, sounddevice 0.5.6, soundfile 0.14.0 |
-| Training tools (first use) | `requirements-train.txt` (torch 2.15.0 CPU, neural-amp-modeler 0.13.0); helper scripts andreidevs/helix-lt-nam at `9688e64debf3d667a98ad6cb438346255fc4b0fe` |
+| The banner says HX Edit is holding the interface | Quit HX Edit (including its tray/agent process) and restart HX Edit Unbound |
+| No unit found | Check USB, the Line 6 driver on Windows, and the cable/port |
+| macOS reports a missing libusb | Reinstall HX Edit 3.82; the app looks beside the selected `res` folder for `Contents/MacOS/libusb-1.0.0.dylib` |
+| Windows mentions `pyusb` or `libusb` | Use the bundled build, which includes `libusb-package`; for a checkout run `npm install` again |
+| The catalog is reported missing | Point the app at the folder containing the three catalog files, or set `HX_EDIT_UNBOUND_RESOURCES` |
+| The app exits at startup | Read the last lines of `logs/desktop.log` in the app's data folder |
+
+More detail on which live actions are implemented is in [FLOOR-WORKFLOW.md](FLOOR-WORKFLOW.md). Installation and the
+full UI are covered in the [English manual](guide/manual-en.html) and [French manual](guide/manual-fr.html).

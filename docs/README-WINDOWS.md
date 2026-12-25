@@ -1,66 +1,103 @@
 # HX Edit Unbound on Windows
 
-The Windows app is the same Electron desktop app as the macOS one: the **Workbench** editor in its own window, with
-the app's menus and file dialogs, the Python backend beside it and its own Python runtime. Nothing else is needed
-except Line 6 HX Edit 3.82.
+HX Edit Unbound is the same standalone Electron desktop app as on macOS. It carries its own Python backend and
+Windows Python runtime, so a player needs no Python, Node.js, browser or terminal. Line 6 HX Edit 3.82 is needed as a
+**data source** for its local model catalog and (for live USB) its driver; HX Edit is never started or patched.
+
+## Requirements
+
+| | |
+|---|---|
+| Windows | 64-bit Windows 10 or 11 |
+| HX Edit | Official Line 6 **HX Edit 3.82**, normally in `C:\Program Files (x86)\Line6\HX Edit` |
+| Helix | A Helix Floor with the [HX Unbound Floor](https://github.com/Suddl3/hx-unbound-floor) firmware for NAM editing and live USB |
+| Driver | The Line 6 USB driver installed by HX Edit (needed for live USB) |
+| Optional | A TONE3000 account and its **Publishable Key** (`t3k_pub_…`) |
+
+The code recognises Helix Floor and Helix LT USB product IDs. No hardware is required to open the offline demo.
 
 ## Install
 
-1. Install official **Line 6 HX Edit 3.82** (with its Line 6 USB driver) in its usual folder
-   (`C:\Program Files (x86)\Line6\HX Edit`).
-2. Take `HX-Edit-Unbound-<version>-win-x64.exe` (the NSIS installer) from the **Releases** tab and run it. A build
-   without a code-signing certificate may show Windows' "protected your PC" prompt: **More info → Run anyway**.
-3. Start **HX Edit Unbound** from the Start menu.
+1. Install official Line 6 **HX Edit 3.82** (with its Line 6 USB driver).
+2. Download `HX-Edit-Unbound-<version>-win-x64.exe` from the project's **Releases** page and run the NSIS installer.
+3. An unsigned build may trigger Windows SmartScreen: choose **More info → Run anyway**.
+4. Start **HX Edit Unbound** from the Start menu.
 
-The first launch looks for HX Edit 3.82's `res` folder by itself (`C:\Program Files (x86)\Line6\HX Edit\res` or
-`%ProgramFiles%\Line6\HX Edit\res`); if it is somewhere else the app asks once and remembers it.
+On first launch the app searches the usual HX Edit folders for the `res` directory. If it cannot find it, it asks
+you to select the folder (you may select `HX Edit`, its folder, or `res`). The answer is remembered in the app's
+`desktop.json`.
 
-### Build the app from a checkout
+## Use
 
-On Windows x64 with Node.js 22+, npm, uv and Python 3.10+ (which runs the bundler):
+- With **no Helix connected**, the Workbench opens an in-memory demo preset. Its banner says that it is the offline
+  demo.
+- With a **Helix Floor connected on USB**, close HX Edit first and start HX Edit Unbound. The banner should say
+  `LIVE` and name the unit and loaded preset. Edits then go to the Floor's edit buffer; the **Presets view's Save**
+  is the separately confirmed flash write. The top-bar **Save** button and Ctrl+S export preset JSON in this build.
+- With HX Edit running, the app cannot open the same USB interface. It falls back to the demo and the banner
+  explains why. Quit HX Edit and restart HX Edit Unbound to try again.
+- **Editor | Focus** switches to the Focus view, a larger view of the selected block. The Focus view shares the
+  preset, selection and undo state with the Workbench; its **Editor** button returns.
+- The **Tuner** button (Workbench → Tuner, or Ctrl+T) listens to an audio input. Choose the Helix USB audio input in
+  the tuner when it is offered.
+
+The full controls, current limitations and data locations are in the [English manual](guide/manual-en.html) or
+[French manual](guide/manual-fr.html). The live-session boundary is in [FLOOR-WORKFLOW.md](FLOOR-WORKFLOW.md).
+
+Windows live USB uses the bundled `pyusb` and the `libusb-package` DLL. If those are missing, the app can still run
+the offline demo but cannot edit a connected Floor.
+
+## Build from a checkout
+
+Requirements on the build machine: Windows x64, Node.js 22 or newer, npm, `uv`, and Python 3.10+ to run the bundler.
 
 ```powershell
-npm install                 # from the repository root: frontend + backend dependencies
-npm run dist:win
+npm install                 # frontend npm packages + backend dev requirements into .venv
+npm start                   # run the Electron app
+npm test                    # frontend node --test suite
+.venv\Scripts\python.exe -m pytest -q
+npm run dist:win            # bundle Windows runtime + build the NSIS installer
 ```
 
-This bundles the backend with its own Windows Python runtime and writes
-`frontend\dist\HX-Edit-Unbound-<version>-win-x64.exe`. `bundle-backend.py --skip-runtime` still exists for a build
-that uses a Python already on the machine. Details and options are in [frontend/README.md](../frontend/README.md).
-The same build runs in CI (`.github/workflows/build-windows.yml`). The app is a standalone Electron app: it does not start or inject into
-HX Edit.
+The result is `frontend\dist\HX-Edit-Unbound-<version>-win-x64.exe`. `python scripts\build-windows.py` runs the same
+steps with extra arguments passed to the backend bundler. `--skip-runtime` keeps a smaller bundle that uses a Python
+already on the machine; rebuilding the bundle first deletes managed files in `frontend\build\backend`, so
+`--skip-runtime` also removes a runtime from an earlier build.
 
-## What works here
+Developer-only environment variables:
 
-* **The Workbench**: the editor in its own window, offline, over HX Edit 3.82's catalog — the four layouts, the block
-  picker, the NAM library and captures, Focus Mode (the **Editor | Focus** switch opens the Focus view and comes
-  back), the DSP meter and the Tuner. The app's menus import NAM captures and folders, Helix HLX/HLS/HLB files and
-  preset JSON, and manage the TONE3000 Publishable Key.
-* **The live Workbench over USB** — **close HX Edit first**: HX Edit holds the Helix's USB interface, and while it
-  runs the app keeps its offline demo preset and the banner at the top says why. With HX Edit closed, the app opens
-  the unit itself and the Workbench edits **the preset that is on the Floor**: the banner names the unit and the
-  preset (`LIVE · Helix Floor · setlist 1 preset 1 · US Double Nrm`), the chain, the block names and every knob value
-  come from the unit's edit buffer, and a change goes straight to the Floor's sound (the edit buffer; its stored presets
-  change only when you Save them). The live session does parameter values, bypass, Mono/Stereo versions, a block's
-  model, add/remove/move, tempo, snapshots, the routing ends, preset loading, undo/redo, **File → Reload From Helix
-  Floor**, and **Save** (the Save button or Ctrl+S, after a confirmation: a flash write to the preset's stored slot;
-  Undo does not take it back). With HX Edit running or no Helix on USB the banner says why. It uses the bundled
-  `pyusb` and the `libusb-package` DLL. The 5-second `/api/live` poll refreshes the page with the unit's state when a
-  preset is switched or a knob turned on the Floor itself.
-* **Workbench → TONE3000 Publishable Key…** saves the key to
-  `%LOCALAPPDATA%\HX Edit NAM\tone3000-publishable-key` or removes it. Only
-  `t3k_pub_…` keys are accepted, and a saved key is never shown again.
+| Variable | Effect |
+|---|---|
+| `HX_EDIT_UNBOUND_RESOURCES` | The HX Edit 3.82 `res` folder; wins over the saved choice |
+| `HX_EDIT_UNBOUND_PYTHON` | Python interpreter used for the backend, tried first |
+| `HX_EDIT_UNBOUND_BACKEND` | Backend folder to run instead of the checkout or packaged backend |
+| `HX_EDIT_UNBOUND_DEVTOOLS=1` | View → Developer Tools and Reload in a packaged build |
 
 ## Where things are kept
 
-* `%APPDATA%\HX Edit Unbound\` — the app's own `desktop.json` (saved `res` folder) and `logs\desktop.log`.
-* `%LOCALAPPDATA%\HX Edit NAM\` — the Python side's data (settings, library, TONE3000 key), the same folder the old
-  script-based app used.
+| Path | Contents |
+|---|---|
+| `%APPDATA%\HX Edit Unbound\desktop.json` | The remembered HX Edit `res` folder |
+| `%APPDATA%\HX Edit Unbound\logs\desktop.log` | Startup, backend and fatal-error output |
+| `%LOCALAPPDATA%\HX Edit NAM\tone3000-publishable-key` | The saved TONE3000 Publishable Key, when you save one |
 
-## More
+The current demo capture library, demo captures and demo edits live in memory for the run and are not written to
+disk. A TONE3000 key is the only player file this build saves apart from Electron's own `desktop.json` and log.
 
-* [What's new](CHANGES.md)
-* [Workflow and test status](FLOOR-WORKFLOW.md)
-* [Product vision and roadmap](PRODUCT-VISION.md)
-* [Frontend: the Electron app and its builds](../frontend/README.md)
-* [Setup notes for the previous script-based Windows app](FLOOR-SETUP.md) (kept for reference)
+## Troubleshooting
+
+| Symptom | Check |
+|---|---|
+| The app asks for HX Edit every launch | Confirm the selected folder contains `HelixModelDefs.bin`, `HX_ModelCatalog.bin` and `HelixControls.json`; or set `HX_EDIT_UNBOUND_RESOURCES` |
+| Banner says the demo is active although a Floor is connected | Quit HX Edit completely; check the Line 6 USB driver under Device Manager |
+| No live session and the banner names `pyusb`/`libusb` | Use the bundled build (it includes `libusb-package`), or rerun `npm install` for a development checkout |
+| The app cannot start: no Python runtime | Rebuild with the bundled runtime, or point `HX_EDIT_UNBOUND_PYTHON` at a Python with `msgpack` and `Pillow` |
+| Save does not appear to work | The top-bar **Save** and Ctrl+S export preset JSON. Use the **Save** control in the **Presets** view in a live session and confirm the flash write |
+| Need the cause of a startup failure | Read the tail of `%APPDATA%\HX Edit Unbound\logs\desktop.log` |
+
+## Manuals and further reading
+
+- [Manual — English](guide/manual-en.html) · [PDF](guide/HX-Edit-Unbound-Manual-EN.pdf)
+- [Manuel — français](guide/manual-fr.html) · [PDF](guide/HX-Edit-Unbound-Manual-FR.pdf)
+- [Floor setup](FLOOR-SETUP.md) and [live workflow](FLOOR-WORKFLOW.md)
+- [What's new](CHANGES.md) and [project README](../README.md)

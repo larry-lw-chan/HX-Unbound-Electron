@@ -1,70 +1,104 @@
 # HX Edit Unbound on macOS
 
-The macOS app is the Electron desktop app in [`frontend/`](../frontend/README.md): the **Workbench** editor in its own
-window, with the app's own menus and file dialogs, the Python backend ([`backend/`](../backend/)) and a Python runtime
-bundled inside it. Nothing else has to be installed except Line 6 HX Edit 3.82.
+HX Edit Unbound is a standalone Electron desktop application. It carries its own Python backend and Python runtime,
+so a player needs no Python, Node.js, browser or terminal. Line 6 HX Edit 3.82 is still needed as a **data source**:
+its local catalog files tell HX Edit Unbound what models exist. HX Edit itself is never started, copied or patched.
+
+## Requirements
+
+| | |
+|---|---|
+| macOS | 11 or newer, Intel or Apple Silicon |
+| HX Edit | Official Line 6 **HX Edit 3.82**, normally in `/Applications/Line6/HX Edit.app` |
+| Helix | A Helix Floor with the [HX Unbound Floor](https://github.com/Suddl3/hx-unbound-floor) firmware for NAM editing and live USB |
+| Optional | A TONE3000 account and its **Publishable Key** (`t3k_pub_…`) |
+
+The app recognises both Helix Floor and Helix LT USB product IDs. No hardware is required to open the offline demo.
 
 ## Install
 
-1. Install official **Line 6 HX Edit 3.82** in `/Applications/Line6/HX Edit.app`.
-2. Take `HX-Edit-Unbound-<version>-mac-<arch>.dmg` from the **Releases** tab and drag **HX Edit Unbound** to
-   Applications. On a build without a Developer ID, **Right-click &rarr; Open** the first time.
-3. Start it from Applications or Spotlight.
+1. Install official Line 6 **HX Edit 3.82**.
+2. Download `HX-Edit-Unbound-<version>-mac-<arch>.dmg` from the project's **Releases** page and drag
+   **HX Edit Unbound** to Applications.
+3. If the build is not signed with a Developer ID, right-click the app and choose **Open** the first time.
+4. Start it from Applications or Spotlight.
 
-The first launch looks for HX Edit 3.82's `res` folder by itself
-(`/Applications/Line6/HX Edit.app/Contents/Resources`); if it is somewhere else the app asks once and remembers it.
+On first launch the app looks for the `res` folder in the usual places under `/Applications` and in the user's
+Application Support folders. If it cannot find the folder, it asks you to select it (you may select `HX Edit.app`,
+its `Contents`, or its `Resources`/`res` folder). The answer is remembered in the app's `desktop.json`.
 
-### Build the app from a checkout
+## Use
 
-On the Mac whose architecture the app is for (Intel or Apple Silicon):
+- With **no Helix connected**, the Workbench opens an in-memory demo preset. Its banner says that it is the offline
+  demo.
+- With a **Helix Floor connected on USB**, close HX Edit first and start HX Edit Unbound. The banner should say
+  `LIVE` and name the unit and loaded preset. Edits then go to the Floor's edit buffer; the **Presets view's Save**
+  is the separately confirmed flash write. The top-bar **Save** button and Ctrl/⌘+S export preset JSON in this build.
+- With HX Edit running, the app cannot open the same USB interface. It falls back to the demo and the banner
+  explains why. Quit HX Edit and restart HX Edit Unbound to try again.
+- **Editor | Focus** switches to the Focus view, a larger view of the selected block. The Focus view shares the
+  preset, selection and undo state with the Workbench; its **Editor** button returns.
+- The **Tuner** button (Workbench → Tuner, or ⌘T) listens to an audio input. macOS may ask for microphone permission.
+  Choose the Helix USB audio input in the tuner when it is offered.
+
+The full controls, current limitations and data locations are in the [English manual](guide/manual-en.html) or
+[French manual](guide/manual-fr.html). The live-session boundary is in [FLOOR-WORKFLOW.md](FLOOR-WORKFLOW.md).
+
+On macOS the live USB link uses the `libusb-1.0.0.dylib` that is shipped inside HX Edit
+(`HX Edit.app/Contents/MacOS/`). If that file is missing, the app can still run the offline demo, but live editing
+is unavailable.
+
+## Build from a checkout
+
+Requirements: Node.js 22 or newer, npm, `uv`, the Xcode command line tools, and network access on the first build.
 
 ```bash
-bash scripts/build-macos.sh
+npm install                 # frontend npm packages + backend dev requirements into .venv
+npm start                   # run the Electron app
+npm test                    # frontend node --test suite
+.venv/bin/python -m pytest -q
+bash scripts/build-macos.sh # bundle the backend/runtime and build the .dmg
 ```
 
-This bundles the backend with its own Python runtime and writes `frontend/dist/HX-Edit-Unbound-<version>-mac-<arch>.dmg`:
-one app to drag to Applications, with no Python, browser or terminal needed. Needs Node 22+, npm, `uv` and
-the Xcode command line tools; details and options are in [frontend/README.md](../frontend/README.md). The same build runs
-in CI (`.github/workflows/build-macos.yml`). The app is a standalone Electron app: it does not start or inject into
-HX Edit.
+`HX_UNBOUND_ARCH=x64` (or `arm64`) names the architecture explicitly. The result is
+`frontend/dist/HX-Edit-Unbound-<version>-mac-<arch>.dmg`; the `.app` remains under `frontend/dist/mac-<arch>/`.
+`--skip-runtime` and `--with-art` are passed through to the backend bundler. Without a bundled runtime the app uses a
+project `.venv` or a Python on `PATH` that has `msgpack` and `Pillow`.
 
-## What works here
+Developer-only environment variables:
 
-* **The Workbench** (Intel &amp; Apple Silicon): the editor in its own window, offline, over HX Edit 3.82's catalog —
-  the four layouts, the block picker, the NAM library and captures, Focus Mode (the **Editor | Focus** switch opens
-  the Focus view and comes back), the DSP meter and the Tuner.
-  The app's menus import NAM captures and folders, Helix HLX/HLS/HLB files, preset JSON import/export, and manage the
-  TONE3000 Publishable Key.
-* **The live Workbench over USB** — **close HX Edit first**: HX Edit holds the Helix's USB interface, and while it
-  runs the app keeps its offline demo preset and the banner at the top says why. With HX Edit closed, the app opens
-  the unit itself and the Workbench edits **the preset that is on the Floor**: the banner names the unit and the preset
-  (`LIVE · Helix Floor · setlist 1 preset 1 · US Double Nrm`), the chain, the block names and every knob value come
-  from the unit's edit buffer, and a change goes straight to the Floor's sound (the edit buffer; its stored presets
-  change only when you Save them). What the live session does today: parameter values, bypass, Mono/Stereo versions,
-  a block's model (amps,
-  preamps, delays, reverbs), adding a block to an empty place, removing and moving a block, the tempo, snapshots
-  (recall, a snapshot's own values and bypass, its name), the routing ends (each path's input and output, the split's
-  type, the split's and the mixer's place, lane B's own input or output), loading a stored preset, undo and redo, and
-  **File &rarr; Reload From Helix Floor** to take the unit's preset again. The banner's 5-second `/api/live` poll also
-  refreshes the page with the unit's state when a preset is switched or a knob turned on the Floor itself.
-  **Saving** writes the edit buffer to the preset's stored slot on the Floor (the Save button or Ctrl+S, after a
-  confirmation — that is a flash write, and Undo does not take it back). Still offline-only (they answer with a notice): captures and IR slots
-  (the live Workbench lists none — the unit's IR store is not read yet). Apart from an explicit Save, nothing is
-  written to the Floor's stored presets, and HX Edit and the app cannot use the USB link at the same time.
-* **Workbench &rarr; TONE3000 Publishable Key…** saves the key to
-  `~/Library/Application Support/HX Edit NAM/tone3000-publishable-key` or removes it.
-  Only `t3k_pub_…` keys are accepted, and a saved key is never shown again.
+| Variable | Effect |
+|---|---|
+| `HX_EDIT_UNBOUND_RESOURCES` | The HX Edit 3.82 `res` folder; wins over the saved choice |
+| `HX_EDIT_UNBOUND_PYTHON` | Python interpreter used for the backend, tried first |
+| `HX_EDIT_UNBOUND_BACKEND` | Backend folder to run instead of the checkout or packaged backend |
+| `HX_EDIT_UNBOUND_DEVTOOLS=1` | View → Developer Tools and Reload in a packaged build |
 
 ## Where things are kept
 
-* `~/Library/Application Support/HX Edit Unbound/` — the app's own `desktop.json` (saved `res` folder) and
-  `logs/desktop.log` (backend output).
-* `~/Library/Application Support/HX Edit NAM/` — the Python side's data (settings, library, TONE3000 key).
+| Path | Contents |
+|---|---|
+| `~/Library/Application Support/HX Edit Unbound/desktop.json` | The remembered HX Edit `res` folder |
+| `~/Library/Application Support/HX Edit Unbound/logs/desktop.log` | Startup, backend and fatal-error output |
+| `~/Library/Application Support/HX Edit NAM/tone3000-publishable-key` | The saved TONE3000 Publishable Key, when you save one |
 
-## Manuals
+The current demo capture library, demo captures and demo edits live in memory for the run and are not written to
+disk. A TONE3000 key is the only player file this build saves apart from Electron's own `desktop.json` and log.
 
-* [`guide/HX-Edit-Unbound-Manual-macOS-EN.pdf`](guide/HX-Edit-Unbound-Manual-macOS-EN.pdf) (English)
-* [`guide/HX-Edit-Unbound-Manual-macOS-FR.pdf`](guide/HX-Edit-Unbound-Manual-macOS-FR.pdf) (French)
+## Troubleshooting
 
-The manuals were written for the earlier script-based macOS installer; where they name `setup-macos.sh` or
-`start-macos.sh`, the desktop app above is the replacement.
+| Symptom | Check |
+|---|---|
+| The app asks for HX Edit every launch | Confirm the selected folder contains `HelixModelDefs.bin`, `HX_ModelCatalog.bin` and `HelixControls.json`; or set `HX_EDIT_UNBOUND_RESOURCES` |
+| Banner says the demo is active although a Floor is connected | Quit HX Edit completely; another program may hold the USB interface |
+| No live session and the banner says libusb is missing | Check `HX Edit.app/Contents/MacOS/libusb-1.0.0.dylib`; reinstall HX Edit 3.82 |
+| The app cannot start: no Python runtime | Rebuild with the bundled runtime, or point `HX_EDIT_UNBOUND_PYTHON` at a Python with `msgpack` and `Pillow` |
+| Save does not appear to work | The top-bar **Save** and Ctrl/⌘+S export preset JSON. Use the **Save** control in the **Presets** view in a live session and confirm the flash write |
+| Need the cause of a startup failure | Read the tail of `logs/desktop.log` |
+
+## Manuals and further reading
+
+- [Manual — English](guide/manual-en.html) · [PDF](guide/HX-Edit-Unbound-Manual-EN.pdf)
+- [Manuel — français](guide/manual-fr.html) · [PDF](guide/HX-Edit-Unbound-Manual-FR.pdf)
+- [Floor setup](FLOOR-SETUP.md) and [live workflow](FLOOR-WORKFLOW.md)
+- [What's new](CHANGES.md) and [project README](../README.md)

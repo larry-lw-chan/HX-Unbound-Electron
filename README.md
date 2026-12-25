@@ -1,86 +1,82 @@
 # HX Edit Unbound
 
-**A standalone Workbench editor, NAM capture library, and live USB companion for the Line 6 Helix Floor.**
+**A standalone Workbench editor for the Line 6 Helix Floor, built with Electron and a local Python backend.**
 
 <p align="center">
   <img src="docs/screenshots/hx-edit-unbound-icon.png" alt="HX Edit Unbound icon" width="96">
 </p>
 
-HX Edit Unbound is an experimental desktop application for editing a Helix Floor without launching or injecting
-into HX Edit. It combines a familiar signal-chain editor with a local NAM capture library, Focus view,
-DSP meter, built-in tuner, and optional live USB editing for a Floor running
-[HX Unbound Floor](https://github.com/Suddl3/hx-unbound-floor) firmware.
+HX Edit Unbound edits the preset that is on a Helix Floor over USB, without starting, patching or injecting into
+Line 6 HX Edit. It provides a signal-chain editor, block picker, parameter controls, snapshots, routing changes,
+undo/redo, Focus view, a DSP display and a built-in tuner. With no unit available it opens a clearly labelled,
+in-memory demo.
 
-The app is one Electron frontend and one Python backend for both Windows and macOS. Packaged builds carry their own
-Python runtime, so installing the app does not require Python, Node.js, or a browser.
+The app is one Electron frontend and one Python backend on both Windows and macOS. Packaged builds carry their own
+Python runtime, so installing the app does not require Python, Node.js, or a browser. HX Edit 3.82 is still needed as
+the source of Line 6's local model catalog.
 
 > **Unofficial and experimental.** HX Edit Unbound is not affiliated with, endorsed by, or supported by Line 6 or
 > Yamaha Guitar Group. Installing modified firmware is at your own risk and may void your warranty. No firmware,
 > installers, or personal API keys are distributed in this repository.
 
-## Intent and philosophy
+## What the current build does
 
-HX Edit Unbound exists to make the Helix Floor workflow feel local, focused, and extensible. HX Edit already provides
-the model catalog and a familiar editing model; this project keeps those strengths while building a standalone app
-around a NAM-first workflow and the HX Unbound community's tools.
+- **Live Workbench over USB** — with a Helix Floor connected and HX Edit closed, opens the preset on the unit and
+  edits its edit buffer: block parameters, bypass, mono/stereo versions, models, add/remove/move, tempo, snapshots,
+  routing, preset loading and undo/redo. The **Presets view's Save** is a separately confirmed flash write. A
+  five-second check follows preset switches and knob moves made on the Floor itself.
+- **Offline demo** — with no unit, or while HX Edit holds the USB interface, opens an in-memory preset and states why
+  in the banner. The demo also carries a temporary NAM capture library, NAM import and Helix/preset-JSON file tools.
+- **Workbench editing** — three layouts (**Workbench**, **Classic+**, **Rig on stage**), the block picker, block
+  controls, snapshots, tempo, routing, undo/redo and a DSP display.
+- **Focus view** — a larger view of the selected block in the same session, with an **Editor** button back.
+- **Tuner** — listens to a microphone or a PC-visible Helix USB audio input and shows note and cents.
+- **TONE3000 Publishable Key** — saved or removed from the Workbench menu. A saved key is never shown again. The
+  TONE3000 **browser** is not part of this build.
 
-The project is guided by a few simple ideas:
+### Current limits
 
-- **Familiar editing, without the old delivery mechanism.** The signal path, block picker, parameter controls,
-  snapshots, and layouts should feel recognisable to a Helix user. The app does not launch, inject into, or depend on
-  a running HX Edit.
-- **Local and offline first.** The Workbench, the demo session, and the tests run without a network or a Helix
-  connected. HX Edit 3.82 supplies the local model catalog; network access is only needed for optional downloads and
-  build tooling.
-- **Hardware is optional, but live editing should be real.** With no Helix on USB, the app opens an in-memory demo
-  preset. With a Floor on USB and HX Edit closed, it opens the unit's preset and edits the live edit buffer.
-- **Device writes are explicit.** Ordinary edits go to the Floor's edit buffer. Saving a preset is a separate,
-  confirmed flash write. The app reports when live USB is unavailable rather than silently pretending otherwise.
-- **One codebase, both desktops.** Windows and macOS use the same Electron frontend and the same Python backend.
-  Builds bundle the backend and a Python runtime into a self-contained installer.
-- **A community companion.** HX Edit Unbound works alongside HX Unbound Floor, NAM, and community converters. It is
-  meant to be understandable, testable, and open to useful ideas from those projects.
+Some tools from the earlier HX Edit-injection application still have backend modules or leftover page controls, but
+are **not wired into this Electron session**: TONE3000 browsing, Level presets, capture optimization/A-B listening,
+NAM/IR management on a live unit, controller assignments, and sending art packs or looks to the Floor. The offline
+demo's NAM library and file changes are in memory only. The live session's add/replace supports amp, preamp, delay
+and reverb model kinds; other block kinds already in the preset can still be edited, moved or removed.
 
-## What is included
-
-- **Workbench editor** with multiple layouts, the full parameter list, block picker, snapshots, undo/redo, preset
-  import/export, and undo history.
-- **NAM capture library** with categories, search, local captures, provenance, and import/export tools.
-- **Focus view**, a focused view of the current block.
-- **DSP meter**, **built-in tuner**, and TONE3000 Publishable Key management.
-- **Live USB Workbench** for a Helix Floor running HX Unbound Floor firmware, including live block editing, snapshot
-  recalls, preset loading, and confirmed preset Save.
-- **Offline demo mode** that needs no Helix and no HX Edit installation beyond the local catalog files.
+See the [user manual](docs/guide/manual-en.html#limitations) for the full list and the
+[live workflow](docs/FLOOR-WORKFLOW.md#what-the-live-session-does-not-do) for exactly what the USB session does.
+These limits are documented as current behaviour, not planned features.
 
 ## Requirements
 
 | Requirement | Needed for |
 |---|---|
-| **Node.js 22 or newer** and **npm** | Installing frontend dependencies and running the app |
-| **Python 3.10 or newer** | Installing and running the development backend |
-| **HX Edit 3.82** | Its local model catalog files |
+| **Node.js 22 or newer** and **npm** | Installing dependencies and running/building the app |
+| **Python 3.10 or newer** | The development backend; not needed by a packaged app |
+| **HX Edit 3.82** | Its local model catalog and (for live USB) its platform library/driver |
 | **uv** | Building the packaged app and its bundled Python runtime |
 | **Xcode command line tools** | Building on macOS (for ad-hoc signing) |
 | **Windows x64** | Building the Windows installer |
+| **Helix Floor** with HX Unbound Floor firmware | Live editing and NAM blocks; optional for the demo |
 
 HX Edit 3.82 is a data dependency: HX Edit Unbound reads its catalog but does not start HX Edit. If the catalog is in
-a non-standard location, the app asks for it once and remembers the answer.
+a non-standard location, the app asks for it once and remembers the answer. Close HX Edit while using the live USB
+Workbench, because it holds the same USB interface.
 
 ## Install dependencies
 
-From the repository root, run:
+From the repository root:
 
 ```bash
 npm install
 ```
 
-This single command installs both halves of the project:
+This installs both halves:
 
 - the Electron frontend's npm dependencies into `frontend/node_modules/`;
 - the backend's development dependencies from `backend/requirements-dev.txt` into the project `.venv/`.
 
 The root `postinstall` runs [`scripts/setup-dependencies.mjs`](scripts/setup-dependencies.mjs) and creates `.venv`
-with the available `python3`/`python`. You can rerun the setup explicitly with:
+with the available `python3`/`python`. To rerun it explicitly:
 
 ```bash
 npm run setup
@@ -93,12 +89,10 @@ npm run install:frontend
 npm run install:backend
 ```
 
-The first install needs network access. The generated `frontend/node_modules/` and `.venv/` are development
-artefacts and are not committed.
+The first install needs network access. `frontend/node_modules/`, `.venv/` and the generated backend bundle are
+development artefacts and are not committed.
 
 ## Run the project
-
-Start the Electron app from the repository root:
 
 ```bash
 npm start
@@ -109,29 +103,30 @@ renderer on its `hxapp://app/` protocol and forwards its API calls to the Python
 `msgpack` and `Pillow`, preferring the project `.venv` created by `npm install`.
 
 - With **no Helix** connected, the app opens its in-memory demo preset.
-- With a **Helix Floor on USB**, close HX Edit first, then start the app. HX Edit holds the USB interface, so the app
-  falls back to the demo and explains why in its banner while HX Edit is running.
+- With a **Helix Floor on USB**, close HX Edit first, then start the app. The banner should name the unit and the
+  loaded preset; ordinary edits go to the edit buffer, and the Presets view's save is a separate confirmed flash
+  write. In this build the top-bar **Save** button and Ctrl/⌘+S are wired to preset-JSON export instead.
+- With **HX Edit running**, the app falls back to the demo and explains why in its banner.
 - If the HX Edit 3.82 catalog is not found automatically, point the app at its `res` folder when prompted. You can
   also set `HX_EDIT_UNBOUND_RESOURCES` to that folder.
 
-Run the frontend test suite from the root:
+The live link on macOS uses HX Edit's own `libusb-1.0.0.dylib`; on Windows it uses the bundled `pyusb` and
+`libusb-package` DLL. HX Edit Unbound recognises Helix Floor and Helix LT USB product IDs, but the validated pairing
+is a Floor with HX Unbound Floor firmware.
+
+Tests:
 
 ```bash
-npm test
-```
-
-The Python suite is run with the project virtual environment:
-
-```bash
-.venv/bin/python -m pytest -q
+npm test                                # frontend node --test (53 tests)
+.venv/bin/python -m pytest -q           # backend pytest (399 passed, 23 skipped at this checkout)
 ```
 
 On Windows the interpreter is `.venv\Scripts\python.exe`.
 
 ## Build the desktop app with npm
 
-Both build commands bundle the Python backend, its dependencies, and a standalone Python runtime into the app. The
-resulting installer does not need Python or Node.js on the player's machine.
+Both build commands bundle the Python backend, its dependencies and a standalone Python runtime. The result does not
+need Python or Node.js on the player's machine.
 
 ### macOS
 
@@ -143,18 +138,14 @@ npm install
 npm run dist:mac
 ```
 
-The build produces:
-
-- `frontend/dist/HX-Edit-Unbound-<version>-mac-<arch>.dmg`
-- the `.app` under `frontend/dist/mac-<arch>/`
-
-The host architecture is built by default. To choose one explicitly:
+This produces `frontend/dist/HX-Edit-Unbound-<version>-mac-<arch>.dmg`, with the `.app` under
+`frontend/dist/mac-<arch>/`. The host architecture is built by default; choose one explicitly with:
 
 ```bash
 HX_UNBOUND_ARCH=x64 npm run dist:mac
 ```
 
-On a machine without a Developer ID, the Mac app is ad-hoc signed. The first launch may require **Right-click → Open**.
+Without a Developer ID, the Mac app is ad-hoc signed. The first launch may require **Right-click → Open**.
 
 ### Windows
 
@@ -165,11 +156,8 @@ npm install
 npm run dist:win
 ```
 
-The build produces:
-
-- `frontend\dist\HX-Edit-Unbound-<version>-win-x64.exe` (an NSIS installer)
-
-The Windows build is x64 only.
+This produces `frontend\dist\HX-Edit-Unbound-<version>-win-x64.exe` (an NSIS installer). The Windows build is x64
+only.
 
 ### Bundling options
 
@@ -181,34 +169,36 @@ npm run dist:mac -- --skip-runtime
 npm run dist:win -- --skip-runtime
 ```
 
-To bundle only the backend, use `npm run bundle:backend` on macOS/Linux, or run
-`python scripts\bundle-backend.py` directly on Windows.
+Rebuilding starts by deleting managed files under `frontend/build/backend`, so `--skip-runtime` also removes a runtime
+left by an earlier build. `npm run bundle:backend` bundles without running electron-builder.
 
-See [frontend/README.md](frontend/README.md) for bundler details, `uv` requirements, and environment variables.
+See [frontend/README.md](frontend/README.md) for checkout layout, build details and environment variables.
 
 ## Project layout
 
 | Path | What it contains |
 |---|---|
-| [`frontend/`](frontend/) | The Electron app: main process, preload/bridge, menus, library, UI pages and assets, and its Node tests |
-| [`backend/`](backend/) | The Python backend: editor, catalog, library, live USB session, NAM tools, and pytest suite |
-| [`scripts/`](scripts/) | Root setup and build tooling: `setup-dependencies.mjs`, `bundle-backend.py`, macOS/Windows packagers |
-| [`package.json`](package.json), [`electron-builder.config.cjs`](electron-builder.config.cjs) | Root npm commands, build metadata, and electron-builder settings |
-| [`docs/`](docs/) | Platform guides, manuals, screenshots, change history, and product/workflow notes |
-| [`.github/workflows/`](.github/workflows/) | Reusable macOS and Windows build workflows and tagged release publishing |
+| [`frontend/`](frontend/) | The Electron app: main process, preload/bridge, menus, app protocol and API proxy, renderer pages/assets, and Node tests |
+| [`backend/`](backend/) | The Python backend: catalog, demo and live sessions, USB/editor protocol, HTTP API, NAM tools and the pytest suite |
+| [`scripts/`](scripts/) | Root setup and build tooling: `setup-dependencies.mjs`, `bundle-backend.py`, macOS/Windows packagers, `after-pack.js` |
+| [`package.json`](package.json), [`electron-builder.config.cjs`](electron-builder.config.cjs) | Root npm commands, build metadata and electron-builder settings |
+| [`docs/`](docs/) | Player guides, manuals (HTML/PDF), live-Floor docs, change history, product notes and an archive of older screenshots |
+| [`.github/workflows/`](.github/workflows/) | Reusable macOS and Windows build workflows, tests and tagged release publishing |
 
-The generated backend bundle is written to the ignored `frontend/build/backend/` folder. Converter files live in
-`backend/lib/`.
+`frontend/build/backend/` is generated and gitignored. The converter files are in `backend/lib/`.
 
 ## Documentation
 
-- [Frontend guide](frontend/README.md) — app architecture, checkout layout, build details, and environment variables.
-- [macOS guide](docs/README-MACOS.md) and [Windows guide](docs/README-WINDOWS.md) — platform-specific usage notes.
-- [Changes](docs/CHANGES.md) — recent behaviour and compatibility updates.
-- [Floor workflow](docs/FLOOR-WORKFLOW.md) and [product vision](docs/PRODUCT-VISION.md) — the wider HX Unbound Floor
-  project's workflow and direction.
-- [EN manual](docs/guide/HX-Edit-Unbound-Manual-macOS-EN.pdf) and
-  [FR manual](docs/guide/HX-Edit-Unbound-Manual-macOS-FR.pdf) — older script-based manuals kept for reference.
+- [Documentation index](docs/README.md) — every guide in one place.
+- [Manual — English](docs/guide/manual-en.html) · [PDF](docs/guide/HX-Edit-Unbound-Manual-EN.pdf) ·
+  [Manuel — français](docs/guide/manual-fr.html) · [PDF](docs/guide/HX-Edit-Unbound-Manual-FR.pdf)
+- [macOS guide](docs/README-MACOS.md) and [Windows guide](docs/README-WINDOWS.md).
+- [Floor setup](docs/FLOOR-SETUP.md) and [live Workbench workflow](docs/FLOOR-WORKFLOW.md).
+- [Changes](docs/CHANGES.md), [product vision](docs/PRODUCT-VISION.md) and
+  [optimization/A-B status](docs/OPTIMIZE-AB.md).
+- [Frontend guide](frontend/README.md), [upstream lineage](docs/README_UPSTREAM.md) and
+  [French runtime notes](docs/NOTES-portable-runtime-fr.md).
+- [AGENTS.md](AGENTS.md) — repository conventions for contributors and coding agents.
 
 ## Credits and legal notices
 

@@ -1,75 +1,56 @@
-# Optimize A/B: hearing a version before it is used
+# Optimization and A/B — current status
 
-Status, November 16: **A/B on the PC is built** (experiment builds, `HX_NAV_OPTIMIZE=1`). **A/B through
-the Floor is written down here only**, for when the NAM Pedal firmware block lands.
+**Status:** the backend pieces exist in `backend/src/`, but the Electron app does not expose a working Optimize or
+A/B workflow today. The demo session reports optimization as unavailable and the live session has no command path to
+the optimizer or renderer. The old library page still contains some labels from the experimental build; treat them as
+unfinished UI, not as a feature of this release.
 
-## On the PC (built)
+This page records what is present so the next implementation does not have to rediscover it.
 
-In the version panel of a capture that has a Pedal version: **Listen: Original | Pedal | Stop**, the
-quality badge (Same / May differ / Not compared) and the level match.
+## What the code already contains
 
-- **The guitar.** The player's last saved guitar from Level presets ("Record my guitar", two typical
-  seconds, played twice with a short gap). Without one, six seconds of the guitar part of NAM's v3
-  input file (from 64 s), set to a typical guitar's peak (-14 dBFS). Neither: the panel says how to
-  get one.
-- **The original** is the capture's biggest model (the one the version was fitted to and the badge
-  measured against), run by neural-amp-modeler, at the level a NAM block plays it (its loudness
-  metadata brought to the converter's loudness target). **The pedal version** is the fitter's own
-  `nam_pedal.play()`, the NAM Pedal kernel's arithmetic, on the coefficients read back from the kept
-  User IR (a test checks the round trip against the pinned fitter's `ir_words`).
-- **Level match.** Both brought to -18 LUFS (BS.1770, the same meter as Level presets), both lowered
-  together if either would peak above -1 dBFS. The panel says how far apart they were before matching
-  ("the Pedal version came out 1.4 dB quieter"): that is the level jump the player would get on the
-  Floor when switching.
-- **Plays on the PC's default output**, never the Floor: when Windows' default output is the Helix,
-  Listen refuses and says to pick the PC's speakers or headphones.
-- **Cache.** `%LOCALAPPDATA%\HX Edit NAM\ab-renders\<key>\` holds original.wav, pedal.wav (16-bit,
-  48 kHz) and match.json. The key is the guitar file (and the part used), the original capture, the
-  version file and a renderer revision: re-recording the guitar or optimizing again makes a new pair.
-  The 24 most recently heard pairs are kept.
-- **Code.** `src/nam_ab.py` (editor side: source, cache, render job, player), `src/nam_ab_render.py`
-  (child process in the training Python, like the fitter), wiring in `tone_preview.py` (`listen:<id>:
-  original|pedal`, `listenStop`) and `library_card.html` (`renderListen`). Tests:
-  `tests/test_optimize_ab.py`. First listen about 10-15 s (torch start-up and the render), later ones
-  instant.
+- `nam_light.py` can train a lighter A2 Lite from a capture's larger model by keeping the first N layers (16 or 14 are
+  the named targets). It calls helix-lt-nam's refinement tools. Training needs a Python with `torch` and
+  `neural-amp-modeler`; `requirements-train.txt` lists those training packages.
+- `nam_optimize.py` can fit a pedal model with helix-lt-nam's `nam_pedal.py`. The result is a version kept beside the
+  original in the library layout; the original is never overwritten.
+- `nam_ab.py` and `nam_ab_render.py` render an original capture and a pedal version for playback on the PC, with a
+  loudness match. Renders are cached on the machine. This is a listening aid, not a measurement of the model's
+  accuracy.
+- `nam_tools.py` knows how to fetch the pinned helper scripts and a training Python. Nothing in the Electron session
+  currently invokes that download.
+- The floor firmware modules understand the NAM Pedal and NAM Lite 16/14 block identifiers and their DSP costs.
+  Whether those blocks are offered still depends on what the connected firmware declares.
 
-Measured once on this PC (an amp capture, so a poor pedal fit, 20% held-out ESR): render 8.5 s in the
-training Python, 13 s from the editor including finding that Python; Pedal version 1.4 dB quieter.
+The backend tests cover parts of these modules. They do not establish that the workflow is reachable from the app.
 
-## Through the Floor (not built)
+## What would have to be true to ship it
 
-The Floor's own amp, cab and effects after the capture are what the player really hears, so the
-better A/B runs the rest of the preset on the Floor. Level presets already has every piece needed:
-`nam_level_measure.measure()` plays a WAV into USB 7/8 (the preset's input, switched in the edit
-buffer only) and records the main output on USB 1/2 with the outputs on USB only, so nothing comes
-out of the amp, and `level-restore.json` puts the routing back after a crash.
+A usable version needs all of the following, in the app's own session layer:
 
-**Step 1, possible before the pedal block exists: the renders through the rest of the preset.**
+1. A library row that keeps an original and its versions together, with the original always retained.
+2. An explicit **Optimize** action with progress and cancel, allowed only when the capture's gear type and the
+   connected firmware support the result. An unsupported engine is a refusal, not a silent fallback.
+3. A per-block switch that changes the block model **and** its capture/slot together. A NAM Pedal file in a NAM A2
+   Lite block, or the reverse, would be silent; the switch must be undoable and it changes the preset only, not the
+   stored Floor preset.
+4. Honest quality information. An ESR or fit error is not a perceptual accuracy percentage. A level-matched listening
+   comparison on the PC is useful; A/B through the Floor's own amp and cab is a separate, currently unbuilt feature.
+5. A way to install a version into a permanent slot with the same verification, preview-slot and clear-protection
+   rules as ordinary captures.
+6. Documentation and tests for both the offline demo and the live session.
 
-1. On Listen through Floor, measure as Level does, but feed `original.wav` and then `pedal.wav` (the
-   PC renders above, before level matching, `peak=None` so they go in as rendered) instead of a DI.
-2. In the edit buffer only, bypass the NAM block (the renders already are its output) and, for
-   exactness, everything before it on its path. Simplest first version: offer it only when the NAM
-   block is the first block on its path (the usual place for a pedal) and say so otherwise.
-3. Record both outputs, measure each one's loudness (BS.1770, as Level), and level-match on the PC.
-   Play them back on the PC; optionally "Play through my rig": the same two renders played into the
-   Floor live, each with the trim just measured, outputs left as they are, so the player hears both
-   on their amp at the same loudness.
-4. Put the bypass and routing back; never save the preset (owner rule). Nothing goes into a User IR
-   slot in this step.
+## Design notes for a future A/B
 
-**Step 2, once NAM Pedal (block 768) is in the firmware and the Floor profile says `pedal: true`.**
+- Compare at matched loudness (the existing Level measurement code uses BS.1770 loudness) and lower both signals
+  together if either would clip.
+- Play only on the PC's chosen output; never assume the PC's default output is not the Helix.
+- Keep a cache keyed by the source capture, version, guitar/test signal and renderer revision; deleting a version
+  should invalidate its cache.
+- Rendering runs in the training Python because the editor runtime does not ship numpy/sounddevice/torch. That process
+  must be treated as optional: the editor must still start and use the rest of the app without it.
+- Never route an A/B measurement to the amp silently. A future "through the Floor" comparison would have to reuse the
+  Level page's explicit routing and restore behaviour.
 
-1. Put the pedal version in a User IR slot: ask first, show which slot, never clear a slot without
-   asking (owner rule).
-2. Play the player's DI take into USB 7/8 twice: once with the NAM block on the original, once with
-   the block switched to NAM Pedal on the version's slot (the per-block switch PRODUCT-VISION
-   describes: block type and slot together, edit buffer only). Record, level-match, play back on the
-   PC, then switch the block back.
-3. The same recording doubles as the port's acceptance test: the Floor's NAM Pedal output against
-   `nam_pedal.play()` on the PC for the same DI should differ by no more than float rounding. A
-   larger difference is a kernel bug, not a fit problem.
-
-Open before building either step: how the editor bypasses one block in the edit buffer (Level only
-switches inputs and outputs today), and whether Floor A/B should live on the Level page (which owns
-the audio device) or in the version panel calling into it.
+See [PRODUCT-VISION.md](PRODUCT-VISION.md) for the product boundary and the [user manual](guide/manual-en.html) for
+what is actually available today.

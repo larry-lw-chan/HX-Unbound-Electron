@@ -1,27 +1,97 @@
-# Correction de portabilité — HX Edit Unbound
+# Notes techniques — le runtime Python embarqué
 
-## Cause identifiée
+Cette note décrit la construction du backend Python de l'application Electron actuelle. Elle remplace les anciennes
+notes sur les installeurs SFX/Inno et les lanceurs `start.ps1` : ces scripts n'existent plus dans le dépôt.
 
-Le paquet SFX historique `build-installer.ps1` copiait explicitement le dossier `.venv` du poste de développement dans le payload (`src`, convertisseurs, outils et `.venv`). Sous Windows, les lanceurs `python.exe`/`pythonw.exe` d'un venv ne sont pas des interpréteurs autonomes : ils consultent `pyvenv.cfg`, dont `home = ...` désigne l'installation Python d'origine. Un venv fabriqué par Alex avec Python 3.13 pouvait donc chercher `C:\Users\Alex\AppData\Local\Programs\Python\Python313\pythonw.exe` sur la machine destinataire et échouer.
+## Ce que contient un paquet
 
-Le script `start.ps1` avait en outre une solution de repli vers `.venv` sans contrôler si son Python de base existait. Le flux Inno était plus sûr en n'incluant pas le venv : il copie le Python de base et les paquets dans `{app}\runtime`. La correction conserve ce modèle portable, préfère explicitement ce runtime dans les lanceurs et interdit de republier `.venv` via le packager SFX.
+L'application installée contient deux parties distinctes :
 
-## Fichiers remplacés
+- **Electron** : la fenêtre, les menus, les dialogues de fichiers et le protocole `hxapp://app/` qui sert
+  `frontend/src/renderer/` ;
+- **le backend Python** : les sources de `backend/src/`, les neuf fichiers convertisseurs de `backend/lib/` et, dans
+  un paquet normal, un interpréteur Python autonome.
 
-Remplacer les scripts/configurations correspondants dans le dossier source du projet par les versions ici :
+`scripts/bundle-backend.py` prépare `frontend/build/backend/` :
 
-- `start.ps1` et `demo-workbench.ps1` : runtime installé prioritaire; le recours à `.venv` est refusé avec un message clair si le `home` de `pyvenv.cfg` ne contient pas l'interpréteur nécessaire.
-- `setup.ps1` : version corrigée déjà livrée auparavant, conservée; elle valide l'interpréteur de base local, supprime uniquement un `.venv` de projet non valide (après contrôles de sécurité) et le recrée avec le Python trouvé par le lanceur système `py`.
-- `HX-Edit-Unbound.iss` et `build-inno.ps1` : empaquetage du Python de base et des site-packages installés, contrôle des entrées `.pth` à chemin absolu.
-- `build-installer.ps1` : retrait de `.venv` de la liste de payload SFX.
-- `test-portable-runtime.py` : vérifications statiques de non-régression.
+```text
+frontend/build/backend/
+  runtime/       Python 3.13.7 (python-build-standalone, installé par uv)
+                msgpack, Pillow, pyusb ; libusb-package en plus sous Windows
+  src/           les modules Python de backend/src
+  lib/           nam2ir.py, hx_ctl.py, hx_dfu_reboot.py, nam_lite.py, nam_pack.py,
+                 sasm.py, ssim.py, recips_table.json, LICENSE
+  art/           pack d'images facultatif (--with-art)
+  manifest.json
+```
 
-## Rebuild / remise en état
+Le renderer n'est **pas** copié dans le paquet Python. Electron l'extrait de son `app.asar` vers
+`app.asar.unpacked/src/renderer/` et transmet ce chemin au backend via `HX_EDIT_UNBOUND_RENDERER` ; Python lit les
+images et métadonnées par `ui_assets.UI`.
 
-1. Remplacer les fichiers ci-dessus dans le projet par les versions livrées.
-2. Pour réparer un déploiement qui utilise le packager SFX historique, reconstruire le setup avec le `build-installer.ps1` corrigé et réinstaller/déployer le nouveau paquet. L'application créera son `.venv` local via `setup.ps1` si aucun runtime portable n'est fourni.
-3. Pour Inno Setup, exécuter `build-inno.ps1` sur le poste de build avec son environnement de développement prêt. Le script n'envoie pas `.venv` à Inno; Inno copie le runtime de base et les dépendances sous `{app}\runtime`.
-4. Sur l'installation existante, relancer `setup.ps1` corrigé si un venv est cassé. Il sera reconstruit sur le Python installé sur cette machine. Le runtime Inno existant, s'il est présent, est préféré par les lanceurs.
-5. Exécuter `python test-portable-runtime.py` depuis ce répertoire avant publication.
+Dans l'application installée, le backend est une ressource externe :
 
-Aucune installation système ou opération sur le poste d'origine n'est effectuée par ces changements.
+- macOS : `Contents/Resources/backend/` ;
+- Windows : `resources\backend\`.
+
+Le script `scripts/bundle-backend.py` gère les entrées qu'il possède (`src`, `ui`, `platform`, `lib`, `runtime`, `art`)
+et commence par les supprimer. Enchaîner un build complet puis un build `--skip-runtime` **retire le runtime** du
+premier : l'application devra alors trouver un Python du système ou un `.venv`.
+
+## Pourquoi un runtime autonome, pas un `.venv` copié
+
+Un `.venv` Windows contient des lanceurs qui lisent `pyvenv.cfg`; leur champ `home` pointe vers l'installation Python
+qui a servi à créer le venv. Copier ce dossier sur une autre machine ne le rend pas autonome. Un paquet ne doit donc
+jamais embarquer le `.venv` du poste de développement.
+
+Le paquet utilise un interpréteur `python-build-standalone` placé dans `runtime/` et installe directement les paquets
+dedans avec `uv pip install`. C'est ce runtime qui est préféré au démarrage. Un `--skip-runtime` produit volontairement
+un paquet plus léger qui dépend d'un Python déjà présent ; ce n'est pas la configuration distribuée aux joueurs.
+
+## Ordre de recherche du Python (développement)
+
+`frontend/src/paths.js` essaie, dans cet ordre :
+
+1. `HX_EDIT_UNBOUND_PYTHON` ;
+2. le runtime du paquet installé (ou `frontend/build/backend/runtime` dans une copie de travail) ;
+3. un `.venv` du dépôt, du dossier `backend`, ou d'une installation existante ;
+4. `python3`/`python` du `PATH` (ou `py`/`python` sous Windows).
+
+Chaque candidat doit pouvoir exécuter `import msgpack, PIL`. Sans cela l'application s'arrête avec la liste des
+chemins essayés. `pyusb` est en plus nécessaire au Workbench USB en direct ; sous Windows, le DLL `libusb-package`
+doit être présent.
+
+## Variables utiles
+
+| Variable | Effet |
+|---|---|
+| `HX_EDIT_UNBOUND_PYTHON` | Interpréteur à essayer en premier |
+| `HX_EDIT_UNBOUND_RESOURCES` | Dossier `res` de HX Edit 3.82 ; prioritaire sur le choix mémorisé |
+| `HX_EDIT_UNBOUND_BACKEND` | Dossier du backend à utiliser à la place de ceux prévus |
+| `HX_EDIT_UNBOUND_DEVTOOLS=1` | Outils de développement et Recharger dans un build empaqueté |
+| `HX_EDIT_UNBOUND_RENDERER` | Chemin réel du renderer, posé par le processus principal Electron |
+
+## Reconstruire et vérifier
+
+```bash
+# dépendances et environnement de développement
+npm install
+
+# les deux suites
+.venv/bin/python -m pytest -q --tb=no
+npm test
+
+# paquets (sur la machine cible)
+bash scripts/build-macos.sh
+python scripts/build-windows.py
+```
+
+Un build sans runtime, utile pour un poste de développement sans `uv` ou sans réseau :
+
+```bash
+python3 scripts/bundle-backend.py --skip-runtime
+```
+
+Ne commitez jamais `frontend/build/backend/`, `node_modules`, un instalteur, un firmware ou une clé personnelle.
+Les gros instalteurs sont publiés dans les GitHub Releases ; le dépôt ne contient que le code et les ressources de
+l'application.

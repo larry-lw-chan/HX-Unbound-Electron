@@ -7,7 +7,9 @@ running [HX Unbound Floor](https://github.com/Suddl3/hx-unbound-floor) firmware.
 The old macOS and Windows script launchers and the native HX Edit integrations are gone — Electron is the app on both
 (the `.dmg` from `scripts/build-macos.sh`, the NSIS installer from `scripts/build-windows.py`).
 HX Edit 3.82 is now only a source of its local catalog files; the app does not start or inject into it.
-Player-facing docs live in `docs/` (`README-WINDOWS.md`, `README-MACOS.md`, `CHANGES.md`, the older manuals).
+Player-facing docs live in `docs/`: start at `docs/README.md`; the manuals are `docs/guide/manual-en.html` and
+`manual-fr.html` with generated PDFs. The docs describe the current Electron build; do not restore instructions for
+the retired HX Edit-injection scripts or describe unwired backend tools as available.
 The Floor is optional to work here: the in-memory demo and the test suite run without any hardware.
 
 ## Layout
@@ -21,7 +23,7 @@ The Floor is optional to work here: the in-memory demo and the test suite run wi
 | `backend/src/` | the Python backend only: every `.py`/`.pyw` module (`workbench_demo.py` is the CLI and compatibility re-exports; `session_base.py` holds the state/request plumbing shared by `demo_session.DemoSession` and `floor_live.LiveSession`, `http_server.py` the HTTP API and HX Edit/art asset server; `floor_*.py`, `nam_*.py`, …). It does not serve the renderer's HTML, scripts or styles. |
 | `backend/tests/` | the one pytest suite (422 tests collected; 399 pass, 23 skip on this Mac) + node probes (`*_probe.cjs`), so Node must be on PATH (pytest is configured in the root `pyproject.toml`). `conftest.py` isolates every run from the player's data. |
 | `backend/requirements-dev.txt`, `backend/requirements-train.txt` | the dev packages (`msgpack`, `numpy`, `sounddevice`, `soundfile`, `pytest`, `pillow`, `pyusb`, and `libusb-package` on Windows) and the NAM training tools. |
-| `docs/` | the player docs: `README-WINDOWS.md`, `README-MACOS.md`, `CHANGES.md`, `FLOOR-SETUP.md`, `FLOOR-WORKFLOW.md`, `PRODUCT-VISION.md`, `OPTIMIZE-AB.md`, `README_UPSTREAM.md`, `NOTES-portable-runtime-fr.md`, `guide/` (EN/FR manuals, PDF + HTML) and `screenshots/` (the manual and README pictures, 39 screenshots + app icon). |
+| `docs/` | the player docs: `README.md` (index), `README-MACOS.md`, `README-WINDOWS.md`, `CHANGES.md`, `FLOOR-SETUP.md`, `FLOOR-WORKFLOW.md`, `PRODUCT-VISION.md`, `OPTIMIZE-AB.md`, `README_UPSTREAM.md`, `NOTES-portable-runtime-fr.md`, `guide/` (the EN/FR manual HTML sources + generated PDFs) and `screenshots/` (an archive of 39 pictures from earlier builds plus the app icon; see its README). The old macOS-only manuals were folded into the two platform-neutral manuals. |
 | `backend/lib/` | the 9 bundled NAM converter files directly in this folder: `nam2ir.py`, `hx_ctl.py`, `hx_dfu_reboot.py`, `nam_lite.py`, `nam_pack.py`, `sasm.py`, `ssim.py`, `recips_table.json` and `LICENSE`. `backend/lib/helix-lt-nam-fit/` is a runtime clone, gitignored. |
 | `.github/workflows/` | `tests.yml` runs the Node and Python suites on pushes and pull requests; `build-macos.yml` and `build-windows.yml` are the manual/reusable desktop builds; `release.yml` runs on a `v*` tag, calls both and publishes the `.dmg` and `.exe` GitHub Release assets. |
 
@@ -75,6 +77,24 @@ as `lib/` beside `src/`. Keep that shape when you package.
   gone. OS differences are limited to small capability branches (resource lookup, the libusb backend, data paths).
 - In a checkout the Electron app runs `backend/src` live (`frontend/src/paths.js`); `frontend/build/backend` is
   gitignored build output from `scripts/bundle-backend.py`, only for the packaged app.
+
+## Current Electron session boundary (document this honestly)
+
+- `DemoSession` is the offline session. It edits an in-memory preset, owns a temporary in-memory NAM/IR library, and
+  handles the app's NAM/Helix/preset-JSON imports and exports. Its changes are not persisted to the shared
+  `HX Edit NAM` folder.
+- `LiveSession` edits the unit's edit buffer and supports save-after-confirmation, snapshots, tempo, routing and
+  undo/redo. Its model add/replace is limited to the amp/preamp/delay/reverb model kinds (`PLACEABLE_KEYS`). It
+  returns notices for `capture`, `ir`, `assign` and `library`, and has no `import_*`/`export_*` methods.
+- The TONE3000 browser, Level presets, optimize/A-B, Floor art-pack sending and live slot management are **not wired**
+  into either Electron session. Their backend modules and tests can remain; leftover renderer controls are not a
+  feature. `docs/README.md` has the public list of what is and is not available.
+- `DemoServer.boot_config()` reports the boot mode; `SessionBase.boot_messages()` currently sets
+  `options.layout = "stage"`. The renderer's `layout` ask and a few other legacy page asks are not handled, so do not
+  promise that a layout choice or other demo setting persists.
+- `frontend/src/preload.js` intercepts clicks on the top-bar `#save` button and runs the app's preset-JSON export;
+  the menu's Ctrl/⌘+S is **Export Preset JSON** too. The backend's confirmed `save` ask (flash write) is reached from
+  the **Save** control in the Presets view and **Save, then load**. Keep this distinction in the docs if you change it.
 
 ## Verified commands
 
@@ -135,6 +155,8 @@ files use NUL-terminated keys: `helix_catalog.load(..., clean_strings=True)` str
 1. Put platform-neutral Python in `backend/src` (one copy, no per-system duplicates); Electron code in
    `frontend/src`; pages, their JS and pictures in `frontend/src/renderer`.
    Refresh the doc that names the behaviour (`README.md`, `frontend/README.md`, `docs/*.md`).
+   The manuals are `docs/guide/manual-en.html` and `manual-fr.html`; the PDFs are generated from them (Chrome
+   headless `--print-to-pdf` works), so update the HTML source and regenerate both PDFs.
 2. Update the guard tests your edit broke, and add a test where the change is a behaviour (the demo/Electron tests
    are the cheap place to assert wiring; `backend/tests` is where the page and Floor contracts are pinned).
 3. Run: `pytest`, `node --check` on the JS you touched, and
