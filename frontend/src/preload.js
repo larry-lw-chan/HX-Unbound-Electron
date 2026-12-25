@@ -3,7 +3,7 @@
 // The Workbench window's preload: it is the page's host (workbench.html reads window.chrome.webview when its script
 // runs, as it does in HX Edit's pane on Windows and in workbench_demo.py's browser page).
 
-const { ipcRenderer } = require('electron');
+const { contextBridge, ipcRenderer } = require('electron');
 const { createBridge } = require('./bridge');
 
 const bridge = createBridge({
@@ -28,8 +28,12 @@ ipcRenderer.on('hx:action', (_event, action) => {
   }
 });
 
-const chrome = window.chrome || (window.chrome = {});
-chrome.webview = bridge.webview;
+// The page's script runs in the main world; the host object crosses the isolation boundary through contextBridge.
+contextBridge.exposeInMainWorld('hxWebview', {
+  addEventListener(type, callback) { bridge.webview.addEventListener(type, callback); },
+  removeEventListener(type, callback) { bridge.webview.removeEventListener(type, callback); },
+  postMessage(raw) { bridge.webview.postMessage(raw); },
+});
 
 // The page's Save button (top bar) writes nothing to the Floor offline: in the app it exports the preset as JSON, as
 // the browser demo's banner did and as File > Export Preset JSON... does (the same key, Cmd/Ctrl+S, is the menu's).

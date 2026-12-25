@@ -1,3 +1,16 @@
+# Modifications — backend module split and static page styles
+
+- Split the 2,000-line `workbench_demo.py` by responsibility while keeping its public names as re-exports for existing
+  callers and tests: `demo_session.py` (demo preset, `DemoSession`), `workbench_page.py` (page text, host scripts,
+  live banner and page assembly), `http_server.py` (`DemoServer`, `DemoHandler`, catalog loading) and a small
+  `workbench_demo.py` CLI entry point.
+- Extracted the active pages' inline CSS into `frontend/ui/workbench.css` and `frontend/ui/focus_view.css`; the HTML
+  files now load those static stylesheets.
+- Enabled Electron `contextIsolation` for the Workbench window. The preload now exposes the page host through
+  `contextBridge` as `window.hxWebview`; the page prefers that host and still accepts the browser demo's
+  `window.chrome.webview`.
+- Added a regression test for the shared atomic write helper and updated the documentation and test inventory.
+
 # Modifications — correctness pass, shared helpers and legacy UI quarantine
 
 - Fixed `floor_live.catalog_symbol()` to read the six-character `Stereo` suffix through `variant_of()` instead of a
