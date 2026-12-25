@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
-"""Bundle the Workbench backend and its own Python runtime into frontend/build/backend.
+"""Bundle the Workbench backend and its own Python runtime into build/backend.
 
 The desktop app runs the same Python backend the macOS scripts run (backend/src: workbench_demo.py, focus_view.py, ...)
 with a Python runtime of its own, so the packaged app is self-contained: no system Python, no pip, no browser.
 
-Layout (frontend/src/main/services/paths.js and frontend/src/main/services/backend.js read the same paths under Contents/Resources/backend):
+Layout (src/main/services/paths.js and src/main/services/backend.js read the same paths under Contents/Resources/backend):
 
-    frontend/build/backend/
+    build/backend/
       runtime/                 python-build-standalone (installed with uv): bin/python3.13 on macOS, python.exe on
                                Windows, and its lib/ or Lib/
       src/                     backend/src: the Python modules
@@ -16,7 +16,7 @@ Layout (frontend/src/main/services/paths.js and frontend/src/main/services/backe
       art/                     the optional picture pack (backend/art), with --with-art
       manifest.json            what this bundle holds
 
-The renderer (frontend/src/renderer) is packaged by Electron in the app asar, not with this Python bundle. Python
+The renderer (src/renderer) is packaged by Electron in the app asar, not with this Python bundle. Python
 still reads its pictures and metadata; the Electron app passes their unpacked path in HX_EDIT_UNBOUND_RENDERER.
 
 Usage:
@@ -37,9 +37,8 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 REPO = HERE.parent
-FRONTEND = REPO / "frontend"
 BACKEND = REPO / "backend"
-BUNDLE_OUTPUT = FRONTEND / "build" / "backend"
+BUNDLE_OUTPUT = REPO / "build" / "backend"
 
 # The Python runtime the app carries (python-build-standalone, installed with uv).
 PYTHON_VERSION = "3.13.7"
@@ -157,7 +156,7 @@ def install_runtime(output: Path, arch: str) -> Path:
         raise SystemExit(f"uv installs a runtime for this machine ({host}); build the {arch} app on a {arch} machine.")
     if sys.platform == "win32" and host != "x64":
         raise SystemExit("The Windows build is x64 only (electron-builder --win --x64).")
-    cache = FRONTEND / ".cache" / "python"
+    cache = REPO / ".cache" / "python"
     cache.mkdir(parents=True, exist_ok=True)
     run(uv, "python", "install", PYTHON_VERSION, "--install-dir", str(cache))
     if sys.platform == "win32":
@@ -224,7 +223,7 @@ def copy_art(output: Path) -> bool:
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--output", type=Path, default=BUNDLE_OUTPUT,
-                        help="bundle folder (default: frontend/build/backend)")
+                        help="bundle folder (default: build/backend)")
     parser.add_argument("--arch", choices=("arm64", "x64"), default=default_arch(), help="architecture of the app")
     parser.add_argument("--skip-runtime", action="store_true",
                         help="do not bundle a Python runtime (the app then uses a Python already present)")
@@ -241,7 +240,7 @@ def main(argv: list[str] | None = None) -> int:
     runtime = None if args.skip_runtime else install_runtime(output, args.arch)
     art = copy_art(output) if args.with_art else False
     manifest = {
-        "app": json.loads((FRONTEND / "package.json").read_text(encoding="utf-8"))["version"],
+        "app": json.loads((REPO / "package.json").read_text(encoding="utf-8"))["version"],
         "builtAt": datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="seconds"),
         "platform": sys.platform,
         "arch": args.arch,

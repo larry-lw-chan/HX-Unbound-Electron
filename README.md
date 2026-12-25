@@ -101,7 +101,7 @@ npm install
 
 This installs both halves:
 
-- the Electron frontend's npm dependencies into `frontend/node_modules/`;
+- the Electron app's npm dependencies into `node_modules/`;
 - the backend's development dependencies from `backend/requirements-dev.txt` into the project `.venv/`.
 
 The root `postinstall` runs [`scripts/setup-dependencies.mjs`](scripts/setup-dependencies.mjs) and creates `.venv`
@@ -118,7 +118,7 @@ npm run install:frontend
 npm run install:backend
 ```
 
-The first install needs network access. `frontend/node_modules/`, `.venv/` and the generated backend bundle are
+The first install needs network access. `node_modules/`, `.venv/` and the generated backend bundle are
 development artefacts and are not committed.
 
 ## Run the project
@@ -127,15 +127,15 @@ development artefacts and are not committed.
 npm start
 ```
 
-The app uses the backend sources in `backend/src`. The renderer is React 19: its source is in `frontend/src/renderer/`
-and Vite builds it into `frontend/build/renderer/`; `npm start` and the desktop build scripts build it first. Electron
+The app uses the backend sources in `backend/src`. The renderer is React 19: its source is in `src/renderer/`
+and Vite builds it into `build/renderer/`; `npm start` and the desktop build scripts build it first. Electron
 serves that built renderer on its `hxapp://app/` protocol and forwards its API calls to the Python backend. It looks
 for a Python with `msgpack` and `Pillow`, preferring the project `.venv` created by `npm install`.
 
-Electron's own code is split by process: `frontend/src/main/` (main process entry, with IPC handlers in `ipc/` and
-services in `services/`), `frontend/src/preload/` (preloads and
-their page host), `frontend/src/renderer/` (the pages and their assets) and `frontend/src/shared/` (the IPC contract
-both sides import). The app icons live in `frontend/resources/`; `frontend/package.json` starts
+Electron's own code is split by process: `src/main/` (main process entry, with IPC handlers in `ipc/` and
+services in `services/`), `src/preload/` (preloads and
+their page host), `src/renderer/` (the pages and their assets) and `src/shared/` (the IPC contract
+both sides import). The app icons live in `resources/`; `package.json` starts
 `src/main/main.js`.
 
 - With **no Helix** connected, the app opens its in-memory demo preset.
@@ -153,7 +153,7 @@ is a Floor with HX Unbound Floor firmware.
 Tests:
 
 ```bash
-npm test                                # frontend node --test (66 tests)
+npm test                                # Node tests (66 tests)
 .venv/bin/python -m pytest -q           # backend pytest (522 passed, 23 skipped at this checkout)
 ```
 
@@ -176,8 +176,8 @@ npm install
 npm run dist:mac
 ```
 
-This produces `frontend/dist/HX-Edit-Unbound-<version>-mac-<arch>.dmg`, with the `.app` under
-`frontend/dist/mac-<arch>/`. The host architecture is built by default; choose one explicitly with:
+This produces `dist/HX-Edit-Unbound-<version>-mac-<arch>.dmg`, with the `.app` under
+`dist/mac-<arch>/`. The host architecture is built by default; choose one explicitly with:
 
 ```bash
 HX_UNBOUND_ARCH=x64 npm run dist:mac
@@ -194,7 +194,7 @@ npm install
 npm run dist:win
 ```
 
-This produces `frontend\dist\HX-Edit-Unbound-<version>-win-x64.exe` (an NSIS installer). The Windows build is x64
+This produces `dist\HX-Edit-Unbound-<version>-win-x64.exe` (an NSIS installer). The Windows build is x64
 only.
 
 ### Bundling options
@@ -207,23 +207,23 @@ npm run dist:mac -- --skip-runtime
 npm run dist:win -- --skip-runtime
 ```
 
-Rebuilding starts by deleting managed files under `frontend/build/backend`, so `--skip-runtime` also removes a runtime
+Rebuilding starts by deleting managed files under `build/backend`, so `--skip-runtime` also removes a runtime
 left by an earlier build. `npm run bundle:backend` bundles without running electron-builder.
 
-See [frontend/README.md](frontend/README.md) for checkout layout, build details and environment variables.
+See [docs/FRONTEND.md](docs/FRONTEND.md) for checkout layout, build details and environment variables.
 
 ## Project layout
 
 | Path | What it contains |
 |---|---|
-| [`frontend/`](frontend/) | The Electron app: main process, preload/bridge, menus, app protocol and API proxy, the React 19 renderer sources, and Node tests |
+| [`src/`](src/), [`resources/`](resources/), [`test/`](test/) | The Electron app: main process, preload/bridge, menus, app protocol and API proxy, the React 19 renderer sources, app icons and Node tests. The Vite config is [`vite.config.mjs`](vite.config.mjs) |
 | [`backend/`](backend/) | The Python backend: catalog, demo and live sessions, USB/editor protocol, HTTP API, NAM tools and the pytest suite |
 | [`scripts/`](scripts/) | Root setup and build tooling: `setup-dependencies.mjs`, `bundle-backend.py`, macOS/Windows packagers, `after-pack.js` |
 | [`package.json`](package.json), [`electron-builder.config.cjs`](electron-builder.config.cjs) | Root npm commands, build metadata and electron-builder settings |
 | [`docs/`](docs/) | Player guides, manuals (HTML/PDF), live-Floor docs, change history, product notes and an archive of older screenshots |
 | [`.github/workflows/`](.github/workflows/) | Reusable macOS and Windows build workflows, tests and tagged release publishing |
 
-`frontend/build/backend/` and `frontend/build/renderer/` are generated and gitignored. The NAM converter files are in `backend/lib/nam/`; the HX Unbound
+`build/backend/` and `build/renderer/` are generated and gitignored. The NAM converter files are in `backend/lib/nam/`; the HX Unbound
 Floor tool is the `backend/lib/hx-unbound-floor/` git submodule (fetch it with `git submodule update --init --recursive`
 or `npm run setup`).
 
@@ -236,7 +236,7 @@ or `npm run setup`).
 - [Floor setup](docs/FLOOR-SETUP.md) and [live Workbench workflow](docs/FLOOR-WORKFLOW.md).
 - [Changes](docs/CHANGES.md), [product vision](docs/PRODUCT-VISION.md) and
   [optimization and A/B](docs/OPTIMIZE-AB.md).
-- [Frontend guide](frontend/README.md), [upstream lineage](docs/README_UPSTREAM.md) and
+- [Electron app guide](docs/FRONTEND.md), [upstream lineage](docs/README_UPSTREAM.md) and
   [French runtime notes](docs/NOTES-portable-runtime-fr.md).
 - [AGENTS.md](AGENTS.md) — repository conventions for contributors and coding agents.
 

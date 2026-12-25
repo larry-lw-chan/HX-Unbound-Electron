@@ -1,6 +1,6 @@
 'use strict';
 
-// The desktop app's menus (frontend/src/main/main.js sets them). Plain objects: node --test can check the shape without a
+// The desktop app's menus (src/main/main.js sets them). Plain objects: node --test can check the shape without a
 // running Electron.
 
 /**

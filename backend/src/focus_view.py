@@ -1,6 +1,6 @@
 """Focus Mode's data: the selected block large in its scene, with its own controls.
 
-Builds what frontend/src/renderer/focus_view.html (and its script) draws from HX Edit's own catalog files: model parameter
+Builds what src/renderer/focus_view.html (and its script) draws from HX Edit's own catalog files: model parameter
 definitions and descriptions, scenes, preset looks and the checks behind the page's asks. The session
 (workbench_demo / floor_live) supplies the live state; nothing here talks to the device.
 """
@@ -19,7 +19,7 @@ import helix_catalog
 import ui_assets
 
 ROOT = Path(__file__).resolve().parent
-UI = ui_assets.UI                              # pictures and scene metadata (frontend/src/renderer; unpacked in the app)
+UI = ui_assets.UI                              # pictures and scene metadata (src/renderer; unpacked in the app)
 PAGE = 'focus_view.html'
 # The page and its pictures are local folders served under these names.
 HOSTS = {'app': 'app.focus.example', 'models': 'models.focus.example', 'full': 'full.focus.example',

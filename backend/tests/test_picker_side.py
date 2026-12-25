@@ -23,7 +23,7 @@ import subprocess
 import unittest
 
 ROOT = Path(__file__).resolve().parents[1] / 'src'
-UI = ROOT.parent.parent / 'frontend' / 'src' / 'renderer'          # the pages, their scripts and pictures
+UI = ROOT.parent.parent / 'src' / 'renderer'          # the pages, their scripts and pictures
 HX_EDIT = Path(os.environ.get('HX_EDIT_EXE', r'C:\Program Files (x86)\Line6\HX Edit\HX Edit.exe'))
 
 try:

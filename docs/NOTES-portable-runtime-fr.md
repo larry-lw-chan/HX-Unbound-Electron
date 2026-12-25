@@ -8,15 +8,15 @@ notes sur les installeurs SFX/Inno et les lanceurs `start.ps1` : ces scripts n'e
 L'application installée contient deux parties distinctes :
 
 - **Electron** : la fenêtre, les menus, les dialogues de fichiers et le protocole `hxapp://app/` qui sert
-  `frontend/src/renderer/` ;
+  `src/renderer/` ;
 - **le backend Python** : les sources de `backend/src/`, les neuf fichiers convertisseurs de `backend/lib/nam/`, les
   outils HX Unbound Floor de `backend/lib/hx-unbound-floor/` (sous-module git) et, dans un paquet normal, un interpréteur
   Python autonome.
 
-`scripts/bundle-backend.py` prépare `frontend/build/backend/` :
+`scripts/bundle-backend.py` prépare `build/backend/` :
 
 ```text
-frontend/build/backend/
+build/backend/
   runtime/       Python 3.13.7 (python-build-standalone, installé par uv)
                 msgpack, Pillow, pyusb, numpy, sounddevice, soundfile, libusb-package
   src/           les modules Python de backend/src
@@ -57,10 +57,10 @@ et les versions Light les téléchargent à la première utilisation dans `<HX E
 
 ## Ordre de recherche du Python (développement)
 
-`frontend/src/main/services/paths.js` essaie, dans cet ordre :
+`src/main/services/paths.js` essaie, dans cet ordre :
 
 1. `HX_EDIT_UNBOUND_PYTHON` ;
-2. le runtime du paquet installé (ou `frontend/build/backend/runtime` dans une copie de travail) ;
+2. le runtime du paquet installé (ou `build/backend/runtime` dans une copie de travail) ;
 3. un `.venv` du dépôt, du dossier `backend`, ou d'une installation existante ;
 4. `python3`/`python` du `PATH` (ou `py`/`python` sous Windows).
 
@@ -99,6 +99,6 @@ Un build sans runtime, utile pour un poste de développement sans `uv` ou sans r
 python3 scripts/bundle-backend.py --skip-runtime
 ```
 
-Ne commitez jamais `frontend/build/backend/`, `node_modules`, un instalteur, un firmware ou une clé personnelle.
+Ne commitez jamais `build/backend/`, `node_modules`, un instalteur, un firmware ou une clé personnelle.
 Les gros instalteurs sont publiés dans les GitHub Releases ; le dépôt ne contient que le code et les ressources de
 l'application.

@@ -109,7 +109,7 @@ build/backend/
 
 ## Run it from a checkout
 
-From the repository root, `npm install` installs the frontend npm packages into `frontend/node_modules/` and the
+From the repository root, `npm install` installs the Electron app's npm packages into `node_modules/` and the
 backend's development requirements into the project `.venv` (`npm run setup` does the same explicitly). Then:
 
 ```bash
@@ -119,7 +119,7 @@ npm start
 In a checkout the app uses:
 
 * the backend sources in `../backend` — the live Python files, always (`backend/src`). The copy inside
-  `frontend/build/backend` is only for the packaged app; set `HX_EDIT_UNBOUND_BACKEND="$PWD/frontend/build/backend"`
+  `build/backend` is only for the packaged app; set `HX_EDIT_UNBOUND_BACKEND="$PWD/build/backend"`
   to run that bundled layout on purpose.
 * the built renderer in `build/renderer/` — `npm start` runs `npm run build` first; Electron serves it at
   `hxapp://app/`. In a packaged app the same Vite output is the `Resources/renderer` extra resource. The source
@@ -149,8 +149,8 @@ HX_EDIT_UNBOUND_PYTHON=/path/to/python3 npm start
 ## Tests
 
 ```bash
-cd frontend  && npm test                    # node:test: paths, backend, bridge, live, menus, protocol, real backend smoke
-cd .. && .venv/bin/python -m pytest -q       # backend API, catalog, sessions, assets and packaging tests
+npm test                                    # node:test: paths, backend, bridge, live, menus, protocol, real backend smoke
+.venv/bin/python -m pytest -q               # backend API, catalog, sessions, assets and packaging tests
 ```
 
 The smoke test starts `workbench_demo.py` and speaks to it over HTTP; it is skipped when this machine has no Python
@@ -167,11 +167,11 @@ from the Actions tab.
 bash scripts/build-macos.sh
 ```
 
-It bundles the backend and its Python runtime into `frontend/build/backend`, then writes
-`frontend/dist/HX-Edit-Unbound-<version>-mac-<arch>.dmg` (the `.app` also stays in `frontend/dist/mac-<arch>/`).
+It bundles the backend and its Python runtime into `build/backend`, then writes
+`dist/HX-Edit-Unbound-<version>-mac-<arch>.dmg` (the `.app` also stays in `dist/mac-<arch>/`).
 Run it on the Mac whose architecture the app is for (`arm64` or `x64`; `HX_UNBOUND_ARCH=…` names it explicitly).
 Options pass through to the bundler: `--skip-runtime`, `--with-art`. Rebuilding deletes managed files in
-`frontend/build/backend`, so `--skip-runtime` wipes a runtime earlier runs bundled.
+`build/backend`, so `--skip-runtime` wipes a runtime earlier runs bundled.
 
 Needs:
 
@@ -192,7 +192,7 @@ player's own step for distribution.
 `npm audit` reports nothing: `electron-builder@26.18.0` (and its `app-builder-lib`, `dmg-builder`,
 `electron-builder-squirrel-windows`, `@electron/universal`, `node-gyp`) still asks for `minimatch@^9|^10`,
 `semver@~7.7.3` and `tar@^7`, whose patched releases only exist in newer majors (`minimatch@11.0.8+`, `semver@7.8.6`,
-`tar@8.1+`). `overrides` in `frontend/package.json` pins those three to the patched versions; all three keep the APIs
+`tar@8.1+`). `overrides` in `package.json` pins those three to the patched versions; all three keep the APIs
 used (`minimatch`, `Minimatch`, `tar.extract`, `tar.create`, the `semver` 7 API), and a full `bash scripts/build-macos.sh`
 runs with them. When electron-builder's own ranges move to patched versions, the `overrides` block can be dropped —
 `npm audit` will say so.
@@ -211,12 +211,12 @@ Windows runs this Electron app too: the same Workbench and the live Workbench ov
 Python runtime (x64).
 
 ```powershell
-npm install                 # from the repository root: frontend + backend dependencies
+npm install                 # from the repository root: npm + backend dependencies
 npm run dist:win            # bundles the Windows runtime, then electron-builder's NSIS installer
 ```
 
 It needs Windows x64, Node.js 22+, npm, uv and a Python 3.10+ to run the bundler (`scripts/build-windows.py`, which
-calls `bundle-backend.py --arch x64`). The result is `frontend\dist\HX-Edit-Unbound-<version>-win-x64.exe`.
+calls `bundle-backend.py --arch x64`). The result is `dist\HX-Edit-Unbound-<version>-win-x64.exe`.
 `bundle-backend.py --skip-runtime` still exists for a build that uses a Python already on the machine. The live
 Workbench over USB uses the `libusb-package` DLL bundled beside the app.
 

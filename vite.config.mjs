@@ -4,9 +4,9 @@ import { fileURLToPath } from 'node:url';
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 
-const frontend = path.dirname(fileURLToPath(import.meta.url));
-const renderer = path.join(frontend, 'src', 'renderer');
-const outDir = path.join(frontend, 'build', 'renderer');
+const root = path.dirname(fileURLToPath(import.meta.url));
+const renderer = path.join(root, 'src', 'renderer');
+const outDir = path.join(root, 'build', 'renderer');
 
 // These stay classic scripts: the React pages load them before the module bundle and their page-level functions are
 // part of the existing controller contract (workbench_layout, pane_controls, FloorPacks and the two boot-time helpers).

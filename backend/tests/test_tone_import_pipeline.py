@@ -11,7 +11,7 @@ from nam_convert import stage_tone_import, validate_import
 from test_floor_inventory import wav
 
 ROOT = Path(__file__).resolve().parents[1] / 'src'
-UI = ROOT.parent.parent / 'frontend' / 'src' / 'renderer'          # the pages, their scripts and pictures
+UI = ROOT.parent.parent / 'src' / 'renderer'          # the pages, their scripts and pictures
 
 
 @unittest.skipUnless(shutil.which('node'), 'Node is required for native import replay')

@@ -1,7 +1,7 @@
 'use strict';
 
 // The Workbench page's host inside the desktop app: window.hxWebview, wired to the local backend's HTTP API and to
-// the app's native dialogs (hx:choose -> frontend/src/main/main.js).
+// the app's native dialogs (hx:choose -> src/main/main.js).
 
 const { IPC_CHANNELS } = require('../shared/ipc');
 
@@ -82,7 +82,7 @@ function createBridge({ baseUrl, invoke, fetchImpl = (...args) => fetch(...args)
       }
       if (!request || typeof request.name !== 'string') return;
       if (request.name === 'choose') {
-        // The library's file and folder dialogs are the app's own (frontend/src/main/main.js).
+        // The library's file and folder dialogs are the app's own (src/main/main.js).
         Promise.resolve()
           .then(() => invoke(IPC_CHANNELS.choose, request.value))
           .then(messages => { if (messages) deliver(messages); })

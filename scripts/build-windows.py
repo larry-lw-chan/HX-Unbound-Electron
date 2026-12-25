@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""Build the Windows desktop app: frontend/build/backend (Windows Python runtime + the Workbench backend), then
-electron-builder's NSIS installer in frontend/dist. Run on a Windows x64 machine, like build-macos.sh on a Mac.
+"""Build the Windows desktop app: build/backend (Windows Python runtime + the Workbench backend), then
+electron-builder's NSIS installer in dist. Run on a Windows x64 machine, like build-macos.sh on a Mac.
 
     python scripts\\build-windows.py
     python scripts\\build-windows.py                   # extra arguments go to bundle-backend.py
@@ -23,7 +23,6 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 REPO = HERE.parent
-FRONTEND = REPO / "frontend"
 
 
 def run(*command, **options):
@@ -35,8 +34,8 @@ def npm_command(*args):
     """npm on Windows is npm.cmd, which Python must hand to the command interpreter."""
     executable = shutil.which("npm") or "npm"
     if sys.platform == "win32" and executable.lower().endswith((".cmd", ".bat")):
-        return run(os.environ.get("COMSPEC", "cmd.exe"), "/d", "/c", executable, *args, cwd=FRONTEND)
-    return run(executable, *args, cwd=FRONTEND)
+        return run(os.environ.get("COMSPEC", "cmd.exe"), "/d", "/c", executable, *args, cwd=REPO)
+    return run(executable, *args, cwd=REPO)
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -53,24 +52,24 @@ def main(argv: list[str] | None = None) -> int:
     run(sys.executable, str(HERE / "bundle-backend.py"), "--arch", "x64", *args)
 
     # 2. The app icon (electron-builder reads resources/icon.ico; both icons are checked in).
-    icon = FRONTEND / "resources" / "icon.ico"
+    icon = REPO / "resources" / "icon.ico"
     if not icon.is_file():
         print(f"The app icon {icon} is missing; Windows needs resources/icon.ico.", file=sys.stderr)
         return 1
 
-    # 3. electron-builder: the NSIS installer in frontend/dist (HX-Edit-Unbound-<version>-win-x64.exe).
-    if not (FRONTEND / "node_modules" / "electron-builder").is_dir():
+    # 3. electron-builder: the NSIS installer in dist (HX-Edit-Unbound-<version>-win-x64.exe).
+    if not (REPO / "node_modules" / "electron-builder").is_dir():
         npm_command("install")
-    npm_command("run", "build")       # Vite: frontend/build/renderer, packaged as Resources/renderer
-    cli = FRONTEND / "node_modules" / "electron-builder" / "out" / "cli" / "cli.js"
+    npm_command("run", "build")       # Vite: build/renderer, packaged as Resources/renderer
+    cli = REPO / "node_modules" / "electron-builder" / "out" / "cli" / "cli.js"
     if not cli.is_file():
-        print("electron-builder is not installed: run npm install in frontend first.", file=sys.stderr)
+        print("electron-builder is not installed: run npm install first.", file=sys.stderr)
         return 1
     env = dict(os.environ)
     env.setdefault("CSC_IDENTITY_AUTO_DISCOVERY", "false")         # an unsigned test build, as build-macos.sh
     run(shutil.which("node") or "node", str(cli), "--config", str(REPO / "electron-builder.config.cjs"),
-        "--win", "nsis", "--x64", cwd=str(FRONTEND), env=env)
-    print("Built frontend/dist/HX-Edit-Unbound-<version>-win-x64.exe")
+        "--win", "nsis", "--x64", cwd=str(REPO), env=env)
+    print("Built dist/HX-Edit-Unbound-<version>-win-x64.exe")
     return 0
 
 

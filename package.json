@@ -1,19 +1,50 @@
 {
   "name": "hx-unbound-electron",
+  "productName": "HX Edit Unbound",
   "version": "1.2.0",
+  "description": "HX Edit Unbound desktop: the standalone Workbench editor in one self-contained Electron app.",
+  "author": "HX Edit Unbound",
   "private": true,
-  "description": "Repository root: one command installs the Electron frontend's npm dependencies into frontend/node_modules and the Python backend's development dependencies into .venv.",
+  "main": "src/main/main.js",
   "scripts": {
     "setup": "node scripts/setup-dependencies.mjs",
     "install:frontend": "node scripts/setup-dependencies.mjs --frontend-only",
     "install:backend": "node scripts/setup-dependencies.mjs --backend-only",
-    "postinstall": "node scripts/setup-dependencies.mjs",
-    "test": "npm --prefix frontend test",
-    "start": "npm --prefix frontend start",
+    "postinstall": "node scripts/setup-dependencies.mjs --backend-only",
+    "build": "vite build",
+    "start": "npm run build && electron .",
+    "devtools": "npm run build && electron . --devtools",
+    "test": "node --test test/*.test.js",
+    "build:renderer": "npm run build",
     "bundle:backend": "python3 scripts/bundle-backend.py",
     "dist:mac": "bash scripts/build-macos.sh",
-    "dist:win": "python scripts/build-windows.py",
-    "build:renderer": "npm --prefix frontend run build"
+    "dist:win": "python scripts/build-windows.py"
+  },
+  "dependencies": {
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
+  },
+  "devDependencies": {
+    "@vitejs/plugin-react": "6.4.0",
+    "electron": "^45.8.2",
+    "electron-builder": "^26.18.0",
+    "vite": "8.4.6"
+  },
+  "overrides": {
+    "app-builder-lib": {
+      "minimatch": "^11.0.22",
+      "semver": "^7.8.6",
+      "tar": "^8.1.12"
+    },
+    "@electron/universal": {
+      "minimatch": "^11.0.22"
+    },
+    "node-gyp": {
+      "tar": "^8.1.12"
+    }
+  },
+  "allowScripts": {
+    "electron-winstaller@5.4.0": true
   },
   "build": {
     "appId": "com.hxeditunbound.desktop",

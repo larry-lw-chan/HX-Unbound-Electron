@@ -69,15 +69,15 @@ is unavailable.
 Requirements: Node.js 22 or newer, npm, `uv`, the Xcode command line tools, and network access on the first build.
 
 ```bash
-npm install                 # frontend npm packages + backend dev requirements into .venv
+npm install                 # npm packages + backend dev requirements into .venv
 npm start                   # run the Electron app
-npm test                    # frontend node --test suite
+npm test                    # Node test suite
 .venv/bin/python -m pytest -q
 bash scripts/build-macos.sh # bundle the backend/runtime and build the .dmg
 ```
 
 `HX_UNBOUND_ARCH=x64` (or `arm64`) names the architecture explicitly. The result is
-`frontend/dist/HX-Edit-Unbound-<version>-mac-<arch>.dmg`; the `.app` remains under `frontend/dist/mac-<arch>/`.
+`dist/HX-Edit-Unbound-<version>-mac-<arch>.dmg`; the `.app` remains under `dist/mac-<arch>/`.
 `--skip-runtime` and `--with-art` are passed through to the backend bundler. Without a bundled runtime the app uses a
 project `.venv` or a Python on `PATH` that has `msgpack` and `Pillow`.
 

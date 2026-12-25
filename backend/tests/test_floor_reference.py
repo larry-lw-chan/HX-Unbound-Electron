@@ -12,7 +12,7 @@ from unittest.mock import Mock, patch
 from floor_reference import require_plain_catalog, startup_profiles
 
 ROOT = Path(__file__).resolve().parents[1] / 'src'
-UI = ROOT.parent.parent / 'frontend' / 'src' / 'renderer'          # the pages, their scripts and pictures
+UI = ROOT.parent.parent / 'src' / 'renderer'          # the pages, their scripts and pictures
 TONE = (UI / 'legacy' / 'tone_view.js').read_text(encoding='utf-8')
 NAM = (UI / 'legacy' / 'nam_view.js').read_text(encoding='utf-8')
 

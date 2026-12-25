@@ -69,16 +69,16 @@ the offline demo but cannot edit a connected Floor.
 Requirements on the build machine: Windows x64, Node.js 22 or newer, npm, `uv`, and Python 3.10+ to run the bundler.
 
 ```powershell
-npm install                 # frontend npm packages + backend dev requirements into .venv
+npm install                 # npm packages + backend dev requirements into .venv
 npm start                   # run the Electron app
-npm test                    # frontend node --test suite
+npm test                    # Node test suite
 .venv\Scripts\python.exe -m pytest -q
 npm run dist:win            # bundle Windows runtime + build the NSIS installer
 ```
 
-The result is `frontend\dist\HX-Edit-Unbound-<version>-win-x64.exe`. `python scripts\build-windows.py` runs the same
+The result is `dist\HX-Edit-Unbound-<version>-win-x64.exe`. `python scripts\build-windows.py` runs the same
 steps with extra arguments passed to the backend bundler. `--skip-runtime` keeps a smaller bundle that uses a Python
-already on the machine; rebuilding the bundle first deletes managed files in `frontend\build\backend`, so
+already on the machine; rebuilding the bundle first deletes managed files in `build\backend`, so
 `--skip-runtime` also removes a runtime from an earlier build.
 
 The native `.hlx` converter is built from `tools/hxconv` by `bundle-backend.py` and needs Rust/cargo on the build

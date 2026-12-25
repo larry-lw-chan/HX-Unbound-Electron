@@ -13,8 +13,8 @@ import subprocess
 import unittest
 
 ROOT = Path(__file__).resolve().parents[1] / 'src'
-UI = ROOT.parent.parent / 'frontend' / 'src' / 'renderer'          # the pages, their scripts and pictures
-PLATFORM = Path(__file__).resolve().parents[2] / 'frontend' / 'platform' / 'windows'
+UI = ROOT.parent.parent / 'src' / 'renderer'          # the pages, their scripts and pictures
+PLATFORM = Path(__file__).resolve().parents[2] / 'platform' / 'windows'
 
 def _view_methods(*spans):
     view = (UI / 'legacy' / 'nam_view.js').read_text(encoding='utf-8')

@@ -31,7 +31,7 @@ project.
   User IR slot. The other eight files are its helpers/data and licence.
 - `backend/lib/nam/helix-lt-nam-fit/` is a runtime clone made by the optional training-tool download. It is gitignored
   and is not part of a built app unless fetched.
-- `frontend/src/renderer/images/` contains the model pictures, capture icon set and focus backgrounds the app uses.
+- `src/renderer/images/` contains the model pictures, capture icon set and focus backgrounds the app uses.
   `backend/art/` is an optional larger art pack added to a bundle with `--with-art`.
 - Firmware is never bundled.
 

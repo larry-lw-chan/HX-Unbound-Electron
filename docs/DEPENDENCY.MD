@@ -25,8 +25,8 @@ the macOS libusb is about 309 KiB, and the `.hlx` metadata adds about 2.3 MiB. T
 ## Required at startup
 
 The main process calls `paths.findResources()` and only continues when the folder contains these three files
-([main.js](../frontend/src/main/main.js), [hx_resources.py](../backend/src/hx_resources.py), and
-[paths.js](../frontend/src/main/services/paths.js)):
+([main.js](../src/main/main.js), [hx_resources.py](../backend/src/hx_resources.py), and
+[paths.js](../src/main/services/paths.js)):
 
 - `HelixModelDefs.bin` — model and parameter definitions, including defaults and DSP load figures.
 - `HX_ModelCatalog.bin` — the model/category tree HX Edit presents.
@@ -81,10 +81,10 @@ teaching the tool to use the app's own filenames) first.
 ## Bundled model art
 
 Workbench and Focus View now draw stock model pictures from the app's generated render set at
-[frontend/src/renderer/images/helix_model_icons/hxedit](../frontend/src/renderer/images/helix_model_icons/hxedit).
+[src/renderer/images/helix_model_icons/hxedit](../src/renderer/images/helix_model_icons/hxedit).
 It contains 427 PNGs with the same filenames as HX Edit's non-input/output stock pictures; the app's mapping is in
-[icons.json](../frontend/src/renderer/images/helix_model_icons/icons.json), and the generated origin is described in
-the [image-set README](../frontend/src/renderer/images/helix_model_icons/README.md). Optional larger renders still
+[icons.json](../src/renderer/images/helix_model_icons/icons.json), and the generated origin is described in
+the [image-set README](../src/renderer/images/helix_model_icons/README.md). Optional larger renders still
 come from the same own art pack, not from HX Edit.
 
 [focus_view.py](../backend/src/focus_view.py) no longer takes an HX Edit resource path when choosing picture

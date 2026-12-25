@@ -16,22 +16,22 @@ const RESOURCE_MARKERS = ['HelixModelDefs.bin', 'HX_ModelCatalog.bin', 'HelixCon
 const PYTHON_IMPORTS = 'import msgpack, PIL';
 
 function repoRoot() {
-  return path.resolve(__dirname, '..', '..', '..', '..');
+  return path.resolve(__dirname, '..', '..', '..');
 }
 
-/** The bundled backend (frontend/build/backend, built by scripts/bundle-backend.py) when this checkout has one. */
+/** The bundled backend (build/backend, built by scripts/bundle-backend.py) when this checkout has one. */
 function bundledBackend(root = repoRoot()) {
-  const candidate = path.join(root, 'frontend', 'build', 'backend');
+  const candidate = path.join(root, 'build', 'backend');
   return fs.existsSync(path.join(candidate, 'src', 'workbench_demo.py')) ? candidate : null;
 }
 
 /**
  * The folder that holds the Python backend: `src/` (the app's Python modules). The renderer is in
- * `frontend/src/renderer`; the Electron app passes its unpacked location to Python. art/ sits beside it for the
+ * `src/renderer`; the Electron app passes its unpacked location to Python. art/ sits beside it for the
  * optional picture pack; the 9 converter files live in backend/lib/nam/ and the HX Unbound Floor tools in
  * backend/lib/hx-unbound-floor/. In a
  * checkout that is backend/ — the sources themselves,
- * never the copy inside frontend/build/backend (its runtime is used when bundled, but its src/ is a build-time copy
+ * never the copy inside build/backend (its runtime is used when bundled, but its src/ is a build-time copy
  * and would go stale as soon as the sources change); to run the bundled layout on purpose, point
  * HX_EDIT_UNBOUND_BACKEND at it. In the packaged app it is Contents/Resources/backend.
  */
@@ -50,21 +50,21 @@ function backendScript(options) {
 }
 
 /**
- * The renderer's files: `frontend/src/renderer` in a checkout, or the copy Electron unpacks from app.asar in a
+ * The renderer's files: `src/renderer` in a checkout, or the copy Electron unpacks from app.asar in a
  * packaged app. Python reads pictures and metadata from here, so the path must be a real filesystem path.
  */
 function rendererRoot({ packaged = false, resourcesPath = process.resourcesPath, root = repoRoot() } = {}) {
   if (packaged) return path.join(resourcesPath, 'app.asar.unpacked', 'src', 'renderer');
-  return path.join(root, 'frontend', 'src', 'renderer');
+  return path.join(root, 'src', 'renderer');
 }
 
 /**
  * The built React renderer: unlike rendererRoot (the source assets Python reads), this is the Vite output whose
- * workbench.html and focus_view.html Electron serves. In a checkout it is frontend/build/renderer; the packaged app
+ * workbench.html and focus_view.html Electron serves. In a checkout it is build/renderer; the packaged app
  * carries the same folder as the Resources/renderer extra resource.
  */
 function rendererPageRoot({ packaged = false, resourcesPath = process.resourcesPath, root = repoRoot() } = {}) {
-  return packaged ? path.join(resourcesPath, 'renderer') : path.join(root, 'frontend', 'build', 'renderer');
+  return packaged ? path.join(resourcesPath, 'renderer') : path.join(root, 'build', 'renderer');
 }
 
 /** A command on the PATH (or a path of its own) as an absolute path, or null when it is not there. */
@@ -84,7 +84,7 @@ function locate(command, { env = process.env, platform = process.platform } = {}
 }
 
 /**
- * The Pythons to try, in order: a bundled runtime (the app's own, or frontend/build/backend's in a checkout), then a
+ * The Pythons to try, in order: a bundled runtime (the app's own, or build/backend's in a checkout), then a
  * virtual environment a developer or an existing macOS install made, then the system's python3.
  */
 function pythonCandidates({ packaged = false, resourcesPath = process.resourcesPath, root = repoRoot(), env = process.env, platform = process.platform, home = os.homedir() } = {}) {
@@ -96,7 +96,7 @@ function pythonCandidates({ packaged = false, resourcesPath = process.resourcesP
   const windows = platform === 'win32';
   const runtimes = [];
   if (packaged) runtimes.push(path.join(resourcesPath, 'backend', 'runtime'));
-  runtimes.push(path.join(root, 'frontend', 'build', 'backend', 'runtime'));
+  runtimes.push(path.join(root, 'build', 'backend', 'runtime'));
   for (const runtime of runtimes) {
     if (windows) add(path.join(runtime, 'python.exe'), 'bundled runtime');
     else {

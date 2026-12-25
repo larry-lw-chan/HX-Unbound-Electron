@@ -4,7 +4,6 @@ import importlib.util
 
 
 REPO = Path(__file__).resolve().parents[2]
-FRONTEND = REPO / 'frontend'
 
 
 def test_dev_requirements_include_the_live_usb_packages():

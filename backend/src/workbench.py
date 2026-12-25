@@ -1,4 +1,4 @@
-"""Data helpers behind the Workbench page (frontend/src/renderer/workbench.html).
+"""Data helpers behind the Workbench page (src/renderer/workbench.html).
 
 Builds the library/preset/layout views from settings and HX Edit's catalog: library rows and picture lookups, pinned
 presets, layouts. The demo session (demo_session) and the live USB session (floor_live) own the state and write

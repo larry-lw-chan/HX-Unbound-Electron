@@ -7,7 +7,7 @@ import unittest
 from nam_catalog import NAM_CATEGORY_GROUPS, NAM_CATEGORY_ICONS, NAM_SECTION_AFTER, nam_category_rows
 
 ROOT = Path(__file__).resolve().parents[1] / 'src'
-UI = ROOT.parent.parent / 'frontend' / 'src' / 'renderer'          # the pages, their scripts and pictures
+UI = ROOT.parent.parent / 'src' / 'renderer'          # the pages, their scripts and pictures
 
 
 class NamCategoryCatalogTests(unittest.TestCase):

@@ -12,7 +12,7 @@ import nam_library
 from nam_library import Library
 
 SRC = Path(__file__).resolve().parents[1] / 'src'
-UI = SRC.parent.parent / 'frontend' / 'src' / 'renderer'
+UI = SRC.parent.parent / 'src' / 'renderer'
 
 
 def text(name):

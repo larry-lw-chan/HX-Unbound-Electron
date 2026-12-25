@@ -7,7 +7,6 @@ from pathlib import Path
 
 BACKEND = Path(__file__).resolve().parents[1]
 REPO = BACKEND.parent
-FRONTEND = REPO / 'frontend'
 
 
 def bundler():
@@ -20,17 +19,14 @@ def bundler():
 def test_npm_dist_win_builds_the_runtime_then_the_electron_installer():
     package = json.loads((REPO / 'package.json').read_text(encoding='utf-8'))
     assert package['scripts']['dist:win'] == 'python scripts/build-windows.py'
-    frontend_package = json.loads((FRONTEND / 'package.json').read_text(encoding='utf-8'))
-    assert 'dist:win' not in frontend_package['scripts']
-    assert 'build' not in frontend_package
     script = (REPO / 'scripts' / 'build-windows.py').read_text(encoding='utf-8')
-    assert 'FRONTEND / "node_modules"' in script
+    assert 'REPO / "node_modules"' in script
     assert 'bundle-backend.py' in script and '"--arch", "x64"' in script
     assert '"--win", "nsis", "--x64"' in script
     workflow = (REPO / '.github' / 'workflows' / 'build-windows.yml').read_text(encoding='utf-8')
     assert 'runs-on: windows-latest' in workflow
     assert 'python scripts/build-windows.py' in workflow and 'npm test' in workflow
-    assert 'frontend/dist/HX-Edit-Unbound-*.exe' in workflow
+    assert 'dist/HX-Edit-Unbound-*.exe' in workflow
 
 
 def test_the_final_word_is_not_the_old_script_installer_any_more():

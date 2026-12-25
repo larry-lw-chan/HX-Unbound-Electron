@@ -3,9 +3,23 @@
 This changelog describes the behaviour of the Electron desktop app in this repository. Earlier releases were
 script-based macOS/Windows launchers; those are retired and their old manuals are no longer shipped.
 
+## Root-level Electron project
+
+- The `frontend/` wrapper is gone. Its directories now live at the repository root beside `backend/`, `docs/` and
+  `scripts/`: `src/` (main, preload, renderer and shared), `resources/` (app icons), `test/` (Node tests), and the
+  generated `build/` and `node_modules/`. `vite.config.mjs` moved to the root too.
+- The former `frontend/package.json` was merged into the root `package.json` (product metadata, Electron `main`,
+  React/Vite/Electron dependencies and their scripts); the former `frontend/package-lock.json` became the root
+  lockfile. `npm install`, `npm start`, `npm run build`, `npm test` and the build scripts now run from the repository
+  root. Root `npm install` installs the npm dependencies, and its postinstall now only sets up the Python backend so
+  it does not recurse through the root install.
+- Vite writes `build/renderer`, the backend bundle is `build/backend`, and electron-builder reads `src/`, `resources/`
+  and the root manifest directly. The moved frontend guide is [FRONTEND.md](FRONTEND.md). CI workflows, path tests,
+  backend UI-asset discovery and the build/setup scripts follow the root layout.
+
 ## Main-process IPC and service folders
 
-- The Electron main process is now organised under `frontend/src/main/`: `main.js` and `menu.js` stay at its root,
+- The Electron main process is now organised under `src/main/`: `main.js` and `menu.js` stay at its root,
   Electron IPC registration and window-message helpers moved to `ipc/index.js`, and the main-process infrastructure
   modules moved to `services/` (`app-protocol.js`, `backend.js`, `desktop-log.js`, `library.js`, `live.js`,
   `paths.js`). `workers/` is reserved for future Node `worker_threads`; there is no main-process worker today — the
@@ -19,7 +33,7 @@ script-based macOS/Windows launchers; those are retired and their old manuals ar
 ## Bundled model pictures
 
 - Workbench and Focus View now always draw stock model pictures from the app's own generated render set in
-  `frontend/src/renderer/images/helix_model_icons/hxedit`, instead of HX Edit's `res/icons_models` (or a prepared
+  `src/renderer/images/helix_model_icons/hxedit`, instead of HX Edit's `res/icons_models` (or a prepared
   copy's `icons_models_3d`). The bundled set uses HX Edit's stock picture names, so `icons.json`, optional full-size
   renders and the Floor-art path keep matching it. `focus_view.art_folders(settings)` no longer takes an HX Edit
   resource path; capture icons, model-chain pictures and Floor backgrounds stay app assets.
@@ -32,15 +46,15 @@ script-based macOS/Windows launchers; those are retired and their old manuals ar
 
 ## Electron process layout
 
-- The Electron frontend's source is now split by process in the conventional layout: `frontend/src/main/` for the
-  main process (its root `main.js` and `menu.js`, with `ipc/` and `services/` as described above), `frontend/src/preload/`
-  for both preloads and their page-host bridge, `frontend/src/renderer/` for both React pages, their assets and the
-  TONE3000 key window page, and `frontend/src/shared/` for code both sides import. `frontend/package.json` now
+- The Electron frontend's source is now split by process in the conventional layout: `src/main/` for the
+  main process (its root `main.js` and `menu.js`, with `ipc/` and `services/` as described above), `src/preload/`
+  for both preloads and their page-host bridge, `src/renderer/` for both React pages, their assets and the
+  TONE3000 key window page, and `src/shared/` for code both sides import. `package.json` now
   points its Electron `main` at `src/main/main.js`.
 - IPC channel names (`hx:messages`, `hx:choose`, the key window's `hx:key-*` calls, …) are declared once in
   `src/shared/ipc.js` and used by both the main process and the preload scripts instead of being repeated as string
   literals on each side.
-- The app icons moved from `frontend/build/` to `frontend/resources/`; electron-builder now uses `resources` as its
+- The app icons moved from `build/` to `resources/`; electron-builder now uses `resources` as its
   build-resources folder (macOS generates `resources/icon.icns` from `resources/icon.png`). The generated icon is
   still gitignored.
 - The layout is covered by tests: source is restricted to those four folders, the Electron entry and preload paths are
@@ -62,11 +76,11 @@ script-based macOS/Windows launchers; those are retired and their old manuals ar
 - The two Electron renderer pages now use React 19.3.1 (`createRoot` + `flushSync`) and Vite 8. The Workbench is split
   into `WorkbenchPage` plus header, side, chain board, inspector, tool, view and firmware-note components; Focus View
   is split into `FocusPage` plus header, stage, look, picker, Floor-preview and deck components. The source is in
-  `frontend/src/renderer/workbench/` and `frontend/src/renderer/focus/`.
+  `src/renderer/workbench/` and `src/renderer/focus/`.
 - The existing page logic was moved out of the HTML into ES-module controllers (`workbench-controller.js`,
   `focus-controller.js`). The React entry renders the component shell and then initialises the controller, which
   still owns the detailed canvas/controls logic. Shared classic helpers stay preloaded by the page.
-- Vite builds `frontend/build/renderer/` (HTML, hashed React bundles under `static/`, classic helpers and CSS); it is
+- Vite builds `build/renderer/` (HTML, hashed React bundles under `static/`, classic helpers and CSS); it is
   a generated, gitignored tree. `npm start` builds first, the desktop build scripts run the build before packaging,
   and Electron serves `Resources/renderer` in the packaged app. Python keeps reading pictures from the source
   `src/renderer` assets via `HX_EDIT_UNBOUND_RENDERER`.
@@ -140,7 +154,7 @@ script-based macOS/Windows launchers; those are retired and their old manuals ar
   library. The Workbench's TONE3000 view is now this flow, not the retired embedded browser.
 - Background work queues messages through `SessionBase.push()`, and the Workbench polls `{name: "poll"}` every 500 ms.
   This is how Levels, optimizer, TONE3000 and library conversion progress reach the page.
-- On macOS `frontend/src/main/main.js` passes Application Support as `LOCALAPPDATA` to the backend so the Python library,
+- On macOS `src/main/main.js` passes Application Support as `LOCALAPPDATA` to the backend so the Python library,
   training tools, Level data and the TONE3000 key share the documented folder.
 - Packaging adds the audio packages (`numpy`, `sounddevice`, `soundfile`) to the bundled runtime. The demo still
   keeps its in-memory sample library and does not run the live slot scan, Levels or training jobs.
@@ -164,7 +178,7 @@ script-based macOS/Windows launchers; those are retired and their old manuals ar
   loads the look settings from `settings.json`, persists look/gear choices and Save for the Floor writes
   `floor-send.json`. Art-pack downloads, Show gear as, Send/Apply, Check and Restarted are handled; missing
   `hx-unbound-floor` tools or the firmware `.live.json` are reported by the existing page state.
-- `frontend/src/main/main.js` passes the Electron relaunch command to the backend so the separate Floor send window can
+- `src/main/main.js` passes the Electron relaunch command to the backend so the separate Floor send window can
   reopen the app after its work.
 - `helix_native` also reads HX Edit's plain `.hlx` JSON (in addition to the encoded container wrapper).
 - Added `tools/hxconv`, a small Rust helper using hx-catalog. `scripts/build-hxconv.py` builds it; bundle-backend
@@ -202,7 +216,7 @@ script-based macOS/Windows launchers; those are retired and their old manuals ar
 ## Electron-only application
 
 - Electron is the only page host on macOS and Windows. The renderer is static content in
-  `frontend/src/renderer/` served by Electron's `hxapp://app/` protocol. The Python backend serves only the JSON API and
+  `src/renderer/` served by Electron's `hxapp://app/` protocol. The Python backend serves only the JSON API and
   HX Edit/art assets; it does not serve pages, scripts or styles. `/api/boot.js` is generated by Electron from the
   backend's boot configuration.
 - Removed the native platform layer and all HX Edit-injection/launcher code (the Windows C#/WinForms/WebView2
@@ -249,8 +263,8 @@ script-based macOS/Windows launchers; those are retired and their old manuals ar
 - Both desktop builds bundle a Python 3.13 runtime (`python-build-standalone` via `uv`), the backend `src/`, the
   converter files from `backend/lib/nam/`, the HX Unbound Floor tools from their submodule, the audio packages needed
   by Levels/A-B and `libusb-package` on both platforms.
-- The macOS build writes `frontend/dist/HX-Edit-Unbound-<version>-mac-<arch>.dmg`; the Windows build writes
-  `frontend/dist/HX-Edit-Unbound-<version>-win-x64.exe` (NSIS). Both are produced by reusable GitHub workflows.
+- The macOS build writes `dist/HX-Edit-Unbound-<version>-mac-<arch>.dmg`; the Windows build writes
+  `dist/HX-Edit-Unbound-<version>-win-x64.exe` (NSIS). Both are produced by reusable GitHub workflows.
   Pushing a `v*` tag builds both and publishes the `.dmg` and `.exe` on the GitHub Release.
 - Tests run on macOS and Windows for pushes to `main` and pull requests. The Python suite is configured in
   `pyproject.toml` under `backend/tests`; the frontend uses `node --test`.

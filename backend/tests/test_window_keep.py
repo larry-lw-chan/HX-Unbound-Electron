@@ -5,7 +5,7 @@ import subprocess
 import unittest
 
 ROOT = Path(__file__).resolve().parents[1] / 'src'
-UI = ROOT.parent.parent / 'frontend' / 'src' / 'renderer'          # the pages, their scripts and pictures
+UI = ROOT.parent.parent / 'src' / 'renderer'          # the pages, their scripts and pictures
 NODE = shutil.which('node')
 
 # A fake Frida world: base 0x400000, one window that is visible or not, and the helper hook.

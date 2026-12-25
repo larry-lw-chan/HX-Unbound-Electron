@@ -17,7 +17,7 @@ HX Edit injection tools are retired.
 | See what changed in this version | [Changes](CHANGES.md) |
 | Understand the product direction | [Product vision](PRODUCT-VISION.md) |
 | Know how optimization and A/B work now | [Optimization and A/B](OPTIMIZE-AB.md) |
-| Build from source or work on the repository | [README](../README.md#build-the-desktop-app-with-npm) · [Frontend guide](../frontend/README.md) · [AGENTS.md](../AGENTS.md) |
+| Build from source or work on the repository | [README](../README.md#build-the-desktop-app-with-npm) · [Electron app guide](FRONTEND.md) · [AGENTS.md](../AGENTS.md) |
 | Read the upstream project history | [Upstream projects](README_UPSTREAM.md) |
 | Read the French packaging note | [Notes sur le runtime Python](NOTES-portable-runtime-fr.md) |
 

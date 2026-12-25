@@ -5,7 +5,7 @@ on:
     tags:
       - "v*"
 
-# The build jobs only read the repository (workflow files, frontend sources, backend). The final job needs to
+# The build jobs only read the repository (workflow files, Electron sources, backend). The final job needs to
 # create/update the GitHub Release and attach the installers to it.
 permissions:
   contents: read

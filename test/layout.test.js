@@ -8,11 +8,11 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 
-const FRONTEND = path.resolve(__dirname, '..');
-const SRC = path.join(FRONTEND, 'src');
-const manifest = JSON.parse(fs.readFileSync(path.join(FRONTEND, 'package.json'), 'utf8'));
+const ROOT = path.resolve(__dirname, '..');
+const SRC = path.join(ROOT, 'src');
+const manifest = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
 
-test('frontend source is split into main, preload, renderer and shared folders', () => {
+test('Electron source is split into main, preload, renderer and shared folders', () => {
   const entries = fs.readdirSync(SRC, { withFileTypes: true });
   assert.deepEqual(entries.filter(entry => entry.isDirectory()).map(entry => entry.name).sort(),
     ['main', 'preload', 'renderer', 'shared']);
@@ -53,9 +53,9 @@ test('main and preload use the shared IPC channel names rather than private copi
 
 test('the app icons and Electron preload paths use the new folders', () => {
   const paths = require('../src/main/services/paths');
-  assert.equal(paths.repoRoot(), path.resolve(FRONTEND, '..'));
+  assert.equal(paths.repoRoot(), ROOT);
   for (const file of ['icon.png', 'icon.ico']) {
-    assert.ok(fs.statSync(path.join(FRONTEND, 'resources', file)).isFile(), file);
+    assert.ok(fs.statSync(path.join(ROOT, 'resources', file)).isFile(), file);
   }
   const main = fs.readFileSync(path.join(SRC, 'main', 'main.js'), 'utf8');
   assert.match(main, /path\.join\(__dirname, '\.\.', 'preload', 'preload\.js'\)/);

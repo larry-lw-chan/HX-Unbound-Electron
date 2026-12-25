@@ -1,11 +1,11 @@
-"""The architecture rule: renderer files live in frontend/src/renderer; backend/src is Python API only."""
+"""The architecture rule: renderer files live in src/renderer; backend/src is Python API only."""
 from pathlib import Path
 
 import ui_assets
 
 REPO = Path(__file__).resolve().parents[2]
 SRC = REPO / 'backend' / 'src'
-UI = REPO / 'frontend' / 'src' / 'renderer'
+UI = REPO / 'src' / 'renderer'
 
 
 def test_gui_pages_scripts_and_pictures_live_in_the_renderer():
@@ -20,7 +20,7 @@ def test_gui_pages_scripts_and_pictures_live_in_the_renderer():
 
 
 def test_electron_serves_the_renderer_and_python_only_has_the_api():
-    assert not (REPO / 'frontend' / 'ui').exists()
+    assert not (REPO / 'ui').exists()
     assert not (SRC / 'workbench_page.py').exists()
     assert not (UI / 'offline-host.js').exists()
     assert not (UI / 'embedded-host.js').exists()
@@ -34,7 +34,7 @@ def test_backend_src_is_python_only():
 
 def test_there_is_no_native_platform_layer():
     assert not hasattr(ui_assets, 'PLATFORM')
-    assert not (REPO / 'frontend' / 'platform').exists()
+    assert not (REPO / 'platform').exists()
     assert not (REPO / 'backend' / 'platform').exists()
     # the legacy HX Edit launchers and native pane drivers are gone
     for name in ('start-hx-edit-nam.pyw', 'start-hx-edit-nam-macos.py', 'tone_browser.py', 'tone_preview.py'):
@@ -85,21 +85,18 @@ def test_the_bundler_stages_the_floor_tools_submodule(tmp_path):
     assert not (tools / '.git').exists()
 
 
-def test_the_build_bundle_lives_under_frontend_build():
+def test_the_build_bundle_lives_under_root_build():
     import importlib.util
     import json
 
-    frontend = REPO / 'frontend'
     spec = importlib.util.spec_from_file_location('bundle_backend_output_test',
                                                   REPO / 'scripts' / 'bundle-backend.py')
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
 
-    assert module.BUNDLE_OUTPUT == frontend / 'build' / 'backend'
-    assert not (frontend / 'vendor').exists()
-    assert not (frontend / 'scripts').exists()
+    assert module.BUNDLE_OUTPUT == REPO / 'build' / 'backend'
+    assert not (REPO / 'vendor').exists()
+    assert not (REPO / 'frontend').exists()
     package = json.loads((REPO / 'package.json').read_text(encoding='utf-8'))
     assert {'from': 'build/backend', 'to': 'backend'} in package['build']['extraResources']
-    frontend_package = json.loads((frontend / 'package.json').read_text(encoding='utf-8'))
-    assert 'build' not in frontend_package
-    assert '/frontend/build/backend/' in (REPO / '.gitignore').read_text(encoding='utf-8')
+    assert '/build/backend/' in (REPO / '.gitignore').read_text(encoding='utf-8')

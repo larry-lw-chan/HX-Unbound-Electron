@@ -44,13 +44,11 @@ jobs:
           fi
 
       - name: Install the desktop app's dependencies
-        working-directory: frontend
         run: |
           npm install --no-audit --no-fund
           npm version "${{ steps.ver.outputs.version }}" --no-git-tag-version --allow-same-version
 
       - name: Run the desktop app's tests
-        working-directory: frontend
         run: npm test
 
       - name: Build the desktop app (NSIS installer, bundled Windows Python runtime)
@@ -63,4 +61,4 @@ jobs:
         with:
           name: hx-edit-unbound-desktop-windows-${{ steps.ver.outputs.version }}
           path: |
-            frontend/dist/HX-Edit-Unbound-*.exe
+            dist/HX-Edit-Unbound-*.exe

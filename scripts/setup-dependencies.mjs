@@ -5,8 +5,8 @@
 //   npm run setup        (same thing, explicitly)
 //   npm run install:frontend / npm run install:backend   (one half)
 //
-// The frontend's npm packages go to frontend/node_modules. The backend's development requirements go into a root
-// .venv, which is the first project virtual environment frontend/src/main/services/paths.js looks for.
+// The Electron app's npm packages install at the repository root. The backend's development requirements go into a
+// root .venv, which is the first project virtual environment src/main/services/paths.js looks for.
 
 import { spawnSync } from 'node:child_process';
 import { existsSync } from 'node:fs';
@@ -14,7 +14,6 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const FRONTEND = path.join(ROOT, 'frontend');
 const REQUIREMENTS = path.join(ROOT, 'backend', 'requirements-dev.txt');
 const VENV = path.join(ROOT, '.venv');
 const USAGE = 'Usage: node scripts/setup-dependencies.mjs [--frontend-only | --backend-only]';
@@ -55,13 +54,15 @@ function installFrontendDependencies() {
   // every platform and does not depend on a shell finding npm.cmd on Windows. Running the script directly with Node
   // falls back to the npm executable.
   const npmEntry = process.env.npm_execpath;
-  const npmArgs = ['install', '--no-audit', '--no-fund'];
+  // --ignore-scripts avoids a nested postinstall when this runs inside `npm run setup`; this script installs the
+  // backend dependencies itself below.
+  const npmArgs = ['install', '--no-audit', '--no-fund', '--ignore-scripts'];
   if (npmEntry) {
-    run(process.execPath, [npmEntry, ...npmArgs], { cwd: FRONTEND });
+    run(process.execPath, [npmEntry, ...npmArgs], { cwd: ROOT });
   } else if (process.platform === 'win32') {
-    run('npm.cmd', npmArgs, { cwd: FRONTEND, shell: true });
+    run('npm.cmd', npmArgs, { cwd: ROOT, shell: true });
   } else {
-    run('npm', npmArgs, { cwd: FRONTEND });
+    run('npm', npmArgs, { cwd: ROOT });
   }
 }
 

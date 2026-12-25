@@ -30,7 +30,7 @@ test('backendRoot is backend/ in a checkout and Resources/backend in the package
 
 test('rendererRoot is src/renderer in a checkout and the unpacked app files when packaged', () => {
   const root = '/checkout';
-  assert.equal(paths.rendererRoot({ packaged: false, root }), path.join(root, 'frontend', 'src', 'renderer'));
+  assert.equal(paths.rendererRoot({ packaged: false, root }), path.join(root, 'src', 'renderer'));
   assert.equal(
     paths.rendererRoot({ packaged: true, resourcesPath: '/Applications/HX Edit Unbound.app/Contents/Resources', root }),
     '/Applications/HX Edit Unbound.app/Contents/Resources/app.asar.unpacked/src/renderer',
@@ -39,7 +39,7 @@ test('rendererRoot is src/renderer in a checkout and the unpacked app files when
 
 test('rendererPageRoot is the Vite build in a checkout and Resources/renderer when packaged', () => {
   const root = '/checkout';
-  assert.equal(paths.rendererPageRoot({ packaged: false, root }), path.join(root, 'frontend', 'build', 'renderer'));
+  assert.equal(paths.rendererPageRoot({ packaged: false, root }), path.join(root, 'build', 'renderer'));
   assert.equal(
     paths.rendererPageRoot({ packaged: true, resourcesPath: '/Applications/HX Edit Unbound.app/Contents/Resources', root }),
     '/Applications/HX Edit Unbound.app/Contents/Resources/renderer',
@@ -48,14 +48,14 @@ test('rendererPageRoot is the Vite build in a checkout and Resources/renderer wh
 
 test('a checkout runs the backend/ sources even when a build bundle exists, unless HX_EDIT_UNBOUND_BACKEND says otherwise', () => {
   const root = tempDir();
-  const src = path.join(root, 'frontend', 'build', 'backend', 'src');
+  const src = path.join(root, 'build', 'backend', 'src');
   fs.mkdirSync(src, { recursive: true });
   fs.writeFileSync(path.join(src, 'workbench_demo.py'), '');
-  assert.equal(paths.bundledBackend(root), path.join(root, 'frontend', 'build', 'backend'));
+  assert.equal(paths.bundledBackend(root), path.join(root, 'build', 'backend'));
   assert.equal(paths.backendRoot({ packaged: false, root, env: {} }), path.join(root, 'backend'));
   assert.equal(paths.backendScript({ packaged: false, root, env: {} }), path.join(root, 'backend', 'src', 'workbench_demo.py'));
-  const explicit = { HX_EDIT_UNBOUND_BACKEND: path.join(root, 'frontend', 'build', 'backend') };
-  assert.equal(paths.backendRoot({ packaged: false, root, env: explicit }), path.join(root, 'frontend', 'build', 'backend'));
+  const explicit = { HX_EDIT_UNBOUND_BACKEND: path.join(root, 'build', 'backend') };
+  assert.equal(paths.backendRoot({ packaged: false, root, env: explicit }), path.join(root, 'build', 'backend'));
 });
 
 test('resourceCandidates looks where HX Edit 3.82 installs on macOS', () => {
@@ -95,14 +95,14 @@ test('pythonCandidates prefers a bundled runtime, then environments, then PATH',
     root, platform: 'darwin', home: '/Users/player', env: { HX_EDIT_UNBOUND_PYTHON: '/opt/python3' }, resourcesPath: '/res', packaged: false,
   });
   assert.equal(candidates[0].command, path.resolve('/opt/python3'));
-  assert.equal(candidates[1].command, path.join(root, 'frontend', 'build', 'backend', 'runtime', 'bin', 'python3.13'));
+  assert.equal(candidates[1].command, path.join(root, 'build', 'backend', 'runtime', 'bin', 'python3.13'));
   assert.ok(candidates.some(item => item.command === path.join(root, 'backend', '.venv', 'bin', 'python3')));
   assert.ok(candidates.some(item => item.command === 'python3' && item.label === 'python3 on PATH'));
 });
 
 test('resolvePython skips runtimes without msgpack and Pillow and says what it tried', () => {
   const root = tempDir();
-  const bin = path.join(root, 'frontend', 'build', 'backend', 'runtime', 'bin');
+  const bin = path.join(root, 'build', 'backend', 'runtime', 'bin');
   fs.mkdirSync(bin, { recursive: true });
   const first = path.join(bin, 'python3.13');
   const second = path.join(bin, 'python3');

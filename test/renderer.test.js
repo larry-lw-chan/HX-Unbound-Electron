@@ -5,10 +5,9 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 
-const FRONTEND = path.resolve(__dirname, '..');
-const RENDERER = path.join(FRONTEND, 'src', 'renderer');
-const manifest = JSON.parse(fs.readFileSync(path.join(FRONTEND, 'package.json'), 'utf8'));
-const rootManifest = JSON.parse(fs.readFileSync(path.join(FRONTEND, '..', 'package.json'), 'utf8'));
+const ROOT = path.resolve(__dirname, '..');
+const RENDERER = path.join(ROOT, 'src', 'renderer');
+const manifest = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
 
 test('the renderer is a React 19 application built with Vite', () => {
   assert.match(manifest.dependencies.react, /^19\./);
@@ -17,8 +16,8 @@ test('the renderer is a React 19 application built with Vite', () => {
   assert.match(manifest.scripts.start, /npm run build && electron \./);
   assert.ok(manifest.devDependencies.vite);
   assert.ok(manifest.devDependencies['@vitejs/plugin-react']);
-  assert.equal(rootManifest.scripts['build:renderer'], 'npm --prefix frontend run build');
-  assert.ok(rootManifest.build.extraResources.some(entry => entry.from === 'build/renderer' && entry.to === 'renderer'));
+  assert.equal(manifest.scripts['build:renderer'], 'npm run build');
+  assert.ok(manifest.build.extraResources.some(entry => entry.from === 'build/renderer' && entry.to === 'renderer'));
 });
 
 test('both pages mount a React root and leave the controller logic in modules', () => {
