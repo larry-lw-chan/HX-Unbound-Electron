@@ -313,11 +313,12 @@ app remembers what it has read on this connection; a name is never treated as pr
 
 <p>The <strong>File</strong> menu's setlist/bundle containers (<code>.hls</code>, <code>.hlb</code>) and their export
 remain in the offline demo. A single <code>.hlx</code> preset works live: <strong>Export Helix File…</strong>
-writes an HX Edit preset document, and <strong>Open Helix File (.hlx)…</strong> writes its chain into the live edit
-buffer with the bundled <code>hxconv</code> helper. It clears the old chain first and refuses a file if hxconv reports
-content it could not convert. The import covers the chain; the live preset's snapshot values, endpoints and
-assignments stay as they were and can still affect the new blocks, so review them before saving. The live session
-also exports the preset as the app's preset JSON with
+writes an HX Edit preset document, and <strong>Open Helix File (.hlx)…</strong> applies the file as model, parameter
+and bypass edits through the unit's own editing commands. It clears the old chain, verifies the result and restores
+the previous edit buffer if the unit refuses a step. A paired cab starts from its default settings, and values the
+catalog cannot name are left at the unit's defaults; the import notice reports both. The live preset's snapshot
+values, endpoints and assignments stay as they were and can still affect the new blocks, so review them before
+saving. The live session also exports the preset as the app's preset JSON with
 an extra <code>blob</code> field holding the edit buffer; that file can be imported back. A demo-format preset JSON
 also imports live: it is rebuilt from its blocks and snapshot values when every block model is one the live session
 can place (amp, preamp, delay, reverb or a NAM capture).</p>
@@ -474,7 +475,7 @@ python scripts/build-windows.py      # on Windows x64</pre>
 <p>The build bundles the Python runtime and backend, then electron-builder writes the installer. Pushing a
 <code>v*</code> tag runs the macOS and Windows workflows and publishes the <code>.dmg</code> and <code>.exe</code> on the
 GitHub Release. The Python suite is configured for <code>backend/tests</code>; the frontend uses <code>node --test</code>.
-At this checkout the suites report 513 passed / 23 skipped (Python) and 53 passed (frontend) on the development Mac.</p>
+At this checkout the suites report 514 passed / 23 skipped (Python) and 53 passed (frontend) on the development Mac.</p>
 
 <h2 id="credits">22. Credits and legal notices</h2>
 <p>HX Edit Unbound builds on the work of the HX Unbound community, Suddl3's HX Edit Unbound and HX Unbound Floor

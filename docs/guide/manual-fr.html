@@ -334,11 +334,13 @@ connexion ; un nom n'est jamais considéré comme une preuve du contenu de l'emp
 
 <p>Les conteneurs de setlist/bundle (<code>.hls</code>, <code>.hlb</code>) et leur export restent dans la démo hors
 ligne. Un preset <code>.hlx</code> unique fonctionne en direct : <strong>Export Helix File…</strong> écrit un
-document de preset HX Edit, et <strong>Open Helix File (.hlx)…</strong> écrit sa chaîne dans le tampon d'édition
-direct avec l'outil embarqué <code>hxconv</code>. Il vide d'abord l'ancienne chaîne et refuse un fichier dont hxconv
-signale du contenu qu'il n'a pas pu convertir. L'import couvre la chaîne ; les valeurs de snapshots, les extrémités et
-les affectations du preset direct restent celles du preset direct et peuvent encore agir sur les nouveaux blocs ;
-vérifiez-les avant d'enregistrer. La session directe exporte aussi le preset au
+document de preset HX Edit, et <strong>Open Helix File (.hlx)…</strong> applique le fichier comme des modifications
+de modèle, de paramètre et de bypass par les commandes d'édition de l'appareil. Il vide l'ancienne chaîne, vérifie
+le résultat et restaure le tampon d'édition précédent si l'appareil refuse une étape. Un cab appairé part de ses
+réglages par défaut, et les valeurs que le catalogue ne peut pas nommer restent aux valeurs par défaut de l'appareil ;
+l'avis d'import signale les deux. Les valeurs de snapshots, les extrémités et les affectations du preset direct
+restent celles du preset direct et peuvent encore agir sur les nouveaux blocs ; vérifiez-les avant d'enregistrer.
+La session directe exporte aussi le preset au
 format JSON de l'application avec un champ <code>blob</code> qui contient le tampon d'édition ; ce fichier peut être
 réimporté. Un JSON de preset de la démo s'importe aussi en direct : il est reconstruit à partir de ses blocs et de ses
 valeurs de snapshots quand chaque modèle est de ceux que la session directe peut placer (ampli, préampli, délai,
@@ -506,7 +508,7 @@ python scripts/build-windows.py      # sous Windows x64</pre>
 <p>La compilation embarque le runtime Python et le backend, puis electron-builder écrit l'installeur. Pousser un tag
 <code>v*</code> lance les workflows macOS et Windows et publie le <code>.dmg</code> et le <code>.exe</code> dans la GitHub
 Release. La suite Python est configurée pour <code>backend/tests</code> ; le frontend utilise <code>node --test</code>.
-Sur ce dépôt, les suites annoncent 513 réussites / 23 ignorés (Python) et 53 réussites (frontend) sur le Mac de
+Sur ce dépôt, les suites annoncent 514 réussites / 23 ignorés (Python) et 53 réussites (frontend) sur le Mac de
 développement.</p>
 
 <h2 id="credits">22. Crédits et mentions légales</h2>

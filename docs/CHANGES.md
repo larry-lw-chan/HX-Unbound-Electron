@@ -53,14 +53,18 @@ script-based macOS/Windows launchers; those are retired and their old manuals ar
 - `helix_native` also reads HX Edit's plain `.hlx` JSON (in addition to the encoded container wrapper).
 - Added `tools/hxconv`, a small Rust helper using hx-catalog. `scripts/build-hxconv.py` builds it; bundle-backend
   builds and copies it into the bundle's `bin/`. The live session's File → Export Helix File writes a real `.hlx`
-  HX Edit `L6Preset` document, and Open Helix File (.hlx) writes its chain into the live edit buffer through a
-  template. hx-catalog's import handles the chain; snapshot values, endpoints and assignments remain the live
-  template's. `.hls`/`.hlb` container import/export stays in the offline demo.
-- The `.hlx` import now clears the template's old chain before writing the file (an empty preset no longer leaves
-  the previous blocks in place), and `hlx_convert.import_hlx` refuses a file when hxconv reports skipped content
-  instead of loading a partial chain. Export includes the Helix Floor `device`/`device_version` fields the HX Edit
-  envelope uses. The export dialog follows the backend's filename extension: `.hlx` for the live session, `.hls` for
-  the demo's conservative export.
+  HX Edit `L6Preset` document with the Helix Floor `device`/`device_version` fields the envelope uses. The export
+  dialog follows the backend's filename extension: `.hlx` for the live session, `.hls` for the demo's conservative
+  export. `.hls`/`.hlb` container import/export stays in the offline demo.
+- On a connected Helix Floor, hx-catalog's rebuilt `.hlx` blob was written and read back empty; hx-catalog's own code
+  states that the pedal refuses such rebuilt documents (the per-number wire widths and engine tags are not carried
+  by `.hlx`). The live import now uses an `hxconv plan` edit list and the unit's model, typed-parameter and bypass
+  commands instead: it clears the old blocks, verifies the read-back and restores the previous edit buffer on any
+  refused step. Paired-cab settings and unnamed trailing parameter values stay at the unit's defaults and are
+  reported. Snapshot values, endpoints and controller assignments remain the live preset's own.
+- Hardware also showed the Helix Floor refuses Librarian rename opcode 3 and accepts editor command 6 only with a
+  fixed 16-byte, NUL-padded name; unpadded names left stale bytes after the new label. `rename_preset` now sends that
+  field and falls back to the Librarian form only when the editor form is refused.
 
 ## Documentation refresh
 

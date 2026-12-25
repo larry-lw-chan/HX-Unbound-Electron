@@ -195,7 +195,7 @@ def test_save_preset_sends_the_save_command_and_waits_for_the_flash_commit():
     assert waits == [0.75]
 
 
-def test_rename_preset_uses_the_control_operation_and_sends_the_stored_name():
+def test_rename_preset_uses_the_editor_command_and_nul_pads_the_name():
     unit = FakeUnit()
     with usb.Editor(link=unit, trace=lambda *_: None) as editor:
         waits = []
@@ -203,18 +203,38 @@ def test_rename_preset_uses_the_control_operation_and_sends_the_stored_name():
         editor.rename_preset(2, 1, 'Renamed')
         assert editor.preset_names(2) == ['US Double Nrm', 'Renamed']
     sent = [(command, params) for command, params in unit.commands
-            if command == usb.CMD_LIB_RENAME_PRESET]
-    assert sent == [(usb.CMD_LIB_RENAME_PRESET,
-                     {usb.K_SETLIST: 2, usb.K_PRESET: 1, usb.K_NAME: b'Renamed'})]
+            if command == usb.CMD_RENAME_PRESET]
+    assert sent == [(usb.CMD_RENAME_PRESET,
+                     {usb.K_SETLIST: 2, usb.K_PRESET: 1, usb.K_NAME: b'Renamed'.ljust(16, b'\0')})]
     assert waits == [0.75]
 
 
-def test_rename_preset_falls_back_to_the_editor_command_when_the_control_form_is_refused():
-    unit = FakeUnit(refuse={usb.CMD_LIB_RENAME_PRESET: -3})
+def test_rename_preset_falls_back_to_the_librarian_command_when_the_editor_form_is_refused():
+    unit = FakeUnit(refuse={usb.CMD_RENAME_PRESET: -3})
     with usb.Editor(link=unit, trace=lambda *_: None) as editor:
         editor._settle = lambda _seconds: None
         editor.rename_preset(0, 1, 'Other name')
-    assert any(command == usb.CMD_RENAME_PRESET for command, _params in unit.commands)
+    assert any(command == usb.CMD_LIB_RENAME_PRESET for command, _params in unit.commands)
+
+
+def test_the_direct_edit_commands_carry_the_unit_parameter_types():
+    unit = FakeUnit()
+    with usb.Editor(link=unit, trace=lambda *_: None) as editor:
+        editor.clear_block(4)
+        editor.set_block_model(4, 101, 62)
+        editor.set_block_param(4, 2, True)
+        editor.set_block_param(4, 2, 7)
+        editor.set_block_param(4, 2, 0.5)
+        editor.set_block_enabled(4, False)
+    sent = unit.commands
+    assert (usb.CMD_SELECT_BLOCK, {usb.K_BLOCK: 4, usb.K_PATH: 0}) in sent
+    assert (usb.CMD_CLEAR_BLOCK, {usb.K_BLOCK: 4}) in sent
+    assert (usb.CMD_SET_MODEL, {usb.K_BLOCK: 4, usb.K_MODEL_REF: {
+        usb.K_PAIRED: True, usb.K_MODEL: 101, usb.K_PAIRED_MODEL: 62}}) in sent
+    params = [params for command, params in sent if command == usb.CMD_SET_PARAM]
+    assert [params[usb.K_VALUE] for params in params] == [True, 7, 0.5]
+    assert all(params[usb.K_BLOCK] == 4 and params[usb.K_PARAM_INDEX] == 2 for params in params)
+    assert (usb.CMD_SET_ENABLED, {usb.K_BLOCK: 4, usb.K_ENABLED: False}) in sent
 
 
 def test_a_notification_on_the_notify_port_does_not_lose_the_editors_reply():

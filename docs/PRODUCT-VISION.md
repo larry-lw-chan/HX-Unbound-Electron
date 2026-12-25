@@ -50,9 +50,9 @@ The source of truth for behaviour is the code and its tests. The user-facing sum
 
 ## What is still not wired
 
-- **Helix `.hls`/`.hlb` containers in the live session.** A single `.hlx` preset converts through hxconv (chains;
-  snapshot values, endpoints and assignments come from the live template), but setlist/bundle containers remain
-  offline-demo commands.
+- **Helix `.hls`/`.hlb` containers in the live session.** A single `.hlx` preset imports as a verified edit plan
+  (its chain, typed values and bypasses; a paired cab's settings and unnamed trailing values stay at defaults), but
+  setlist/bundle containers remain offline-demo commands.
 - **A working Art packs send without the external tools.** The path is wired to the HX Unbound Floor tool interface
   and reports missing requirements; it is not bundled or validated here.
 - **An embedded TONE3000 catalogue/audio preview.** Selection uses TONE3000's own page in the system browser, then
@@ -84,7 +84,7 @@ evidence and polish:
   recognises a Helix LT; it is not part of the validated pairing.
 - Firmware is a separate community project and is not distributed here. Flashing modified firmware can void a
   warranty.
-- Offline tests (513 passed, 23 skipped on the development Mac at this checkout; 53 frontend tests) and a fake USB
+- Offline tests (514 passed, 23 skipped on the development Mac at this checkout; 53 frontend tests) and a fake USB
   editor are not a substitute for listening tests on a real unit. Hardware evidence should be recorded with the unit,
   firmware, app version and exact steps.
 - The product does not promise simultaneous HX Edit use: HX Edit holds the USB interface and the app intentionally

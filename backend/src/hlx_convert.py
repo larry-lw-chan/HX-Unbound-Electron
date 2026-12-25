@@ -1,11 +1,13 @@
-"""Native HX Edit ``.hlx`` <-> live ``l6-helix`` edit-buffer conversion.
+"""HX Edit ``.hlx`` export and live edit-plan conversion for the ``l6-helix`` edit buffer.
 
 The heavy lifting is hx-catalog (MIT, crmne/tonepush), an optional Rust helper built by
 ``scripts/build-hxconv.py`` and shipped as ``backend/bin/hxconv``.  Keeping it outside the Python process means the
-normal Workbench works without Rust; a missing helper is a clear error rather than a failed import.
+normal Workbench works without Rust; a missing helper is a clear error rather than a failed import.  The import is
+an edit plan applied through the unit's own commands: hx-catalog's rebuilt blobs are not accepted by the pedal.
 """
 from __future__ import annotations
 
+import json
 import os
 import shutil
 import subprocess
@@ -51,17 +53,15 @@ def export_hlx(blob: bytes, name: str, resources: Path) -> bytes:
         return target.read_bytes()
 
 
-def import_hlx(document: bytes, template_blob: bytes, resources: Path) -> bytes:
-    """Write an .hlx chain into a copy of the live edit-buffer template (snapshots and endpoints stay from it).
-
-    hxconv reports blocks or fields it could not import on stderr while still exiting successfully.  Refuse such a
-    file here rather than put a silently incomplete chain into the edit buffer.
-    """
+def plan_hlx(document: bytes, template_blob: bytes, resources: Path) -> dict:
+    """Translate an .hlx into the model/parameter edits the live session applies through the edit commands."""
     with tempfile.TemporaryDirectory(prefix='hxconv-') as folder:
-        source, template, target = Path(folder) / 'preset.hlx', Path(folder) / 'template.blob', Path(folder) / 'out.blob'
+        source, template, target = Path(folder) / 'preset.hlx', Path(folder) / 'template.blob', Path(folder) / 'plan.json'
         source.write_bytes(document)
         template.write_bytes(template_blob)
-        notes = _run(['import', str(source), str(template), str(target), str(resources)])
-        if notes:
-            raise HlxConvertError(f'the .hlx has content hxconv could not import: {notes[:600]}')
-        return target.read_bytes()
+        _run(['plan', str(source), str(template), str(target), str(resources)])
+        try:
+            found = json.loads(target.read_text(encoding='utf-8'))
+        except (OSError, ValueError) as error:
+            raise HlxConvertError(f'the .hlx plan could not be read: {error}') from error
+        return found if isinstance(found, dict) else {}

@@ -23,7 +23,7 @@ The Electron app currently has two useful sessions and they do not offer the sam
 | Levels | Yes, when the unit and USB audio are present; scan, Apply and Undo | No |
 | Optimization / version training and A/B Hear | Yes, after the training-tools download | No |
 | TONE3000 selection | Site's choose-tone page in the system browser, then download to the library | Same; the result is mirrored into the demo library |
-| `.hlx`/`.hls`/`.hlb` and preset JSON import/export | Preset JSON export/re-import (live export carries its edit-buffer blob), demo-format JSON import for placeable models, and `.hlx` export/import via the bundled `hxconv` helper (chain only on import); `.hls`/`.hlb` remain offline-demo only | Yes, in memory/conservative |
+| `.hlx`/`.hls`/`.hlb` and preset JSON import/export | Preset JSON export/re-import (live export carries its edit-buffer blob), demo-format JSON import for placeable models, and `.hlx` export/import via the bundled `hxconv` helper (the import uses a verified edit plan; paired-cab settings and unnamed trailing values stay at defaults); `.hls`/`.hlb` remain offline-demo only | Yes, in memory/conservative |
 | Setlists | Names browsed without loading; another setlist's preset can be loaded | Demo has one list |
 | Floor look / Art packs | Look settings persist and Save writes `floor-send.json`; downloads and Send/Apply use the HX Unbound Floor tools and report missing requirements | No |
 

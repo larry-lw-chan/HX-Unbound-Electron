@@ -633,22 +633,134 @@ class LiveSession(SessionBase):
         if Path(filename).suffix.lower() != '.hlx':
             return self._notice('The live session imports .hlx presets; .hls and .hlb containers remain in the demo.')
         try:
-            blob = hlx_convert.import_hlx(data, self.blob, self.resources)
-            helix_blob.decode(blob)
+            plan = hlx_convert.plan_hlx(data, self.blob, self.resources)
         except Exception as error:
             return self._notice(f'The .hlx file could not be imported: {error}')
+        skipped = plan.get('skipped') if isinstance(plan, dict) else None
+        steps = plan.get('steps') if isinstance(plan, dict) else None
+        if not isinstance(steps, list) or not isinstance(skipped, list):
+            return self._notice('The .hlx file could not be imported: its edit plan is incomplete.')
+        if skipped:
+            return self._notice('The .hlx file would lose content hxconv could not place: '
+                                + '; '.join(str(item) for item in skipped)[:500])
+        slots = len(helix_blob.SECTION_DSP) * helix_blob.GRID_SIZE
+        for step in steps:
+            if (not isinstance(step, dict) or isinstance(step.get('block'), bool)
+                    or not isinstance(step.get('block'), int) or not 0 <= step['block'] < slots
+                    or isinstance(step.get('model'), bool) or not isinstance(step.get('model'), int)
+                    or self.symbol_of(step.get('model')) == ''
+                    or not isinstance(step.get('enabled'), bool)
+                    or not isinstance(step.get('params'), list)):
+                return self._notice('The .hlx file could not be imported: its edit plan has an invalid step.')
+        warnings = [str(item) for item in (plan.get('warnings') or []) if item][:4]
+        original = self.blob
+        was_modified = bool(self.current_preset.get('modified'))
+        location = (self.current_preset.get('setlist', 0), self.current_preset.get('preset', 0))
+        expected = {}
         try:
-            self.editor.set_edit_buffer(blob, settle=0.4)
-        except floor_usb.FloorUsbError as error:
-            return self._notice(f'The unit did not take the .hlx preset: {error}')
+            # A rebuilt .hlx document is not accepted by the pedal (hx-catalog says so itself). Use the ordinary
+            # editing commands: clear the old blocks, place each model, set its typed parameters, then its bypass.
+            for dsp in helix_blob.SECTION_DSP:
+                for index, entry in enumerate(helix_blob.grid(self.sections, dsp)):
+                    if helix_blob.is_block(entry):
+                        self.editor.clear_block(dsp * helix_blob.GRID_SIZE + index)
+            for step in steps:
+                self.editor.set_block_model(step['block'], step['model'], step.get('paired'))
+            after_models = self._hlx_wait(steps, lambda _sections: True)
+            # A paired cab is a model choice here; hx-catalog warns that the cab's own settings are not applied.
+            # Use the unit's actual value count: some catalog entries (cab IR) list one more than the pedal stores.
+            for step in steps:
+                dsp, grid = divmod(step['block'], helix_blob.GRID_SIZE)
+                stored = len(helix_blob.block_values(helix_blob.grid(after_models[1], dsp)[grid]))
+                applied = []
+                for param in step['params'][:stored]:
+                    index, kind = param.get('index'), param.get('kind')
+                    if kind not in ('bool', 'int', 'float'):
+                        warnings.append(f'block {step["block"]}: parameter {index} was left at its default')
+                        continue
+                    value = self._hlx_param_value(param.get('value'), kind)
+                    self.editor.set_block_param(step['block'], index, value)
+                    applied.append((index, value, kind))
+                self.editor.set_block_enabled(step['block'], step['enabled'])
+                expected[step['block']] = applied
+            blob, sections = self._hlx_wait(steps, lambda found: self._hlx_values_ok(found, steps, expected))
+        except Exception as error:
+            try:
+                self.editor.set_edit_buffer(original, settle=0.5)
+                if was_modified:
+                    self.current_preset = self.editor.current()
+                else:
+                    # set_edit_buffer marks the preset modified even when the old bytes go back. Reloading the
+                    # unchanged stored preset clears that flag without discarding any unsaved edit (there were none).
+                    self.current_preset = self.editor.load_preset(location[1], setlist=location[0])
+            except Exception as restore:
+                return self._notice(f'The .hlx edit failed and the edit buffer could not be restored: {error}; {restore}')
+            return self._notice(f'The unit did not take the .hlx edit; the previous edit buffer was restored: {error}')
         self._undo_blobs.clear()
         self._redo_blobs.clear()
         self._looking = None
         self.adopt(blob)
         self.current_preset['modified'] = True
-        return self._messages() + self._notice(
-            'The .hlx chain replaced the edit buffer’s chain. The preset’s old snapshot values, endpoints and '
-            'assignments stayed; those recordings can still affect the new blocks, so review them before saving.')
+        note = 'The .hlx chain was applied as edit steps.'
+        if warnings:
+            note += ' Notes: ' + '; '.join(warnings) + '.'
+        note += (' The preset’s old snapshot values, endpoints and assignments stayed; those recordings can still '
+                 'affect the new blocks, so review them before saving.')
+        return self._messages() + self._notice(note)
+
+    def _hlx_wait(self, steps, ready):
+        """Read the edit buffer until every planned block has its model and ``ready(sections)`` is true."""
+        deadline = time.monotonic() + 2.5
+        while True:
+            blob = self.editor.edit_buffer()
+            try:
+                magic, sections = helix_blob.decode(blob)
+                ok = True
+                for step in steps:
+                    dsp, grid = divmod(step['block'], helix_blob.GRID_SIZE)
+                    entry = helix_blob.grid(sections, dsp)[grid]
+                    body = entry.get(helix_blob.K_BODY) if isinstance(entry, dict) else None
+                    ref = body.get(helix_blob.K_BODY_MODEL) if isinstance(body, dict) else None
+                    if (not helix_blob.is_block(entry) or helix_blob.block_model(entry) != step['model']
+                            or not isinstance(ref, dict) or ref.get(helix_blob.K_MODEL_LINKED) != (
+                                step.get('paired') is not None)
+                            or ref.get(helix_blob.K_MODEL_CAB) != (-1 if step.get('paired') is None
+                                                                  else step.get('paired'))):
+                        ok = False
+                        break
+                if ok and ready(sections):
+                    return blob, sections
+            except (helix_blob.BlobError, KeyError, TypeError, ValueError):
+                pass
+            if time.monotonic() >= deadline:
+                raise ValueError('the unit did not keep the .hlx model changes')
+            time.sleep(0.05)
+
+    @staticmethod
+    def _hlx_values_ok(sections, steps, expected):
+        for step in steps:
+            dsp, grid = divmod(step['block'], helix_blob.GRID_SIZE)
+            entry = helix_blob.grid(sections, dsp)[grid]
+            if helix_blob.block_enabled(entry) != step['enabled']:
+                return False
+            values = helix_blob.block_values(entry)
+            for index, wanted, kind in expected.get(step['block'], []):
+                if index >= len(values):
+                    return False
+                found = values[index]
+                if kind == 'bool' and bool(found) != wanted:
+                    return False
+                if kind == 'int' and int(found) != wanted:
+                    return False
+                if kind == 'float' and abs(float(found) - wanted) > 2e-5:
+                    return False
+        return True
+
+    @staticmethod
+    def _hlx_param_value(value, kind):
+        if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(float(value)):
+            raise ValueError('the .hlx plan has a non-numeric parameter value')
+        return bool(value) if kind == 'bool' else int(round(float(value))) if kind == 'int' else float(value)
 
     def export_native_data(self, suffix='.hls'):
         try:

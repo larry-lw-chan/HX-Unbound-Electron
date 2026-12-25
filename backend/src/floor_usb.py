@@ -33,10 +33,17 @@ K_SEQ, K_CMD, K_PARAMS, K_STATUS, K_RESULT, K_ERR = 0x66, 0x64, 0x65, 0x67, 0x68
 K_SETLIST, K_PRESET, K_NAME, K_PBLOB = 0x6B, 0x6C, 0x6D, 0x6E
 CMD_LOAD_PRESET, CMD_SET_EDITBUF, CMD_GET_EDITBUF, CMD_GET_CURRENT = 0x14, 0x15, 0x16, 0x17
 CMD_SAVE_PRESET = 0x47        # HX Edit's File > Save Preset: stores the edit buffer in the preset's slot (flash)
-CMD_RENAME_PRESET = 0x06      # the stored preset's label (editor/data stream; name is plain text, not NUL ended)
+CMD_RENAME_PRESET = 0x06      # the stored preset's label (editor/data stream; fixed 16-byte, NUL-padded field)
 CMD_LIB_PRESET_LIST = 0x01
-CMD_LIB_RENAME_PRESET = 0x03  # the same rename on the librarian/control stream, as HX Edit 3.82's Floor flow sends it
+CMD_LIB_RENAME_PRESET = 0x03  # the same rename on the librarian/control stream (the Floor refuses it with error -3)
 INFO_COMMAND = 0x4F          # HX Unbound Floor's identify query (hx-unbound-floor #18): its NAM blocks and costs
+
+# Direct edit commands on the editor stream. These change a slot's model, one parameter or its bypass through the
+# unit's own editing path, so the device maintains the fields a rebuilt document would have to reproduce exactly.
+CMD_SET_MODEL, CMD_SET_PARAM, CMD_SET_ENABLED = 40, 30, 41
+CMD_CLEAR_BLOCK, CMD_SELECT_BLOCK = 28, 78
+K_BLOCK, K_COMMIT, K_PATH, K_PARAM_INDEX, K_VALUE = 98, 29, 26, 28, 119
+K_ENABLED, K_MODEL_REF, K_PAIRED, K_MODEL, K_PAIRED_MODEL = 59, 100, 23, 25, 26
 
 # Impulse-response opcodes on the control stream (Editor.librarian, service 2). Slots are zero-based on this
 # side; the page shows the unit's one-based slot number and converts it at the edge.
@@ -402,14 +409,15 @@ class Channel:
         return source, svc, body
 
     def request(self, command: int, params: object = None, timeout: float | None = None,
-                pending_wait: float = 1.5) -> object:
+                pending_wait: float = 1.5, single_float: bool = False) -> object:
         """Send {sequence, command, params}; the result (key 0x68), or PENDING when the unit said "accepted" and
         nothing more came back on this stream (the caller reads the effect back)."""
         import msgpack
 
         timeout = timeout or self.timeout
         self.sequence = (self.sequence + 1) & 0xFFFF
-        payload = msgpack.packb({K_SEQ: self.sequence, K_CMD: command, K_PARAMS: params}, use_bin_type=False)
+        payload = msgpack.packb({K_SEQ: self.sequence, K_CMD: command, K_PARAMS: params},
+                                use_bin_type=False, use_single_float=single_float)
         self.write(struct.pack('<HHI', 1, self.svc, len(payload)) + payload, timeout)
         _a, _s, body = self._read_message(timeout)
         reply = msgpack.unpackb(body, raw=True, strict_map_key=False)
@@ -659,6 +667,47 @@ class Editor:
             self.trace('floor usb: edit buffer write answered %r' % (reply,))
         self._settle(settle)
 
+    def select_block(self, block: int) -> None:
+        """Move the unit's editing cursor to one zero-based signal-chain slot."""
+        if isinstance(block, bool) or not isinstance(block, int) or block < 0:
+            raise ValueError('a block is a zero-based non-negative slot')
+        self.editor.request(CMD_SELECT_BLOCK, {K_BLOCK: block, K_PATH: 0})
+
+    def clear_block(self, block: int) -> None:
+        """Empty one block slot through the editing cursor (the unit needs the select first)."""
+        self.select_block(block)
+        self.editor.request(CMD_CLEAR_BLOCK, {K_BLOCK: block})
+
+    def set_block_model(self, block: int, model: int, paired: int | None = None) -> None:
+        """Put a model (and optionally its paired cab) in a slot, as the model picker does."""
+        for number in (block, model) + ((paired,) if paired is not None else ()):
+            if isinstance(number, bool) or not isinstance(number, int) or number < 0:
+                raise ValueError('a model edit needs non-negative integer numbers')
+        self.select_block(block)
+        self.editor.request(CMD_SET_MODEL, {
+            K_BLOCK: block,
+            K_MODEL_REF: {K_PAIRED: paired is not None, K_MODEL: model,
+                          K_PAIRED_MODEL: -1 if paired is None else paired},
+        })
+
+    def set_block_param(self, block: int, index: int, value) -> None:
+        """Set one parameter in the unit's order; the MessagePack type (bool, int, float32) is the wire type."""
+        if isinstance(block, bool) or not isinstance(block, int) or block < 0:
+            raise ValueError('a block is a zero-based non-negative slot')
+        if isinstance(index, bool) or not isinstance(index, int) or index < 0:
+            raise ValueError('a parameter index is a non-negative integer')
+        if not isinstance(value, (bool, int, float)) or isinstance(value, float) and not math.isfinite(value):
+            raise ValueError('a parameter value is a finite number or a switch')
+        self.editor.request(CMD_SET_PARAM, {
+            K_BLOCK: block, K_COMMIT: True, K_PATH: 0, K_PARAM_INDEX: index, K_VALUE: value,
+        }, single_float=isinstance(value, float))
+
+    def set_block_enabled(self, block: int, enabled: bool) -> None:
+        """Switch a block in or out of the signal path."""
+        if isinstance(block, bool) or not isinstance(block, int) or block < 0:
+            raise ValueError('a block is a zero-based non-negative slot')
+        self.editor.request(CMD_SET_ENABLED, {K_BLOCK: block, K_ENABLED: bool(enabled)})
+
     def save_preset(self, setlist: int = 0, preset: int = 0, name: str = '', settle: float = 0.75) -> None:
         """Store the edit buffer in a preset slot (command 0x47, HX Edit's File > Save Preset): a flash write.
         The name is the unit's own text with its trailing NUL, as HX Edit sends it. The unit replies at once and
@@ -672,15 +721,18 @@ class Editor:
     def rename_preset(self, setlist: int, preset: int, name: str, settle: float = 0.75) -> None:
         """Rename the copy stored in a preset slot (flash write; no edit-buffer change).
 
-        Helix Floor's HX Edit uses the Librarian operation 3 (setlist, index, name); newer captures of other
-        HX-family units use command 6 on the editor/data stream.  Send Librarian 3 first on the Floor path, fall
-        back to the other form only when the unit refuses the first.
+        The Helix Floor accepts command 6 on the editor stream with a fixed 16-byte, NUL-padded name.  Its Librarian
+        operation 3 refuses this request.  Keep operation 3 as the fallback for captures of other HX-family units
+        where that form is the one they answer.
         """
-        args = {K_SETLIST: setlist, K_PRESET: preset, K_NAME: name}
+        # The name occupies a fixed-width field: a short unpadded name leaves the previous name's trailing bytes in
+        # place, so the unit reads back a corrupted label (seen on a Helix Floor, HX Unbound Floor firmware).
+        field = name.encode('ascii').ljust(16, b'\0')
+        args = {K_SETLIST: setlist, K_PRESET: preset, K_NAME: field}
         try:
-            reply = self.librarian.request(CMD_LIB_RENAME_PRESET, args)
-        except FloorUsbError:
             reply = self.editor.request(CMD_RENAME_PRESET, args)
+        except FloorUsbError:
+            reply = self.librarian.request(CMD_LIB_RENAME_PRESET, args)
         if reply is not PENDING and reply is not None:
             self.trace('floor usb: preset rename answered %r' % (reply,))
         self._settle(settle)

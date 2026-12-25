@@ -43,11 +43,13 @@ page in the system browser. HX Edit 3.82 is still needed as the source of Line 6
   loaded back into the live edit buffer. Demo-format preset JSON also loads live (for the model kinds the live
   session can place).
 - **Helix `.hlx` files** — File → Export Helix File writes a real HX Edit `.hlx` preset document from the live
-  preset, and importing a `.hlx` replaces the edit buffer's chain. This uses the bundled `hxconv` helper
-  (hx-catalog). The import clears the old chain first and refuses a file when hxconv reports content it could not
-  convert, rather than loading a partial chain. The live preset's snapshot values, endpoints and assignments are
-  kept, so old snapshot and controller recordings can still affect the new blocks; review them before saving.
-  `.hls` and `.hlb` containers remain offline-demo commands.
+  preset. Importing a `.hlx` clears the old blocks and applies the file as model, parameter and bypass edits through
+  the unit's own editing commands; it verifies the read-back and restores the previous edit buffer if a step is
+  refused. A paired cab starts from its default settings, and parameter values the catalog cannot name stay at the
+  unit's defaults; the import notice reports both limits. The live preset's snapshot values, endpoints and
+  assignments are kept, so old snapshot and controller recordings can still affect the new blocks; review them
+  before saving. This uses the bundled `hxconv` helper and hx-catalog. `.hls` and `.hlb` containers remain
+  offline-demo commands.
 - **Floor look and Art packs** — look choices persist on this PC and Save for the Floor writes `floor-send.json`.
   Art-pack downloads and Send/Apply use the HX Unbound Floor tools and the firmware's developer file; when those are
   not installed the page reports exactly what is missing.
@@ -144,7 +146,7 @@ Tests:
 
 ```bash
 npm test                                # frontend node --test (53 tests)
-.venv/bin/python -m pytest -q           # backend pytest (513 passed, 23 skipped at this checkout)
+.venv/bin/python -m pytest -q           # backend pytest (514 passed, 23 skipped at this checkout)
 ```
 
 On Windows the interpreter is `.venv\Scripts\python.exe`.

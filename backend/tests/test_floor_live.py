@@ -150,6 +150,38 @@ class FakeEditor:
         self.writes.append(blob)
         self.blob, self.modified = blob, True
 
+    def _direct(self, change):
+        _magic, sections = helix_blob.decode(self.blob)
+        change(sections)
+        self.blob = helix_blob.encode(helix_blob.MAGIC, sections, like=self.blob)
+        self.modified = True
+
+    def clear_block(self, block):
+        dsp, grid = divmod(block, helix_blob.GRID_SIZE)
+        self._direct(lambda sections: helix_blob.grid(sections, dsp).__setitem__(grid, helix_blob.empty_slot()))
+
+    def set_block_model(self, block, model, paired=None):
+        def change(sections):
+            dsp, grid = divmod(block, helix_blob.GRID_SIZE)
+            entry = helix_blob.new_block(model, 17, [], enabled=True)
+            ref = entry[helix_blob.K_BODY][helix_blob.K_BODY_MODEL]
+            ref[helix_blob.K_MODEL_LINKED] = paired is not None
+            ref[helix_blob.K_MODEL_CAB] = -1 if paired is None else paired
+            helix_blob.grid(sections, dsp)[grid] = entry
+        self._direct(change)
+
+    def set_block_param(self, block, index, value):
+        def change(sections):
+            dsp, grid = divmod(block, helix_blob.GRID_SIZE)
+            helix_blob.block_values(helix_blob.grid(sections, dsp)[grid])[index] = value
+        self._direct(change)
+
+    def set_block_enabled(self, block, enabled):
+        def change(sections):
+            dsp, grid = divmod(block, helix_blob.GRID_SIZE)
+            helix_blob.set_block_enabled(helix_blob.grid(sections, dsp)[grid], enabled)
+        self._direct(change)
+
     def save_preset(self, setlist, preset, name, settle=0.0):
         self.saves.append((setlist, preset, name))
         self.modified = False
@@ -653,7 +685,7 @@ def test_a_demo_format_preset_json_can_be_loaded_live(live):
     assert live.state['snapshots'] == ['Clean'] + ['SNAPSHOT 1'] * 7
 
 
-def test_live_hlx_export_and_import_use_the_converter(live, monkeypatch):
+def test_live_hlx_export_and_edit_plan_import_use_the_converter(live, monkeypatch):
     import hlx_convert
 
     calls = []
@@ -666,17 +698,27 @@ def test_live_hlx_export_and_import_use_the_converter(live, monkeypatch):
     original = live.blob
 
     def refuse(document, template, resources):
-        raise hlx_convert.HlxConvertError('the .hlx has content hxconv could not import: skipped')
+        return {'steps': [], 'skipped': ['block 1: unknown model'], 'warnings': []}
 
-    monkeypatch.setattr(hlx_convert, 'import_hlx', refuse)
+    monkeypatch.setattr(hlx_convert, 'plan_hlx', refuse)
+    writes = len(live.editor.writes)
     refused = live.import_native_data(b'{"data":{}}', 'preset.hlx')
-    assert refused[0]['type'] == 'notice' and 'could not be imported' in refused[0]['text']
+    assert refused[0]['type'] == 'notice' and 'could not place' in refused[0]['text']
     assert live.blob == original
-    monkeypatch.setattr(hlx_convert, 'import_hlx', lambda document, template, resources: original)
+    assert len(live.editor.writes) == writes
+    monkeypatch.setattr(hlx_convert, 'plan_hlx', lambda document, template, resources: {
+        'steps': [{'block': 1, 'model': 2, 'paired': None, 'enabled': True,
+                   'params': [{'index': 0, 'value': 0.5, 'kind': 'float'}]}],
+        'skipped': [], 'warnings': [],
+    })
     answer = live.import_native_data(b'{"data":{}}', 'preset.hlx')
     assert answer[0]['type'] == 'state'
     assert any(message.get('type') == 'notice' and '.hlx chain' in message.get('text', '')
                for message in answer)
+    assert [block for block in live.state['blocks'] if str(block.get('id', '')).startswith('block')] == [
+        {'dsp': 0, 'id': 'block0', 'model': 'HD2_AmpTest', 'position': 0, 'path': 0, 'enabled': True,
+         'values': {}},
+    ]
 
 
 def test_capture_ir_and_assignment_requests_reach_the_live_adapters(live):
