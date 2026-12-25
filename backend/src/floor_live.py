@@ -1,7 +1,7 @@
 """The Workbench's live session: the Floor's own preset instead of the demo's memory.
 
 The unit's edit buffer (floor_usb command 0x16) is the preset: helix_blob reads its 20-entry grids per DSP. This
-module turns them into the page's state — the same shape workbench_demo.demo_state makes — and writes the page's
+module turns them into the page's state — the same shape demo_session.demo_state makes — and writes the page's
 edits back into the blob (0x15). HX Edit must be closed: it holds the same USB interface.
 
 The unit's preset ids are HX Edit's own table (res/Helix.sym, its position is the id) plus the NAM blocks the firmware
@@ -20,7 +20,8 @@ import floor_firmware
 import floor_usb
 import helix_blob
 import helix_catalog
-import workbench_demo
+
+from session_base import SessionBase
 
 # The unit's own block layouts (body key 9): what a block of each kind looks like. helix-lt-nam's hx_smoke.py names
 # them: 1 effects, 8 delays and reverbs, 17 amps and preamps, 31 single cabs, 32 dual cabs, 33 amp + cab.
@@ -106,7 +107,7 @@ def variant_of(symbol):
     return symbol, None
 
 
-class LiveSession(workbench_demo.DemoSession):
+class LiveSession(SessionBase):
     """The Workbench over USB: the unit's preset read, edited and written back, in the page's own terms."""
 
     def __init__(self, catalog, resources, editor=None, trace=None):
@@ -348,10 +349,6 @@ class LiveSession(workbench_demo.DemoSession):
         return None
 
     # ---- the state's own helpers ---------------------------------------------------------------------------
-
-    def _seed_library(self):
-        """The live session has no demo captures: the unit's IR store is not read yet."""
-        return {}
 
     def _library_view(self):
         view = super()._library_view()
@@ -1088,6 +1085,8 @@ class LiveSession(workbench_demo.DemoSession):
             return self.reload()
         if name == 'save':
             return self._live_save(value)
+        if name == 'levels':
+            return self._live_library_session(value)
         if name == 'library':
             return self._notice('The live Workbench does not read the unit’s NAM captures or IR slots yet.')
         if name in ('capture', 'ir', 'assign'):
@@ -1096,6 +1095,19 @@ class LiveSession(workbench_demo.DemoSession):
             return [{'type': 'floor', 'floor': {'live': True, 'packs': [], 'choice': None,
                                                 'model': (self.identity or {}).get('model', '')}}]
         return super()._handle(request)
+
+    def _live_library_session(self, value):
+        """Open or close the library page's Floor-actions session without touching demo-only library data."""
+        if not isinstance(value, dict):
+            return self._notice('Invalid library action.')
+        if value.get('do') == 'close':
+            return [{'type': 'session', 'kind': 'closed', 'data': {}}]
+        if value.get('do') == 'open' and value.get('page') == 'library':
+            return [{'type': 'session', 'kind': 'status', 'data': {
+                'navigation': True, 'can_install': False, 'can_audition': False, 'busy': False, 'trial': None,
+                'replace': [], 'can_train': False, 'can_optimize': False, 'levelPage': False,
+                'text': 'The live Workbench does not read the unit’s NAM captures or IR slots yet.'}}]
+        return self._notice('That action needs the Floor or the audio engine.')
 
     def device_status(self):
         """What the page's live banner shows: the unit, its preset and whether it has unsaved changes. The page asks

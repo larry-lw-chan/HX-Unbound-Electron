@@ -31,9 +31,12 @@ test('the Workbench backend serves the app\'s page and API', { skip: missing || 
 
     const page = await (await fetch(ready.url)).text();
     assert.match(page, /demoTone/);
-    assert.match(page, /const OLD_PAGES = new Set\(\);/);
+    assert.match(page, /const OLD_PAGES = new Set\(HX_BOOT\.demo \? \[\] : \['tone'\]\);/);
     assert.ok(!page.includes('demo-banner'), 'the app page has no browser banner');
     assert.ok(!page.includes('window.chrome.webview = webview'), 'the app preload is the page host, not a page script');
+
+    const config = await (await fetch(new URL('/api/boot.js', ready.url))).text();
+    assert.equal(config, 'window.__HX_BOOT__ = {"demo":true,"live":false,"embedded":true};\n');
 
     const boot = await (await fetch(new URL('/api/boot', ready.url))).json();
     assert.equal(boot[0].type, 'catalog');

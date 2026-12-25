@@ -1,26 +1,21 @@
 """Serve the Workbench in a browser with a local, in-memory demo preset."""
 from __future__ import annotations
 
-import argparse
 import base64
 import copy
 import hashlib
 import json
-import mimetypes
 import math
 import os
 import re
-import sys
-import threading
-import webbrowser
-from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from urllib.parse import parse_qs, unquote, urlparse
 
 import focus_view
 import helix_native
 import ui_assets
 import workbench
+
+from session_base import SessionBase, _defaults
 
 ROOT = Path(__file__).resolve().parent
 UI = ui_assets.UI                              # the pages, their scripts and pictures (frontend/ui; ui/ in the bundle)
@@ -36,13 +31,6 @@ PRESET_FORMAT = "hx-edit-unbound-demo"
 IR_BLOCK = "HD2_ImpulseResponse1024"
 
 
-class _MemoryLibrary:
-    def __init__(self, entries: dict, pictures: str | None = None):
-        self._entries = entries
-        self.pictures = pictures
-
-    def entries(self):
-        return self._entries
 
 
 def find_resources(value: str | None = None) -> Path | None:
@@ -72,9 +60,6 @@ def localize_asset_urls(value):
     return value
 
 
-def _defaults(model: dict) -> dict:
-    return {param["id"]: param.get("default", 0)
-            for param in model.get("params", []) if isinstance(param, dict) and param.get("id")}
 
 
 def _model_for(catalog: dict, preferred: str, kind: str) -> str | None:
@@ -128,60 +113,16 @@ def demo_state(catalog: dict, preset_number: int = 0) -> dict:
     }
 
 
-class DemoSession:
+class DemoSession(SessionBase):
     """A deliberately small Workbench host; edits exist only in this process's memory."""
 
     def __init__(self, catalog: dict):
-        self.catalog = catalog
-        self._ensure_nam_models()
+        super().__init__(catalog)
         self.state = demo_state(catalog)
-        self.demo_settings = {}
-        self.demo_pictures: dict[str, str] = {}
-        self.demo_nam_bytes: dict[str, bytes] = {}
         self.demo_library_entries = self._seed_library()
-        self.tone_preview = None
         self._attach_side_slots()
-        self.look = focus_view.look_view(self.demo_settings)
         self.snapshot_values = self._make_snapshot_values(self.state["blocks"], len(self.state["snapshots"]))
-        self._undo: list[tuple[dict, list[dict], dict]] = []
-        self._redo: list[tuple[dict, list[dict], dict]] = []
-        self._gesture = None
-        self.demo_assignments: dict[str, dict] = {}
-        self.native_original: dict[str, Any] | None = None
-        self.native_wrapper: dict[str, Any] | None = None
-        self._lock = threading.RLock()
         self._sync_selected()
-
-    def _ensure_nam_models(self):
-        models = self.catalog.setdefault("models", {})
-        loads = self.catalog.setdefault("loads", {})
-        amp = next((model for model in models.values() if model.get("key") == "amp"), None)
-        names = {"HD2_AmpNAMLite": "NAM A2 Lite", "HD2_AmpNAMPedal": "NAM Pedal",
-                 "HD2_AmpNAMLite16": "NAM Lite 16", "HD2_AmpNAMLite14": "NAM Lite 14"}
-        costs = {"HD2_AmpNAMLite": 36.0, "HD2_AmpNAMPedal": 7.5,
-                 "HD2_AmpNAMLite16": 28.0, "HD2_AmpNAMLite14": 25.75}
-        for symbol in self.catalog.get("nam", []):
-            if symbol not in models and amp is not None:
-                model = copy.deepcopy(amp)
-                model.update(name=names.get(symbol, "NAM capture"), category="NAM", key="amp",
-                             tint=list(focus_view.NAM_TINT), bypass=True)
-                models[symbol] = model
-            if symbol not in loads and symbol in costs:
-                loads[symbol] = costs[symbol]
-
-    def boot_messages(self) -> list[dict]:
-        return [{"type": "catalog", "catalog": self.catalog},
-                {"type": "dspCosts", "costs": {}},
-                {"type": "state", "state": copy.deepcopy(self.state)},
-            {"type": "dsp", "dsp": self._dsp_state()},
-                {"type": "look", "look": copy.deepcopy(self.look)},
-                {"type": "library", "library": self._library_view()},
-                {"type": "options", "options": {"layout": "stage"}},
-                {"type": "shown", "shown": True}]
-
-    def handle(self, request: object) -> list[dict]:
-        with self._lock:
-            return self._handle(request)
 
     def _handle(self, request: object) -> list[dict]:
         if not isinstance(request, dict) or not isinstance(request.get("name"), str):
@@ -301,13 +242,6 @@ class DemoSession:
             return self._set_value(block, value)
         return self._notice("This action is not available in the offline demo.")
 
-    def _find_block(self, value: object, chain_only: bool = True) -> dict | None:
-        if not isinstance(value, dict):
-            return None
-        dsp, ident = value.get("dsp"), value.get("id")
-        return next((block for block in self.state["blocks"]
-                     if block.get("dsp") == dsp and block.get("id") == ident
-                     and (not chain_only or str(block.get("id", "")).startswith("block"))), None)
 
     def _offered_models(self) -> set[str]:
         offered = {symbol for group in self.catalog.get("lists", [])
@@ -323,11 +257,6 @@ class DemoSession:
         model = self.catalog.get("models", {}).get(symbol) or {}
         return value["stereo"] if model.get("stereo") else None
 
-    def _stereo_figure(self, symbol: object, stereo: object) -> float:
-        """What a model costs as a block: its own figure (loads), or for a stereo version its load_stereo."""
-        loads = self.catalog.get("loads", {})
-        figure = self.catalog.get("loadsStereo", {}).get(symbol) if stereo is True else None
-        return float(figure if figure is not None else loads.get(symbol, 0.0))
 
     def _seed_library(self) -> dict:
         import nam_library
@@ -345,12 +274,6 @@ class DemoSession:
                                  "pendingSlots": [], "canTrain": False}
         return entries
 
-    def _library_view(self) -> dict:
-        view = workbench.library_view(_MemoryLibrary(self.demo_library_entries))
-        view["pictures"].update(self.demo_pictures)
-        if self.demo_pictures:
-            view["groups"].insert(0, {"label": "Demo pictures", "ids": list(self.demo_pictures)[::-1], "uploaded": True})
-        return view
 
     def import_nam_data(self, data: bytes, filename: str) -> list[dict]:
         import nam_library
@@ -436,15 +359,6 @@ class DemoSession:
     def _library_message(self) -> list[dict]:
         return [{"type": "library", "library": self._library_view()}]
 
-    def _change_look(self, value: object) -> list[dict]:
-        changed = focus_view.look_change(self.demo_settings, value, self.state.get("preset"),
-                                         self.catalog.get("scenes", {}), self.catalog.get("pictures", {}),
-                                         self.catalog.get("models", {}))
-        if not changed:
-            return self._notice("That scene change is not available for this preset.")
-        self.demo_settings.update(changed)
-        self.look = focus_view.look_view(self.demo_settings)
-        return [{"type": "look", "look": copy.deepcopy(self.look)}]
 
     def _edit_library(self, value: object) -> list[dict]:
         if isinstance(value, dict) and value.get("do") == "iconDelete" and value.get("value") in self.demo_pictures:
@@ -550,9 +464,6 @@ class DemoSession:
             entry["irSlots"] = [slot for slot in entry.get("irSlots", []) if slot not in slots]
         return self._messages() + self._library_message()
 
-    @staticmethod
-    def _identity(block: dict) -> str:
-        return f"{block['dsp']}:{block['id']}"
 
     def _make_snapshot_values(self, blocks: list[dict], count: int) -> list[dict]:
         result = []
@@ -572,35 +483,7 @@ class DemoSession:
             result.append(records)
         return result
 
-    def _record(self, block: dict, snapshot: int | None = None) -> dict:
-        index = self.state.get("snapshot", 0) if snapshot is None else snapshot
-        identity = self._identity(block)
-        return self.snapshot_values[index].setdefault(identity, {"enabled": block.get("enabled", True), "values": _defaults(self.catalog.get("models", {}).get(block.get("model"), {}))})
 
-    def _sync_selected(self):
-        selected = self.state.get("selected")
-        block = self._find_block(selected, chain_only=False) if isinstance(selected, dict) else None
-        if block is None:
-            self.state["selected"], self.state["values"], self.state["assign"] = None, {}, None
-            return
-        record = self._record(block)
-        block["enabled"] = record["enabled"]
-        self.state["values"] = copy.deepcopy(record["values"])
-        model = self.catalog.get("models", {}).get(block["model"], {})
-        saved = self.demo_assignments.get(self._identity(block), {})
-        controls = {param["id"]: {"controller": 19, "min": 0.0, "max": 1.0, "cc": 0}
-                for param in model.get("params", []) if param.get("id")}
-        controls.update({key: copy.deepcopy(item) for key, item in saved.get("controls", {}).items() if key in controls})
-        snapshots = []
-        for index in range(len(self.state["snapshots"])):
-            value = self._record(block, index)
-            snapshots.append({"on": value["enabled"], "values": copy.deepcopy(value["values"])})
-        footswitch = {"index": None, "color": 0, "label": "", "momentary": False, "enabled": True, "cc": 0}
-        footswitch.update(copy.deepcopy(saved.get("footswitch", {})))
-        self.state["assign"] = {"dsp": block["dsp"], "id": block["id"], "controls": controls,
-                     "footswitch": footswitch,
-                                 "snapshots": snapshots}
-        self.demo_assignments[self._identity(block)] = copy.deepcopy(self.state["assign"])
 
     def _apply_snapshot(self):
         for block in self.state["blocks"]:
@@ -897,18 +780,6 @@ class DemoSession:
         self._commit_edit()
         return self._messages()
 
-    def _dsp_cost(self, dsp: int, extra: dict | None = None, moving: dict | None = None,
-                  exclude: dict | None = None) -> float:
-        total = 0.0
-        for block in self.state["blocks"]:
-            if not str(block.get("id", "")).startswith("block") or block is moving or block is exclude or block["dsp"] != dsp:
-                continue
-            total += self._stereo_figure(block.get("model"), block.get("stereo"))
-        if extra is not None:
-            total += self._stereo_figure(extra.get("model"), extra.get("stereo"))
-        if moving is not None:
-            total += self._stereo_figure(moving.get("model"), moving.get("stereo"))
-        return total
 
     def _change_route(self, value: object) -> list[dict]:
         if not isinstance(value, dict):
@@ -1466,23 +1337,3 @@ class DemoSession:
                                 "footswitch": {"index": index, "color": color, "label": label,
                                                "momentary": momentary, "enabled": enabled, "cc": cc}}
         return result
-
-    def _dsp_state(self) -> list[dict]:
-        # (to one decimal, as the Floor's own meter reads: 43.7 of 75, not the sum of the models' float figures)
-        return [{"used": round(self._dsp_cost(dsp), 1), "budget": 75, "level": "over" if self._dsp_cost(dsp) > 75 else ""}
-                for dsp in (0, 1)]
-
-    def _messages(self) -> list[dict]:
-        self.state["topology"] = [self._topology_word(dsp) for dsp in (0, 1)]
-        return [{"type": "state", "state": copy.deepcopy(self.state)}, {"type": "dsp", "dsp": self._dsp_state()}]
-
-    @staticmethod
-    def _notice(text: str) -> list[dict]:
-        return [{"type": "notice", "text": text}]
-
-
-# ---- the offline Workbench page ---------------------------------------------------------------------------------
-# workbench_demo serves workbench.html with the demo's own words and its sample Tone list. Two hosts show it: a plain
-# browser (the script below stands in for HX Edit's pane: it makes window.chrome.webview from the server's /api) and the
-# Electron app (frontend/src/preload.js is the page's host; only the demo's words and Tone list are added here).
-

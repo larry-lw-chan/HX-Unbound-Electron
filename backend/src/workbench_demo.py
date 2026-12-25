@@ -15,11 +15,12 @@ import ui_assets
 import workbench
 
 from demo_session import (ASSET_URL, EDITABLE_ACTIONS, HOST_TO_ASSET, IR_BLOCK, JOIN_MODEL, PRESET_FORMAT, ROOT,
-                          SPLIT_MODELS, UI, DemoSession, _MemoryLibrary, _defaults, _model_for, demo_state,
+                          SPLIT_MODELS, UI, DemoSession, _defaults, _model_for, demo_state,
                           find_resources, localize_asset_urls)
 from http_server import DemoHandler, DemoServer, make_catalog
+from session_base import _MemoryLibrary
 from workbench_page import (LIVE_LABEL_TEXT, _DEMO_HELPERS_JS, _DEMO_TONE_STYLE, _LIVE_BANNER_JS,
-                            _LIVE_BANNER_STYLE, _OFFLINE_BANNER_STYLE, _demo_source, _embedded_script,
+                            _LIVE_BANNER_STYLE, _OFFLINE_BANNER_STYLE, _embedded_script,
                             _offline_script, _with_demo_script, embedded_focus_page, embedded_page,
                             live_focus_page, live_page, offline_focus_page, offline_page)
 

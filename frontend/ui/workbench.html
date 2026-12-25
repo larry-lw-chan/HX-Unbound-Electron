@@ -71,10 +71,13 @@
 <script src="pane_controls.js"></script>
 <script src="workbench_layout.js"></script>
 <script src="floor_packs.js"></script>
+<script src="/api/boot.js"></script>
 <script>
 'use strict';
 const $ = id => document.getElementById(id);
 const host = window.hxWebview || (window.chrome && window.chrome.webview);
+const HX_BOOT = window.__HX_BOOT__ || {demo: false, live: false, embedded: true};
+const modeWord = (floor, demo) => (HX_BOOT.demo ? demo : floor);
 let catalog = null, state = null, dsp = null, options = {}, visible = !host;
 let costs = {};          // each model's DSP as the Floor's meter measured it ({type: "dspCosts"}, workbench.py)
 // A model's DSP: as measured on the Floor where it has been, else HX Edit's estimate (catalog.loads). NaN: unknown.
@@ -2068,7 +2071,7 @@ function openMenu() {
     el('hr'), item('Real gear names', 'Amps and effects by the gear they model. Applies the next time you start the editor.', '<i class="sw' + (options.realNames ? ' on' : '') + '"></i>', () => ask('menu', 'realNames')),
     // (R8: slots this PC remembers are shown at once but read back before Use on Floor; this reads every one now)
     el('hr'), item('TONE3000 key', 'Change or remove the saved publishable key', '', () => ask('menu', 'toneKey')),
-    item('Check Floor slots', 'Read every slot back from the Floor, ignoring what this PC remembers', '', () => ask('menu', 'checkSlots')));
+    item(modeWord('Check Floor slots', 'Check Demo slots'), 'Read every slot back from the Floor, ignoring what this PC remembers', '', () => ask('menu', 'checkSlots')));
   menu.hidden = false; $('menuButton').setAttribute('aria-expanded', 'true');
   syncTool();
 }
@@ -2273,9 +2276,9 @@ const IR_TINT = [242, 48, 145];
 const DRAWERS = {
   captures: {
     title: 'Captures', rail: 'Captures', icon: 'capture', search: 'Search captures', tint: NAM_TINT, tile: 'nam-drop', drag: 'capture-drag',
-    hint: 'The captures on the Floor: drag one onto the chain',
+    hint: modeWord('The captures on the Floor: drag one onto the chain', 'Demo NAM captures: drag one onto the chain'),
     foot: 'Drag a capture onto a "+" to add a NAM block, or onto a NAM block to swap its capture. Click: put it on the selected NAM block. Undo takes it back.',
-    empty: 'No captures on the Floor yet. Add some with the NAM library (in the rail).', none: 'No capture matches.',
+    empty: modeWord('No captures on the Floor yet. Add some with the NAM library (in the rail).', 'No demo captures are loaded yet.'), none: 'No capture matches.',
     items: () => state.captures || [], model: () => catalog.nam[0], fits: block => isNam(block),
     words: c => [c.name || 'IR slot ' + c.slot, namKind(c)], picture: c => image(captureUrls(c), '', true, true), kinds: true,
     swap: (block, c) => ask('capture', {dsp: block.dsp, id: block.id, slot: c.slot}),
@@ -2284,9 +2287,9 @@ const DRAWERS = {
   },
   irs: {
     title: 'IRs', rail: 'IRs', icon: 'ir', search: 'Search IRs', tint: IR_TINT, tile: 'ir-drop', drag: 'ir-drag',
-    hint: "The Floor's IRs (without the captures' slots): drag one onto the chain",
+    hint: modeWord("The Floor's IRs (without the captures' slots): drag one onto the chain", 'Demo IR slots: drag one onto the chain'),
     foot: 'Drag an IR onto a "+" to add an IR block, or onto an IR block to change its IR. Click: load it into the selected IR block. Undo takes it back.',
-    empty: 'No IRs on the Floor besides the captures. Import IRs on HX Edit\'s own screen (its IR list).', none: 'No IR matches.',
+    empty: modeWord('No IRs on the Floor besides the captures. Import IRs on HX Edit\'s own screen (its IR list).', 'No demo IR slots are loaded yet.'), none: 'No IR matches.',
     items: () => state.irs || [], model: () => IR_BLOCK, fits: block => isIr(block),
     words: i => [i.name || 'IR ' + i.slot, 'IR'], picture: () => { const s = el('span', 'irwave'); s.innerHTML = RAIL_ICON.ir; return s; }, kinds: false,
     swap: (block, i) => ask('ir', {dsp: block.dsp, id: block.id, slot: i.slot}),
@@ -2308,12 +2311,12 @@ const THINGS = {
          hint: 'Click a block in the chain to see its kind here. Pick a kind, then a scene from the strip.', shrink: 'Show under the chain'},
   level: {title: 'Levels', sub: 'Evens out the volume of your presets and snapshots', half: LEVELS_WHAT, icon: 'level',
           hint: 'The amp stays silent while it measures (the Floor plays to USB only). Nothing changes until you Apply.', shrink: 'Show under the chain'},
-  library: {title: 'NAM library', sub: 'Every capture you have, on the Floor or only on this PC', icon: 'library'},
-  tone: {title: 'TONE3000', sub: 'Find captures and send them to the Floor', icon: 'cloud'},
+  library: {title: 'NAM library', sub: modeWord('Every capture you have, on the Floor or only on this PC', 'Offline captures and IRs in demo memory'), icon: 'library'},
+  tone: {title: 'TONE3000', sub: modeWord('Find captures and send them to the Floor', 'Offline sample tones; no audio'), icon: 'cloud'},
 };
 // The tools still shown by their old page (library_card.html in the TONE3000 window), which the launcher places over
 // the frame's body (TonePreview.place_over) until each has its own view here.
-const OLD_PAGES = new Set(['tone']);
+const OLD_PAGES = new Set(HX_BOOT.demo ? [] : ['tone']);
 const levelsIn = v => v.full === 'level' || (!v.full && v.half === 'level');
 // Whether the side list showing is the one Classic+ opened by itself (workbenchSwitchSide); the player's own choice
 // of list makes it theirs.
@@ -2596,7 +2599,7 @@ function drawDrawer() {
     find.append(input);
     box.replaceChildren(el('h3'), find, el('div', 'kindchips'), el('div', 'caplist'), el('div', 'dfoot', kind.foot));
   }
-  const head = el('h3', '', kind.title); head.append(el('span', '', all.length + ' on the Floor'));
+  const head = el('h3', '', kind.title); head.append(el('span', '', all.length + modeWord(' on the Floor', ' in the demo')));
   if (drawer === 'captures') head.lastChild.append(expander('Manage them in the NAM library', () => setView('open', 'library')));
   const chips = el('div', 'kindchips');
   const chip = (words, group, count) => {
@@ -3008,7 +3011,7 @@ function lookPanel() {
     }
     grid = sceneGrid(now, name => ask('look', {scope: 'default', category: lookKind, scene: name}), {marked: usableScene(starting)});
     const save = el('button', 'btn pri'); save.style.setProperty('--c', '176 112 224');
-    save.innerHTML = $('save').innerHTML; save.append('Save for the Floor');
+    save.innerHTML = $('save').innerHTML; save.append(modeWord('Save for the Floor', 'Keep in demo session'));
     save.title = 'Writes the file the Floor’s picture tool reads: the default backgrounds and the capture pictures';
     save.onclick = () => ask('lookSave');
     top.append(save);
@@ -3101,7 +3104,7 @@ function drawLook() {
     const big = el('button', 'btn'); big.innerHTML = ICON.expand + 'Full view'; big.onclick = () => setView('expand', 'look');
     const close = el('button', 'btn'); close.innerHTML = ICON.x + 'Close'; close.onclick = () => setView('close', 'look'); close.title = 'Close (Esc)';
     row.append(big, close);
-    head.append(el('span', '', 'Floor look'), el('span', '', 'On the Floor and in Focus Mode'));
+    head.append(el('span', '', 'Floor look'), el('span', '', modeWord('On the Floor and in Focus Mode', 'Visible in this demo')));
     reusable = gather(card);
     try { card.replaceChildren(head, lookStage(false), el('span', 'hint', 'Click a block in the chain to see it here on its scene.'), row); } finally { reusable = null; }
     reusable = gather(body);
@@ -3523,16 +3526,16 @@ function ask128(name) {
 function libFloorActions(row) {
   const box = el('div'), fs = floorStatus || {}, busy = !!fs.busy, trial = fs.trial !== null && fs.trial !== undefined;
   box.style.cssText = 'display:grid;gap:8px';
-  box.append(el('h5', '', 'On the Floor'));
+  box.append(el('h5', '', modeWord('On the Floor', 'In demo memory')));
   if (!fs.navigation && levelSession !== 'open') { box.append(el('span', 'note2', levelSession ? 'Connecting to HX Edit…' : 'Not connected to HX Edit: the Floor actions are not available. Open the library again to retry.')); return box; }
   const verified = ['verified', 'partial'].includes(row.slotState) && (row.irSlots || []).length, pending = (row.pendingSlots || []).length > 0;
-  const line = el('div', 'btnrow'), put = el('button', 'btn pri', verified ? 'Use on the selected block' : 'Put on the Floor');
+  const line = el('div', 'btnrow'), put = el('button', 'btn pri', verified ? modeWord('Use on the selected block', 'Use on selected block') : modeWord('Put on the Floor', 'Add to demo chain'));
   put.disabled = busy || !fs.can_install || pending;
   put.title = pending ? 'It is still being checked on the Floor.' : !fs.can_install ? (trial ? 'End the preview first.' : 'Select a NAM block in the chain first (Back to the chain), then come back.')
     : verified ? 'Put this capture (already in slot ' + row.irSlots.join(', ') + ') on the selected NAM block. The preset is not saved.'
     : 'Load it into the lowest empty slot of the Floor and put it on the selected NAM block. The preset is not saved.';
   put.onclick = () => ask('levels', {do: verified ? 'use' : 'load', arg: row.id});
-  const hear = el('button', 'btn', trial ? 'End preview' : 'Preview');
+  const hear = el('button', 'btn', trial ? 'End preview' : modeWord('Preview', 'Preview (no audio)'));
   hear.disabled = busy || (!trial && !fs.can_audition);
   hear.title = trial ? 'Put the selected block back as it was' : fs.can_audition ? 'Try it on the selected NAM block in User IR 128. Nothing is kept until you put it on the Floor.' : 'Select a NAM block in the chain first.';
   hear.onclick = () => ask('levels', trial ? {do: 'end'} : {do: 'pick', arg: row.id});
@@ -3597,7 +3600,7 @@ function libVersions(row) {
   const blockSlots = ((state && state.blocks) || []).map(b => b.slot).filter(Number.isInteger);
   const listening = fs.listen && fs.listen.id === row.id ? fs.listen : null, source = typeof fs.listen_source === 'string' ? fs.listen_source : null;
   const box = el('div'); box.style.cssText = 'display:grid;gap:7px';
-  box.append(el('h5', '', 'Versions \u00b7 Put on the Floor uses the ticked one'));
+  box.append(el('h5', '', modeWord('Versions \u00b7 Put on the Floor uses the ticked one', 'Versions \u00b7 demo uses the selected one')));
   const vers = el('div', 'vers');
   // the version the selected block plays, when it plays this capture (its model and slot; a version is a payload of its
   // own in its own slot: versionSlots): marked "On the block", whatever the default is
@@ -3646,10 +3649,10 @@ function libVersions(row) {
     }
     if (connected && place.removable) {
       // (on the Floor and no preset seen using it: its slot emptied, the version kept on this PC)
-      const off = el('button', 'btn sm', 'Remove from Floor'); off.disabled = busy;
+      const off = el('button', 'btn sm', modeWord('Remove from Floor', 'Remove from demo')); off.disabled = busy;
       const name = v.key === 'original' ? 'the original' : 'the ' + info.name + ' version', slotWords = (place.slots.length === 1 ? 'slot ' : 'slots ') + place.slots.join(', ');
       off.title = 'Empty ' + slotWords + ' on the Floor. ' + name[0].toUpperCase() + name.slice(1) + ' stays on this PC.';
-      off.onclick = async () => { if (await confirmBox('Remove ' + name + ' of “' + row.name + '” from the Floor? ' + slotWords[0].toUpperCase() + slotWords.slice(1) + (place.slots.length === 1 ? ' is' : ' are') + ' emptied. No preset opened in this editor uses it; presets not opened here are not known. It stays on this PC, so you can put it back.', 'Remove from Floor')) ask2('floorRemove', v.key); };
+      off.onclick = async () => { if (await confirmBox('Remove ' + name + ' of “' + row.name + '” from the Floor? ' + slotWords[0].toUpperCase() + slotWords.slice(1) + (place.slots.length === 1 ? ' is' : ' are') + ' emptied. No preset opened in this editor uses it; presets not opened here are not known. It stays on this PC, so you can put it back.', modeWord('Remove from Floor', 'Remove from demo'))) ask2('floorRemove', v.key); };
       acts.append(off);
     }
     if (connected && v.key !== 'original') {
@@ -3799,7 +3802,7 @@ function libSide(row) {
     else if ((row.rememberedSlots || []).length) floor.append(el('span', 'note2', '(remembered; read again before use)')); }
   else floor.append(el('span', 'note2', (row.pendingSlots || []).length ? 'Going to slot ' + row.pendingSlots.join(', ') + '…' : 'Not on the Floor yet'));
   const gearDd = el('dd'); gearDd.append(gear, inst);
-  kv.append(el('dt', '', 'Kind'), gearDd, el('dt', '', 'From'), from, el('dt', '', 'On the Floor'), floor);
+  kv.append(el('dt', '', 'Kind'), gearDd, el('dt', '', 'From'), from, el('dt', '', modeWord('On the Floor', 'In this demo')), floor);
   const floorBox = libFloorActions(row);
   const versBox = libVersions(row);
   body.append(h, kv, floorBox, versBox);
@@ -3824,7 +3827,7 @@ const slotChecked = new Set();
 const TICK = '<svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 6.5l2.6 2.6L10 3.4"/></svg>';
 function libTabs() {
   const tabs = el('div', 'libtabs');
-  for (const [key, words] of [['captures', 'Captures'], ['slots', 'Floor slots']]) {
+  for (const [key, words] of [['captures', 'Captures'], ['slots', modeWord('Floor slots', 'Demo slots')]]) {
     const b = el('button', libTab === key ? 'on' : '', words);
     b.onclick = () => { if (libTab === key) return; libTab = key; shownLib = ''; shownSlots = ''; drawLibrary(); };
     tabs.append(b);
@@ -3942,7 +3945,7 @@ function drawFloorSlots() {
   const fr = (words, n, on, pick) => { const b = el('button', 'fr' + (on ? ' on' : '')); b.append(el('span', '', words), el('em', 'num', String(n))); b.onclick = () => { slotFilter = pick; drawLibrary(); }; return b; };
   const shows = {all: () => true, captures: r => r.kind === 'capture', irs: r => r.kind === 'ir', free: () => false, here: r => r.here, none: r => !r.here && !r.users.length,
                  spare: r => workbenchUnusedVersions([r]).length > 0};
-  filters.append(el('h5', '', 'Floor slots'), fr('In use', rows.length + (state.slot128 ? 1 : 0), slotFilter === 'all', 'all'),
+  filters.append(el('h5', '', modeWord('Floor slots', 'Demo slots')), fr('In use', rows.length + (state.slot128 ? 1 : 0), slotFilter === 'all', 'all'),
     fr('Captures', rows.filter(shows.captures).length, slotFilter === 'captures', 'captures'), fr('IRs', rows.filter(shows.irs).length, slotFilter === 'irs', 'irs'),
     fr('Free', free, slotFilter === 'free', 'free'), el('h5', '', 'Used by'), fr('This preset', rows.filter(shows.here).length, slotFilter === 'here', 'here'),
     fr('None found', rows.filter(shows.none).length, slotFilter === 'none', 'none'), fr('Unused versions', rows.filter(shows.spare).length, slotFilter === 'spare', 'spare'));
@@ -3950,7 +3953,7 @@ function drawFloorSlots() {
   ci.style.width = (100 * caps / 128) + '%'; ii.style.width = (100 * irs / 128) + '%'; bar.append(ci, ii);
   const keys = el('span'), k1 = el('i', 'key'), k2 = el('i', 'key'); k1.style.background = '#b070e0'; k2.style.background = '#f23091';
   keys.append(k1, caps + ' captures  ', k2, irs + ' IRs');
-  meter.append(el('b', '', (rows.length + (state.slot128 ? 1 : 0)) + ' of 128 slots used'), bar, keys, el('span', '', 'Captures and IRs share the Floor’s 128 IR slots. Who uses a slot is known only for presets opened in this editor.'));
+  meter.append(el('b', '', (rows.length + (state.slot128 ? 1 : 0)) + ' of 128 slots used'), bar, keys, el('span', '', modeWord('Captures and IRs share the Floor’s 128 IR slots. Who uses a slot is known only for presets opened in this editor.', 'Captures and IRs share 128 demo slots.')));
   filters.append(el('span', 'grow'), meter);
   body.querySelector('.fs .lf').replaceWith(filters);
   // the head's "Clear N selected…"
@@ -4083,7 +4086,7 @@ function drawLibrary() {
   const fr = (words, n, on, pick) => { const b = el('button', 'fr' + (on ? ' on' : '')); b.append(el('span', '', words), el('em', 'num', String(n))); b.onclick = pick; return b; };
   filters.append(el('h5', '', 'Library'),
     fr('All captures', all.length, libWhere === 'all', () => { libWhere = 'all'; drawLibrary(); }),
-    fr('On the Floor', count(onFloor), libWhere === 'floor', () => { libWhere = 'floor'; drawLibrary(); }),
+    fr(modeWord('On the Floor', 'In this demo'), count(onFloor), libWhere === 'floor', () => { libWhere = 'floor'; drawLibrary(); }),
     fr('Only on this PC', count(r => !onFloor(r)), libWhere === 'pc', () => { libWhere = 'pc'; drawLibrary(); }),
     el('h5', '', 'Kind'));
   for (const [gear, label] of Object.entries(lib.gears || {})) { const n = count(r => r.gear === gear); if (n) filters.append(fr(label, n, libGear === gear, () => { libGear = libGear === gear ? null : gear; drawLibrary(); })); }
@@ -4097,7 +4100,7 @@ function drawLibrary() {
   ci.style.width = (100 * caps / 128) + '%'; ii.style.width = (100 * irs / 128) + '%'; bar.append(ci, ii);
   const keys = el('span'), k1 = el('i', 'key'), k2 = el('i', 'key'); k1.style.background = '#b070e0'; k2.style.background = '#f23091';
   keys.append(k1, caps + ' captures  ', k2, irs + ' IRs');
-  meter.append(el('b', '', (caps + irs) + ' of 128 slots used'), bar, keys, el('span', '', 'Captures and IRs share the Floor’s 128 IR slots.'));
+  meter.append(el('b', '', (caps + irs) + ' of 128 slots used'), bar, keys, el('span', '', modeWord('Captures and IRs share the Floor’s 128 IR slots.', 'Captures and IRs share 128 demo slots.')));
   filters.append(el('span', 'grow'), meter);
   body.querySelector('.lf').replaceWith(filters);
   // the captures: pictures or a list
@@ -4106,7 +4109,7 @@ function drawLibrary() {
     list = el('div', 'cg5');
     for (const row of rows) {
       const card = el('button', 'cc' + (row.id === libSelected ? ' on' : '')), slots = row.irSlots || [];
-      card.append(el('span', 'where' + (slots.length ? ' fl' : ''), slots.length ? 'Floor · slot ' + slots.join(', ') : (row.pendingSlots || []).length ? 'Going to the Floor…' : 'On this PC'));
+      card.append(el('span', 'where' + (slots.length ? ' fl' : ''), slots.length ? modeWord('Floor · slot ', 'Demo · slot ') + slots.join(', ') : (row.pendingSlots || []).length ? 'Going to the Floor…' : 'On this PC'));
       const light = (row.versions || []).find(v => v.key === row.defaultVersion);
       if (light) card.append(el('span', 'lt', light.label));
       card.append(image(libPicture(row.icon), '', true, true), el('b', '', row.name), el('small', '', (row.gearLabel || 'Unsorted') + (libFromWords(row) === 'tone3000' ? ' · from TONE3000' : libFromWords(row) === 'file' ? ' · from a file' : '')));
@@ -4116,7 +4119,7 @@ function drawLibrary() {
     }
   } else {
     list = el('div', 'lrows');
-    const h = el('div', 'lr2 h'); for (const w of ['', 'Name', 'Kind', 'Instrument', 'On the Floor', 'Added']) h.append(el('span', '', w)); list.append(h);
+    const h = el('div', 'lr2 h'); for (const w of ['', 'Name', 'Kind', 'Instrument', modeWord('On the Floor', 'In this demo'), 'Added']) h.append(el('span', '', w)); list.append(h);
     for (const row of rows) {
       const line = el('button', 'lr2' + (row.id === libSelected ? ' on' : ''));
       line.append(image(libPicture(row.icon), '', true, true), el('b', '', row.name), el('span', '', row.gearLabel || 'Unsorted'),
@@ -4261,7 +4264,7 @@ function drawTray() {
     return row;
   };
   const groups = [['Getting ready', items.filter(i => i.state === 'getting' || i.state === 'failed')],
-                  ['Heard this session', items.filter(i => i.state === 'ready')], ['On the Floor', items.filter(i => i.state === 'floor')]];
+                  ['Heard this session', items.filter(i => i.state === 'ready')], [modeWord('On the Floor', 'In this demo'), items.filter(i => i.state === 'floor')]];
   for (const [title, these] of groups) if (these.length) list.append(el('h5', '', title), ...these.map(i => item(i, false)));
   if (!all.length) list.append(el('span', 'note2', 'Pick a tone on the site. It shows here while it gets ready; then you can load it on the Floor. ' +
     (t.ask || t.none ? '' : aim && !t.bound ? 'It plays on ' + title(aim) + ', Path ' + (aim.dsp + 1) + '.' : t.bound === false ? 'Select a NAM block in the chain first: the preview plays on it.' : '')));
@@ -4284,7 +4287,7 @@ function libraryRow(kind, c, on) {
 function putLibrary(kind, c) {
   // a click: on the selected block of the drawer's kind only (never turns another block into one of that kind)
   const block = current();
-  if (!block || !isChain(block) || !kind.fits(block)) { toast(kind.select); return; }
+  if (!block || !isChain(block) || (!HX_BOOT.demo && !kind.fits(block))) { toast(kind.select); return; }
   if (block.slot !== c.slot) kind.swap(block, c);
 }
 // A capture or an IR dragged from the drawer: onto an empty place (a block with it, where its path has room) or onto

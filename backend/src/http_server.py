@@ -47,6 +47,11 @@ class DemoServer(ThreadingHTTPServer):
             return status()
         return {"live": False, "error": self.live_error or "no Helix answered on USB"}
 
+    def boot_config(self) -> dict:
+        """How the page should present its session. The Workbench reads this before its own script starts instead of
+        the server rewriting the page's words to match the mode."""
+        return {"demo": not self.live, "live": self.live, "embedded": self.embedded}
+
 
 class DemoHandler(BaseHTTPRequestHandler):
     server: DemoServer
@@ -69,6 +74,9 @@ class DemoHandler(BaseHTTPRequestHandler):
             self._send(200, page.encode("utf-8"), "text/html; charset=utf-8")
         elif path == "/api/boot":
             self._json(200, self.server.session.boot_messages())
+        elif path == "/api/boot.js":
+            config = "window.__HX_BOOT__ = " + json.dumps(self.server.boot_config(), separators=(",", ":")) + ";\n"
+            self._send(200, config.encode("utf-8"), "text/javascript; charset=utf-8")
         elif path == "/api/live":
             self._json(200, self.server.live_status())
         elif path == "/api/preset":
@@ -198,5 +206,4 @@ def make_catalog(resources: Path) -> tuple[dict, dict[str, Path]]:
     found.update(workbench.extras(resources))
     folders = focus_view.art_folders(resources, {})
     return localize_asset_urls(found), folders
-
 

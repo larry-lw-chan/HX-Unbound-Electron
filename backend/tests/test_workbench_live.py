@@ -58,11 +58,12 @@ class LivePageTests(unittest.TestCase):
         self.assertTrue("/api/live" in page_text, "the banner does not ask for the unit's status")
         self.assertTrue("document.addEventListener('DOMContentLoaded', liveBanner)" in page_text,
                         "the live banner is never started")
-        # the demo's own rewording of the page is not applied: it speaks of the Floor and its slots
+        # the demo's own words are alternatives the page chooses from its boot config, not server-side rewrites
         self.assertTrue("OFFLINE DEMO" not in page_text, "the offline demo banner is still there")
-        self.assertTrue("Offline sample tones; no audio" not in page_text, "the demo's own words are still there")
-        self.assertTrue("Find captures and send them to the Floor" in page_text, "the page's own words are gone")
-        self.assertTrue("const OLD_PAGES = new Set(['tone']);" in page_text, "the TONE3000 pane was switched off")
+        self.assertTrue("modeWord('Find captures and send them to the Floor', 'Offline sample tones; no audio')" in page_text,
+                        "the page no longer chooses the live or demo words from its boot config")
+        self.assertTrue("const OLD_PAGES = new Set(HX_BOOT.demo ? [] : ['tone']);" in page_text,
+                        "the TONE3000 pane no longer follows the boot config")
 
     def test_the_live_banner_loads_the_new_state_after_a_unit_change(self):
         probe = Path(__file__).with_name('live_banner_probe.cjs')
@@ -91,6 +92,8 @@ class LiveServerTests(unittest.TestCase):
             served = page(url)
             self.assertTrue("live-banner" in served, "the live banner is missing")
             self.assertTrue("banner.className = 'demo-banner'" not in served, "the demo banner is in a live page")
+            config = urllib.request.urlopen(url + "api/boot.js", timeout=5).read().decode("utf-8")
+            self.assertEqual(config, 'window.__HX_BOOT__ = {"demo":false,"live":true,"embedded":true};\n')
             self.assertEqual(status(url), {"live": False, "error": "no Helix answered on USB"})
 
     def test_a_demo_server_keeps_the_demo_page_and_says_it_is_not_live(self):

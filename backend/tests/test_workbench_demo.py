@@ -168,7 +168,8 @@ class DemoStateTests(unittest.TestCase):
 
     def test_offline_page_keeps_side_rails_and_uses_a_local_tone_catalog(self):
         page = workbench_demo.offline_page((workbench_demo.UI / "workbench.html").read_text(encoding="utf-8"))
-        self.assertIn("const OLD_PAGES = new Set();", page)
+        self.assertIn("const OLD_PAGES = new Set(HX_BOOT.demo ? [] : ['tone']);", page)
+        self.assertIn("modeWord('The captures on the Floor: drag one onto the chain', 'Demo NAM captures: drag one onto the chain')", page)
         self.assertIn("TONE3000 · demo selection", page)
         self.assertIn("demoTone", page)
         self.assertIn("Microphone tuner", page)
@@ -178,7 +179,7 @@ class DemoStateTests(unittest.TestCase):
 
     def test_embedded_page_is_the_app_s_page_without_the_browser_banner_or_file_inputs(self):
         page = workbench_demo.embedded_page((workbench_demo.UI / "workbench.html").read_text(encoding="utf-8"))
-        self.assertIn("const OLD_PAGES = new Set();", page)
+        self.assertIn("const OLD_PAGES = new Set(HX_BOOT.demo ? [] : ['tone']);", page)
         self.assertIn("TONE3000 · demo selection", page)
         self.assertIn("demoTone", page)
         self.assertNotIn("disableHardwareNavigation", page)       # (Focus Mode's switch leads to the Focus view)
@@ -212,7 +213,7 @@ class DemoStateTests(unittest.TestCase):
             self.assertIn("<title>Focus Mode</title>", focus)
             self.assertIn("window.focusReceive = receive;", focus)
             workbench = urllib.request.urlopen(url, timeout=5).read().decode("utf-8")
-            self.assertIn("const OLD_PAGES = new Set();", workbench)
+            self.assertIn("const OLD_PAGES = new Set(HX_BOOT.demo ? [] : ['tone']);", workbench)
             request = urllib.request.Request(url + "api/action", data=json.dumps({"name": "menu", "value": "focus"}).encode("utf-8"),
                                              headers={"Content-Type": "application/json"})
             self.assertEqual(json.loads(urllib.request.urlopen(request, timeout=5).read()),
@@ -383,6 +384,8 @@ class EmbeddedServerTests(unittest.TestCase):
             page = urllib.request.urlopen(url, timeout=5).read().decode("utf-8")
             self.assertIn("demoTone", page)
             self.assertNotIn("demo-banner", page)
+            config = urllib.request.urlopen(url + "api/boot.js", timeout=5).read().decode("utf-8")
+            self.assertEqual(config, 'window.__HX_BOOT__ = {"demo":true,"live":false,"embedded":true};\n')
             boot = json.loads(urllib.request.urlopen(url + "api/boot", timeout=5).read())
             self.assertEqual(boot[0]["type"], "catalog")
             request = urllib.request.Request(url + "api/action", data=json.dumps({"name": "tempo", "value": 120}).encode("utf-8"),
@@ -396,6 +399,8 @@ class EmbeddedServerTests(unittest.TestCase):
             page = urllib.request.urlopen(url, timeout=5).read().decode("utf-8")
             self.assertIn("demo-banner", page)
             self.assertIn("window.chrome.webview = webview", page)
+            config = urllib.request.urlopen(url + "api/boot.js", timeout=5).read().decode("utf-8")
+            self.assertEqual(config, 'window.__HX_BOOT__ = {"demo":true,"live":false,"embedded":false};\n')
 
     def test_the_ready_line_the_app_reads_is_one_json_line(self):
         line = workbench_demo.READY_PREFIX + json.dumps({"url": "http://127.0.0.1:51035/", "port": 51035})

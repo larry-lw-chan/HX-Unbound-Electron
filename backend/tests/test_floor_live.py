@@ -6,6 +6,16 @@ import pytest
 import floor_live
 import helix_blob
 
+
+def test_the_live_session_is_not_a_demo_session():
+    import demo_session
+    import session_base
+
+    assert issubclass(floor_live.LiveSession, session_base.SessionBase)
+    assert issubclass(demo_session.DemoSession, session_base.SessionBase)
+    assert not issubclass(floor_live.LiveSession, demo_session.DemoSession)
+
+
 RESOURCES = ('HD2_AmpTest', 'HD2_DelayTransistorTapeMono', 'HD2_ReverbHxSpringStereo', 'HD2_ReverbPlateStereo',
              'HD2_AppDSPFlowSplitY', 'HD2_AppDSPFlowJoin')
 
@@ -575,6 +585,18 @@ def test_the_live_session_does_not_seed_the_demos_captures_or_ir_slots(live):
     answer = live.handle({'name': 'library', 'value': {'do': 'gear', 'id': 'demo', 'value': 'amp'}})
     assert answer[0]['type'] == 'notice' and 'captures' in answer[0]['text']
     assert live.editor.writes == []
+
+
+def test_the_live_library_session_does_not_use_the_demo_library_actions(live):
+    opened = live.handle({'name': 'levels', 'value': {'do': 'open', 'page': 'library'}})
+    assert opened == [{'type': 'session', 'kind': 'status', 'data': {
+        'navigation': True, 'can_install': False, 'can_audition': False, 'busy': False, 'trial': None,
+        'replace': [], 'can_train': False, 'can_optimize': False, 'levelPage': False,
+        'text': 'The live Workbench does not read the unit’s NAM captures or IR slots yet.'}}]
+    refused = live.handle({'name': 'levels', 'value': {'do': 'load', 'arg': 'demo'}})
+    assert refused[0]['type'] == 'notice'
+    assert live.handle({'name': 'levels', 'value': {'do': 'close'}}) == [
+        {'type': 'session', 'kind': 'closed', 'data': {}}]
 
 
 def test_the_editor_is_closed_with_the_session(live):

@@ -1,3 +1,15 @@
+# Modifications — boot-config page modes
+
+- Extracted the shared page-state and request plumbing (`boot_messages`, block lookup, snapshot records, DSP/messages,
+  `SessionBase._handle` for select/menu/exit/look) into `backend/src/session_base.py`. `LiveSession` now inherits that
+  small base instead of `DemoSession`; live-only actions no longer fall through to the in-memory demo's handlers.
+- Replaced the server's demo page text rewriting with one boot config. `http_server.DemoServer.boot_config()` is
+  exposed as `/api/boot.js`, which the Workbench reads before its inline script; its demo flag drives the demo words,
+  the sample Tone pane switch, and the drawer click rule in `workbench.html`. The server no longer edits
+  page HTML to make the offline or embedded demo, and `workbench_page._demo_source()` is gone.
+- Added tests for the boot config in every server mode and updated the page guard tests to pin the mode-aware
+  wording instead of a rewritten page.
+
 # Modifications — UI images under images/ and static page host assets
 
 - Moved all UI image asset folders — `helix_model_icons`, `nam_capture_icons`, `nam_category_icons`, `nav_images` and
@@ -25,7 +37,7 @@
 
 - Fixed `floor_live.catalog_symbol()` to read the six-character `Stereo` suffix through `variant_of()` instead of a
   four-character slice.
-- Removed the duplicate demo text replacement in `workbench_demo._demo_source()`; moved `live_status()` onto
+- Removed duplicate demo page text replacement (later replaced by the boot config); moved `live_status()` onto
   `DemoServer`, initialized `live_error` in its constructor, and replaced the four repeated POST body readers with
   `_read_body()` / `_read_json_body()`.
 - Aligned the app version to 1.2.0 in both package manifests, both lockfiles and the build workflow defaults. The

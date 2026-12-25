@@ -23,7 +23,7 @@ backend keeps the offline demo session and the page's banner says why.
 | Paths and runtimes | `src/paths.js` | finds the backend, the Python runtime and HX Edit 3.82's `res` folder (checkout and packaged) |
 | TONE3000 key | `src/live.js` | the saved TONE3000 Publishable Key file |
 | Live Workbench over USB | `../backend/src/floor_live.py` | `workbench_demo.py --live`: the Helix's own preset in the editor (HX Edit must be closed) |
-| Pages and their pictures | `ui/` | `workbench.html`, `focus_view.html`, their JavaScript and styles, and the image folders under `ui/images/`; the backend serves them from here (`../backend/src/ui_assets.py`) |
+| Pages and their pictures | `ui/` | `workbench.html`, `focus_view.html`, their JavaScript and styles, and the image folders under `ui/images/`; the backend serves them from here (`../backend/src/ui_assets.py`). The Workbench reads `/api/boot.js` before its script to choose its demo or live wording and controls. |
 | Menus | `src/menu.js` | File (library files, preset JSON, HLS), Workbench (Tuner, TONE3000 key, demo preset), View, Window, Help |
 | TONE3000 key window | `src/key.html`, `src/key-preload.js` | save or remove the Publishable Key; a saved key is never shown again |
 | Bundler | `../scripts/bundle-backend.py` | builds `build/backend`: Python runtime, `backend/src` + `frontend/ui`, converter |
