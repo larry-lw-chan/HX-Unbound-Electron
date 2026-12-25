@@ -3,7 +3,7 @@ status) on its own stand-in Floor (its tests' Floor: no USB, no firmware art): t
 tool's lines and record come back through this editor's adapters (floor_send: floor_set, linkable, compare, missing_slots,
 note_look, look_store).
 
-Needs the hx-unbound-floor submodule with the capture set (HX_UNBOUND_FLOOR, else backend/lib/hx-unbound-floor):
+Needs the hx-unbound-floor submodule with the capture set (HX_UNBOUND_FLOOR, else lib/hx-unbound-floor):
 skipped without one, or with an older one."""
 import io
 import json
@@ -23,7 +23,7 @@ import floor_store  # noqa: E402
 
 
 def _checkout():
-    for place in (os.environ.get('HX_UNBOUND_FLOOR'), ROOT.parent / 'lib' / 'hx-unbound-floor'):
+    for place in (os.environ.get('HX_UNBOUND_FLOOR'), ROOT.parent.parent / 'lib' / 'hx-unbound-floor'):
         if place and (Path(place) / 'tests' / 'test_capture_set.py').is_file():
             return Path(place)
     return None

@@ -210,7 +210,7 @@ class FloorSendTests(unittest.TestCase):
         self.assertEqual(floor_send.live_json({'floorLiveJson': str(live)}), live)
 
     def test_the_bundled_submodule_is_the_default_tool_checkout(self):
-        expected = (floor_send.ROOT / 'lib' / 'hx-unbound-floor').resolve()
+        expected = (floor_send.ROOT.parent / 'lib' / 'hx-unbound-floor').resolve()
         self.assertEqual(floor_send.tools_root({}), expected)
         self.assertGreaterEqual(floor_send.tools_contract(expected), floor_send.TOOLS_CONTRACT)
         self.assertTrue(floor_send.tools_current({}))

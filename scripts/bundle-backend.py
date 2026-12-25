@@ -11,7 +11,7 @@ Layout (src/main/services/paths.js and src/main/services/backend.js read the sam
                                Windows, and its lib/ or Lib/
       src/                     backend/src: the Python modules
       lib/nam/                 the 9 NAM converter files (nam2ir.py, its helpers and recips_table.json): the backend
-                               looks in backend/lib/nam in a checkout and in lib/nam beside src/ in the bundle
+                               looks in root lib/nam in a checkout and in lib/nam beside src/ in the bundle
       lib/hx-unbound-floor/    the HX Unbound Floor tool checkout (the helix-floor runtime, its LICENSE and NOTICE)
       art/                     the optional picture pack (backend/art), with --with-art
       manifest.json            what this bundle holds
@@ -38,6 +38,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 REPO = HERE.parent
 BACKEND = REPO / "backend"
+LIB = REPO / "lib"
 BUNDLE_OUTPUT = REPO / "build" / "backend"
 
 # The Python runtime the app carries (python-build-standalone, installed with uv).
@@ -53,8 +54,8 @@ CONVERTER_FILES = (
     "LICENSE", "nam2ir.py", "hx_ctl.py", "hx_dfu_reboot.py",
     "nam_lite.py", "nam_pack.py", "sasm.py", "ssim.py", "recips_table.json",
 )
-CONVERTER_DIR = BACKEND / "lib" / "nam"
-FLOOR_TOOLS = BACKEND / "lib" / "hx-unbound-floor"      # the git submodule; floor_send looks beside the backend
+CONVERTER_DIR = LIB / "nam"
+FLOOR_TOOLS = LIB / "hx-unbound-floor"      # the git submodule; the bundle stages it as lib/hx-unbound-floor
 FLOOR_TOOL_FILES = ("LICENSE", "NOTICE")
 MANAGED = ("src", "ui", "platform", "lib", "runtime", "art", "bin")   # ui: clean an older bundle's page copy
 IGNORE = shutil.ignore_patterns("build", "legacy", "__pycache__", "*.pyc", "*.pyo", "*.exe", "*.dll", "*.pdb", ".DS_Store")

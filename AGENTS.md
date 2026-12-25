@@ -29,7 +29,7 @@ The Floor is optional to work here: the in-memory demo and the test suite run wi
 | `backend/tests/` | the one pytest suite (545 tests collected; 522 pass, 23 skip on this Mac, plus 50 subtests) + node probes (`*_probe.cjs`), so Node must be on PATH (pytest is configured in the root `pyproject.toml`). `conftest.py` isolates every run from the player's data. |
 | `backend/requirements-dev.txt`, `backend/requirements-train.txt` | the dev packages (`msgpack`, `numpy`, `sounddevice`, `soundfile`, `pytest`, `pillow`, `pyusb`, `libusb-package`) and the NAM training tools. |
 | `docs/` | the player docs: `README.md` (index), `README-MACOS.md`, `README-WINDOWS.md`, `CHANGES.md`, `DEPENDENCY.MD` (remaining HX Edit data), `FLOOR-SETUP.md`, `FLOOR-WORKFLOW.md`, `PRODUCT-VISION.md`, `OPTIMIZE-AB.md`, `README_UPSTREAM.md`, `NOTES-portable-runtime-fr.md`, `guide/` (the EN/FR manual HTML sources + generated PDFs) and `screenshots/` (an archive of 39 pictures from earlier builds plus the app icon; see its README). The old macOS-only manuals were folded into the two platform-neutral manuals. |
-| `backend/lib/` | `nam/` holds the 9 bundled NAM converter files (`nam2ir.py`, `hx_ctl.py`, `hx_dfu_reboot.py`, `nam_lite.py`, `nam_pack.py`, `sasm.py`, `ssim.py`, `recips_table.json`, `LICENSE`); `nam/helix-lt-nam-fit/` is a runtime clone, gitignored. `hx-unbound-floor/` is the pinned HX Unbound Floor git submodule (`helix-floor/floor/auto/floor_look.py`, the Art packs/Floor look tools); the bundle stages it at `lib/hx-unbound-floor/`. |
+| `lib/` | `nam/` holds the 9 bundled NAM converter files (`nam2ir.py`, `hx_ctl.py`, `hx_dfu_reboot.py`, `nam_lite.py`, `nam_pack.py`, `sasm.py`, `ssim.py`, `recips_table.json`, `LICENSE`); `nam/helix-lt-nam-fit/` is a runtime clone, gitignored. `hx-unbound-floor/` is the pinned HX Unbound Floor git submodule (`helix-floor/floor/auto/floor_look.py`, the Art packs/Floor look tools); the bundle stages it at `lib/hx-unbound-floor/`. |
 | `.github/workflows/` | `tests.yml` runs the Node and Python suites on pushes and pull requests; `build-macos.yml` and `build-windows.yml` are the manual/reusable desktop builds; `release.yml` runs on a `v*` tag, calls both and publishes the `.dmg` and `.exe` GitHub Release assets. |
 
 **Packaging boundary.** Electron's app.asar carries `src/**`; `src/renderer/**` is unpacked to
@@ -37,7 +37,7 @@ The Floor is optional to work here: the in-memory demo and the test suite run wi
 Electron main process passes that path in `HX_EDIT_UNBOUND_RENDERER`. The Python backend is an extra resource at
 `Contents/Resources/backend` on macOS and `resources\backend` on Windows (`src/`, `lib/`, runtime, optional art); it
 has no renderer copy. In a checkout Python is in `backend/src` and its UI asset root is `src/renderer`,
-which `ui_assets.UI` resolves (not `ROOT.parent`). The converter is `backend/lib/nam/nam2ir.py` in a checkout; the bundle stages it
+which `ui_assets.UI` resolves (not `ROOT.parent`). The converter is `lib/nam/nam2ir.py` in a checkout; the bundle stages it
 as `lib/nam/` beside `src/`, and the Floor tools as `lib/hx-unbound-floor/`. The renderer source stays unpacked for
 Python's pictures; Electron's page protocol serves the Vite build instead (`build/renderer` in a checkout,
 `Resources/renderer` in the packaged app). Keep those shapes when you package.
@@ -100,7 +100,7 @@ Python's pictures; Electron's page protocol serves the Vite build instead (`buil
   undo/redo, the persistent NAM library, User IR list/read/upload/clear with content-id matching and slot-128
   preview, controller/footswitch assignments, Levels, optimization/version jobs, A/B Hear, the stored-preset rename
   after Save, preset-JSON export/re-import (the live export carries its edit-buffer blob) and Floor look/Art packs
-  (the HX Unbound Floor tools are the `backend/lib/hx-unbound-floor` submodule in a checkout and `lib/hx-unbound-floor`
+  (the HX Unbound Floor tools are the `lib/hx-unbound-floor` submodule in a checkout and `lib/hx-unbound-floor`
   in the bundle; Send/Apply still need the firmware's `.live.json` developer file, and the page reports what is absent). It also browses setlists (state.setlists/looking) without loading, can load a preset from another setlist,
   imports demo-format preset JSON for placeable model kinds, and uses `hlx_convert.py` + `hxconv` for `.hlx`
   export/import. Import clears the old blocks and applies an edit plan (model, typed parameter, bypass) through the
@@ -178,7 +178,7 @@ files use NUL-terminated keys: `helix_catalog.load(..., clean_strings=True)` str
   editor flip line endings on those.
 - **Offline by default.** The Workbench, the demo and the test suite run with no network and no Floor; the network is
   only for optional downloads the app offers and build tooling. Keep it that way: the catalog comes from HX Edit's
-  local `res` folder. `backend/lib/hx-unbound-floor` is a git submodule: clone with `--recurse-submodules` or run
+  local `res` folder. `lib/hx-unbound-floor` is a git submodule: clone with `--recurse-submodules` or run
   `npm run setup` (which runs `git submodule update --init --recursive`); the macOS and Windows CI checkouts fetch it.
   `bundle-backend.py` fails if it is missing and copies it to `lib/hx-unbound-floor/`.
 

@@ -45,7 +45,7 @@ HX Edit injection tools are retired.
   offline-demo command.
 - Browses the unit's setlists (`state.setlists` / `looking`) and loads a preset from another setlist.
 - Keeps Floor look choices and saves `floor-send.json` for the Floor. The Art packs downloader and Send/Apply paths
-  use the bundled HX Unbound Floor tools (the `backend/lib/hx-unbound-floor` submodule) and the firmware developer
+  use the bundled HX Unbound Floor tools (the `lib/hx-unbound-floor` submodule) and the firmware developer
   file, and report what is missing when it is not available.
 - Stores the TONE3000 Publishable Key and exposes it from the Workbench menu.
 

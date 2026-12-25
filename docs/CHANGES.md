@@ -3,6 +3,18 @@
 This changelog describes the behaviour of the Electron desktop app in this repository. Earlier releases were
 script-based macOS/Windows launchers; those are retired and their old manuals are no longer shipped.
 
+## Root-level converter and Floor-tool library
+
+- Moved `backend/lib/` to root `lib/`: the bundled NAM converter files are `lib/nam/` and the HX Unbound Floor tools
+  submodule is `lib/hx-unbound-floor/`. The submodule path and `.gitmodules` section use the new location, and the
+  gitignored training clone is now `lib/nam/helix-lt-nam-fit/`.
+- Updated runtime lookups in `library_backend.converter_path()`, `demo_session`, `floor_send.tools_root()`,
+  `floor_store`'s CLI default, and the NAM converter error text. The bundler still stages the same paths inside the
+  backend bundle (`build/backend/lib/nam` and `build/backend/lib/hx-unbound-floor`), so the packaged layout does not
+  change.
+- Updated the bundler/setup path roots, layout tests and documentation links. The converter and Floor tools now
+  resolve from the repository root when running from a checkout.
+
 ## Root-level Electron project
 
 - The `frontend/` wrapper is gone. Its directories now live at the repository root beside `backend/`, `docs/` and
@@ -113,10 +125,10 @@ script-based macOS/Windows launchers; those are retired and their old manuals ar
 ## NAM converter folder and bundled HX Unbound Floor tools
 
 - The nine bundled NAM converter files (`nam2ir.py`, `hx_ctl.py`, `hx_dfu_reboot.py`, `nam_lite.py`, `nam_pack.py`,
-  `sasm.py`, `ssim.py`, `recips_table.json`, `LICENSE`) moved from `backend/lib/` to `backend/lib/nam/`. Every backend
+  `sasm.py`, `ssim.py`, `recips_table.json`, `LICENSE`) moved from `lib/` to `lib/nam/`. Every backend
   path and the bundler follow them; the optional `helix-lt-nam-fit` runtime clone stays beside the converter at
-  `backend/lib/nam/helix-lt-nam-fit/` (gitignored), and the bundle stages `lib/nam/` beside `src/`.
-- HX Unbound Floor is now the pinned git submodule `backend/lib/hx-unbound-floor` (commit `fb5fd6c`, the Floor tool
+  `lib/nam/helix-lt-nam-fit/` (gitignored), and the bundle stages `lib/nam/` beside `src/`.
+- HX Unbound Floor is now the pinned git submodule `lib/hx-unbound-floor` (commit `fb5fd6c`, the Floor tool
   contract 9). `npm install` / `npm run setup` initialise the submodule, the test and build workflows checkout it
   recursively, and `bundle-backend.py` copies `helix-floor/` plus the licence files to `lib/hx-unbound-floor/`.
   `floor_send.tools_root` finds the bundled checkout without `HX_UNBOUND_FLOOR` or the `floorTools` setting; those
@@ -261,7 +273,7 @@ script-based macOS/Windows launchers; those are retired and their old manuals ar
 - Root npm commands are the single entry point: `npm install` (both halves), `npm start`, `npm test`,
   `npm run dist:mac`, `npm run dist:win` and `npm run bundle:backend`.
 - Both desktop builds bundle a Python 3.13 runtime (`python-build-standalone` via `uv`), the backend `src/`, the
-  converter files from `backend/lib/nam/`, the HX Unbound Floor tools from their submodule, the audio packages needed
+  converter files from `lib/nam/`, the HX Unbound Floor tools from their submodule, the audio packages needed
   by Levels/A-B and `libusb-package` on both platforms.
 - The macOS build writes `dist/HX-Edit-Unbound-<version>-mac-<arch>.dmg`; the Windows build writes
   `dist/HX-Edit-Unbound-<version>-win-x64.exe` (NSIS). Both are produced by reusable GitHub workflows.

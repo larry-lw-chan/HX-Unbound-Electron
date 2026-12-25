@@ -67,12 +67,12 @@ function installFrontendDependencies() {
 }
 
 function ensureSubmodules() {
-  // backend/lib/hx-unbound-floor is a separate git project (the HX Unbound Floor tools). A normal clone leaves it empty
+  // lib/hx-unbound-floor is a separate git project (the HX Unbound Floor tools). A normal clone leaves it empty
   // until initialised; npm install is the checkout's one setup command, so initialise it there. A source archive has
   // no git metadata and cannot do this: the build then explains the missing submodule.
   if (!existsSync(path.join(ROOT, '.git'))) {
-    if (!existsSync(path.join(ROOT, 'backend', 'lib', 'hx-unbound-floor', 'helix-floor'))) {
-      console.warn('No .git checkout: backend/lib/hx-unbound-floor is not available. Clone with its submodules or run git submodule update --init.');
+    if (!existsSync(path.join(ROOT, 'lib', 'hx-unbound-floor', 'helix-floor'))) {
+      console.warn('No .git checkout: lib/hx-unbound-floor is not available. Clone with its submodules or run git submodule update --init.');
     }
     return;
   }

@@ -66,7 +66,7 @@ Without them `.hlx` export/import fails; the rest of the Workbench is unaffected
 
 [floor_send.py](../backend/src/floor_send.py) requires a valid HX Edit `res` folder to enable the Floor tools. It
 passes `HX_EDIT_RES` to the bundled `hx-unbound-floor` tools. Their
-[art_map.py](../backend/lib/hx-unbound-floor/helix-floor/floor/art_map.py) still reads:
+[art_map.py](../lib/hx-unbound-floor/helix-floor/floor/art_map.py) still reads:
 
 - `HX_ModelCatalog.json` and `Helix.sym` for model IDs and categories
 - directory listings from `icons_models` and `icons_category` for picture names

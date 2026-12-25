@@ -53,7 +53,7 @@ its `Contents`, or its `Resources`/`res` folder). The answer is remembered in th
   `hxconv` helper; `.hls`/`.hlb` containers remain a demo command. The Presets view can look at another setlist's
   names and load a preset there.
 - **Floor look → Save for the Floor** keeps your look choices and writes `floor-send.json`. **Art packs** downloads
-  and Send/Apply use the bundled HX Unbound Floor tools (the `backend/lib/hx-unbound-floor` submodule; set
+  and Send/Apply use the bundled HX Unbound Floor tools (the `lib/hx-unbound-floor` submodule; set
   `HX_UNBOUND_FLOOR` to use another checkout) and the firmware builder's `.live.json` developer file; the page says
   what is missing.
 

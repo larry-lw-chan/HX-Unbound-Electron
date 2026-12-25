@@ -44,16 +44,16 @@ def test_there_is_no_native_platform_layer():
 def test_lib_holds_the_converter_in_nam_and_the_floor_tool_submodule():
     converter = {'LICENSE', 'hx_ctl.py', 'hx_dfu_reboot.py', 'nam2ir.py', 'nam_lite.py', 'nam_pack.py',
                  'recips_table.json', 'sasm.py', 'ssim.py'}
-    lib = REPO / 'backend' / 'lib'
+    lib = REPO / 'lib'
     assert {path.name for path in lib.iterdir() if path.is_file()} == set()
     assert {path.name for path in (lib / 'nam').iterdir() if path.is_file()} == converter
-    assert not (REPO / 'lib').exists()
+    assert not (REPO / 'backend' / 'lib').exists()
     assert not (lib / 'helix-lt-nam').exists() and not (lib / 'nam' / 'helix-lt-nam').exists()
     tools = lib / 'hx-unbound-floor'
     assert (tools / 'helix-floor' / 'floor' / 'auto' / 'floor_look.py').is_file()
     assert (tools / 'LICENSE').is_file()
     submodules = (REPO / '.gitmodules').read_text(encoding='utf-8')
-    assert 'path = backend/lib/hx-unbound-floor' in submodules
+    assert 'path = lib/hx-unbound-floor' in submodules
     assert 'url = https://github.com/Suddl3/hx-unbound-floor' in submodules
 
 

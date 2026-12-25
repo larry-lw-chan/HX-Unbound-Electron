@@ -41,7 +41,7 @@ the app's unsaved changes and undo history and reads the edit buffer again.
 | Preset name | Rename the stored preset after a Save; snapshot names can be renamed at any time in the edit buffer |
 | Preset JSON | Yes: the top-bar Save shortcut and File → Export Preset JSON read the live preset and include its edit-buffer blob; that JSON can be imported back. Demo-format JSON also imports live for the model kinds the session can place |
 | Helix `.hlx` | File → Export Helix File writes an HX Edit `L6Preset` document; Open Helix File (.hlx) clears the old chain and applies the file as model, typed-parameter and bypass edits, verifying the read-back and rolling back a refused step. Paired-cab settings and unnamed trailing values stay at the unit's defaults and are reported. Snapshot values, endpoints and assignments stay the live template's and can still affect the new blocks; review them before saving. Needs the bundled `hxconv` helper |
-| Floor look and Art packs | Look choices persist; Save for the Floor writes `floor-send.json`. Downloads and Send/Apply use the bundled HX Unbound Floor tools (`backend/lib/hx-unbound-floor`) and the firmware developer file; the page says what is missing when it is absent |
+| Floor look and Art packs | Look choices persist; Save for the Floor writes `floor-send.json`. Downloads and Send/Apply use the bundled HX Unbound Floor tools (`lib/hx-unbound-floor`) and the firmware developer file; the page says what is missing when it is absent |
 | NAM / User IR slots | Read/list the 128 slots, verify their content id, upload and clear; put a capture/version on the selected NAM block; preview in slot 128; install the Pedal/Light versions; persistent NAM library |
 | Controller and footswitch assignments | Read the assignment tables; change a parameter's controller, travel and MIDI CC; put a block's bypass on a footswitch; set the footswitch's label, colour and momentary mode; MIDI bypass CC |
 | Levels | Scan the loaded setlist's preset(s) and snapshots through the recorded guitar or NAM input; apply output-Level trims per snapshot; Undo. The measurement routes the inputs to USB 7/8 and the final output to USB 1/2 and puts the routing back afterwards |
@@ -147,7 +147,7 @@ the live session lends its USB link to the status tool for a moment, then reopen
 **Apply now** close this Electron app first so its USB session lets go of the Floor, open the separate send window,
 and reopen the app afterwards (the main process passes the relaunch command).
 
-This path uses the `backend/lib/hx-unbound-floor` submodule's `helix-floor/floor/auto/floor_look.py` (set
+This path uses the `lib/hx-unbound-floor` submodule's `helix-floor/floor/auto/floor_look.py` (set
 `HX_UNBOUND_FLOOR` to use another checkout), the firmware builder's `.live.json` developer file, HX Edit's catalog and
 the USB packages. If any piece is missing the page names it and does not offer Send. The sender is a separate Tk window;
 the repository tests cover its store and state and the Floor tool's stand-in contract; they do not send to a physical

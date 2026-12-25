@@ -12,7 +12,7 @@ What this keeps, next to the NAM library:
   floor-sent.json      what the last finished send put on the Floor (the tool writes it)
   floor-look.json      the look last applied to the Floor ({"look": hash}); a different hash = a change still to apply
 
-The Floor tools are the hx-unbound-floor submodule in backend/lib (lib/hx-unbound-floor in the packaged app); the
+The Floor tools are the hx-unbound-floor submodule in the root lib (lib/hx-unbound-floor in the packaged app); the
 HX_UNBOUND_FLOOR environment variable and the "floorTools" setting can point at another checkout. They need the
 firmware's developer file (.live.json, from the firmware builder): settings "floorLiveJson" or HX_LIVE_JSON, the tool's
 own auto/live.json, else the newest one in Downloads.
@@ -76,7 +76,7 @@ def tools_root(settings=None):
     """The hx-unbound-floor checkout, or None."""
     settings = _settings() if settings is None else settings
     for candidate in (os.environ.get('HX_UNBOUND_FLOOR'), settings.get('floorTools'),
-                      ROOT / 'lib' / 'hx-unbound-floor'):
+                      ROOT.parent / 'lib' / 'hx-unbound-floor'):
         if candidate and (Path(candidate) / 'helix-floor' / 'floor' / 'auto' / 'floor_look.py').is_file():
             return Path(candidate).resolve()
     return None

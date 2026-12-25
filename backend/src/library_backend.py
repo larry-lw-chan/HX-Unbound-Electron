@@ -32,8 +32,8 @@ HERE = Path(__file__).resolve().parent
 
 
 def converter_path() -> Path:
-    """The bundled A2 Lite converter in both layouts (backend/src beside backend/lib/nam)."""
-    return HERE.parent / 'lib' / 'nam' / 'nam2ir.py'
+    """The bundled A2 Lite converter in both layouts (root lib/nam in a checkout, lib/nam in the bundle)."""
+    return HERE.parent.parent / 'lib' / 'nam' / 'nam2ir.py'
 
 
 def notice(text: str) -> dict:

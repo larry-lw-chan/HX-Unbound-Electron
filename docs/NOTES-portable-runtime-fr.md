@@ -9,8 +9,8 @@ L'application installée contient deux parties distinctes :
 
 - **Electron** : la fenêtre, les menus, les dialogues de fichiers et le protocole `hxapp://app/` qui sert
   `src/renderer/` ;
-- **le backend Python** : les sources de `backend/src/`, les neuf fichiers convertisseurs de `backend/lib/nam/`, les
-  outils HX Unbound Floor de `backend/lib/hx-unbound-floor/` (sous-module git) et, dans un paquet normal, un interpréteur
+- **le backend Python** : les sources de `backend/src/`, les neuf fichiers convertisseurs de `lib/nam/`, les
+  outils HX Unbound Floor de `lib/hx-unbound-floor/` (sous-module git) et, dans un paquet normal, un interpréteur
   Python autonome.
 
 `scripts/bundle-backend.py` prépare `build/backend/` :

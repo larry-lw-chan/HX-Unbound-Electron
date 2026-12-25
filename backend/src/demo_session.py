@@ -315,7 +315,7 @@ class DemoSession(SessionBase):
                 "pendingSlots": [], "canTrain": False}
             self.demo_nam_bytes[identity] = data
 
-        converter = ROOT.parent / "lib" / "nam" / "nam2ir.py"
+        converter = library_backend.converter_path()
         converter = converter if converter.is_file() else None
         if converter is None:
             return self._library_message() + self._notice(

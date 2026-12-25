@@ -54,7 +54,7 @@ The source of truth for behaviour is the code and its tests. The user-facing sum
   (its chain, typed values and bypasses; a paired cab's settings and unnamed trailing values stay at defaults), but
   setlist/bundle containers remain offline-demo commands.
 - **A physical Art packs send in this validation pass.** The HX Unbound Floor tools are bundled as the
-  `backend/lib/hx-unbound-floor` submodule and their stand-in-Floor contract runs in the suite; a real Send/Apply
+  `lib/hx-unbound-floor` submodule and their stand-in-Floor contract runs in the suite; a real Send/Apply
   still needs the firmware builder's `.live.json` developer file, which is not in the repository.
 - **An embedded TONE3000 catalogue/audio preview.** Selection uses TONE3000's own page in the system browser, then
   downloads the first compatible A2 model. There is no in-app tone browser or audition.

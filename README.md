@@ -51,7 +51,7 @@ page in the system browser. HX Edit 3.82 is still needed as the source of Line 6
   before saving. This uses the bundled `hxconv` helper and hx-catalog. `.hls` and `.hlb` containers remain
   offline-demo commands.
 - **Floor look and Art packs** — look choices persist on this PC and Save for the Floor writes `floor-send.json`.
-  Art-pack downloads and Send/Apply use the bundled HX Unbound Floor tools (the `backend/lib/hx-unbound-floor`
+  Art-pack downloads and Send/Apply use the bundled HX Unbound Floor tools (the `lib/hx-unbound-floor`
   submodule) and the firmware's developer file; when either is missing the page reports exactly what is missing.
 - **Workbench editing** — three layouts (**Workbench**, **Classic+**, **Rig on stage**), the block picker, block
   controls, snapshots, tempo, routing, undo/redo and a DSP display.
@@ -223,8 +223,8 @@ See [docs/FRONTEND.md](docs/FRONTEND.md) for checkout layout, build details and 
 | [`docs/`](docs/) | Player guides, manuals (HTML/PDF), live-Floor docs, change history, product notes and an archive of older screenshots |
 | [`.github/workflows/`](.github/workflows/) | Reusable macOS and Windows build workflows, tests and tagged release publishing |
 
-`build/backend/` and `build/renderer/` are generated and gitignored. The NAM converter files are in `backend/lib/nam/`; the HX Unbound
-Floor tool is the `backend/lib/hx-unbound-floor/` git submodule (fetch it with `git submodule update --init --recursive`
+`build/backend/` and `build/renderer/` are generated and gitignored. The NAM converter files are in `lib/nam/`; the HX Unbound
+Floor tool is the `lib/hx-unbound-floor/` git submodule (fetch it with `git submodule update --init --recursive`
 or `npm run setup`).
 
 ## Documentation
