@@ -284,7 +284,7 @@ GEAR_CHOICES = ('helix-3d', 'real-3d', 'real-named', 'real-plain')     # nam_cat
 
 
 def checked_floor_ask(value):
-    """Floor look's Art packs tab or its chip asking (floor_packs.js, in either pane: {do, variant?, choice?}), as (do,
+    """Floor look's Art packs tab or its chip asking (floor_packs/, in either pane: {do, variant?, choice?}), as (do,
     argument) or None: "refresh" (its state again), "send" (Update your Floor, asked on the page first: HX Edit closes),
     "apply" (Apply now), "check" (Check the Floor again: HX Edit closes for a moment), "use" with a Show gear as choice,
     "artGet" with the variant ("named", "plain" or "captures"), "artStop", "restarted" (Done on "Restart your Floor")."""

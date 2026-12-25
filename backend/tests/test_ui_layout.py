@@ -10,12 +10,15 @@ UI = REPO / 'src' / 'renderer'
 
 def test_gui_pages_scripts_and_pictures_live_in_the_renderer():
     assert ui_assets.UI == UI
-    for name in ('workbench.html', 'focus_view.html', 'app.jsx', 'pane_controls.js', 'floor_packs.js',
+    for name in ('workbench.html', 'focus_view.html', 'app.jsx', 'pane_controls.js',
                  'library_card.html', 'real_names.csv'):
         assert (UI / name).is_file(), name
     for name in ('chain.js', 'pending.js', 'selection.js', 'history.js', 'layout.js', 'save-state.js',
                  'levels.js', 'names.js', 'setlists.js', 'slots.js', 'notices.js', 'index.js'):
         assert (UI / 'workbench' / 'logic' / name).is_file(), name
+    for name in ('words.js', 'cells.js', 'connection.js', 'packs-view.js', 'chip-view.js', 'dom.js',
+                 'art-packs.js', 'floor-chip.js', 'index.js'):
+        assert (UI / 'floor_packs' / name).is_file(), name
     for name in ('tone_card.html', 'tone_side.html', 'focus_view.js', 'tone_view.js', 'nam_view.js'):
         assert (UI / 'legacy' / name).is_file(), name
     for folder in ('helix_model_icons', 'focus_backgrounds', 'nam_capture_icons', 'nam_category_icons', 'nav_images'):

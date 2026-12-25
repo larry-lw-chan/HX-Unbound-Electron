@@ -96,7 +96,7 @@ script-based macOS/Windows launchers; those are retired and their old manuals ar
   a generated, gitignored tree. `npm start` builds first, the desktop build scripts run the build before packaging,
   and Electron serves `Resources/renderer` in the packaged app. Python keeps reading pictures from the source
   `src/renderer` assets via `HX_EDIT_UNBOUND_RENDERER`.
-- Component styles are separate stylesheets. The Art packs CSS string that was injected by `floor_packs.js` moved to
+- Component styles are separate stylesheets. The Art packs CSS string that was injected by the Art packs script moved to
   `floor_packs.css`, linked by both pages; the React components and controllers contain no embedded style blocks.
 
 ## Floor Check without a restart

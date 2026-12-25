@@ -708,7 +708,7 @@ def download_pack(variant='named', on_progress=None, cancel=None):
 
 # ---- Art packs: what HX Edit shows, what the Floor has --------------------------------------------------------------------
 #
-# Floor look's Art packs tab (floor_packs.js) shows each pack (Real gear · with logos, Real gear · plain, 3D renders, My
+# Floor look's Art packs tab (floor_packs/) shows each pack (Real gear · with logos, Real gear · plain, 3D renders, My
 # captures, Scenes) on this PC and on the Floor. What the Floor has is read from the Floor whenever the link is free
 # (floor_look.py status, at start-up and at close, in the launcher; at the end of a send, in the send window) and kept
 # in floor-seen.json. While HX Edit runs it holds the only link, so nothing else changes the Floor and that reading stays
@@ -1171,7 +1171,7 @@ def _capture_set_floor(captures, ours):
 
 
 def packs_state(library, memory, settings=None, art=None, launched_at=None):
-    """The Art packs tab and the chip in Floor look's other tabs, as data (floor_packs.js has the words): {choice,
+    """The Art packs tab and the chip in Floor look's other tabs, as data (floor_packs/ has the words): {choice,
     rows: [{id, in_use, pc, floor}], floor: floor_side's, headline: {key, ...}, chip: {key, tone, ...} or None, notes,
     pending, partial, ready, missing, connection, art}."""
     settings = _settings() if settings is None else settings
@@ -1269,7 +1269,7 @@ def packs_state(library, memory, settings=None, art=None, launched_at=None):
         for row in rows:
             row['floor'] = {'state': 'not-on'}
 
-    # The one sentence and its one button (floor_packs.js words each key)
+    # The one sentence and its one button (floor_packs/ words each key)
     names_now = 'helix' if choice == 'helix-3d' else 'real'
     names_off = side['names'] is not None and side['names'] != names_now
     behind = {'slots': slots, 'scenes': len(new) if isinstance(new, list) else new, 'set': (diff or {}).get('set')}

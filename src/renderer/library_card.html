@@ -298,7 +298,7 @@
   #lookPanel h2 { margin: 0 0 4px; font-size: 15px; font-weight: 600; }
   #lookPanel h3 { margin: 16px 0 2px; font-size: 13px; font-weight: 600; }
   #lookPanel .note { margin: 0 0 8px; color: #9a9a9a; font-size: 12px; }
-  /* Floor look | Art packs (floor_packs.js, the same as every Floor look's); the one line at the right of the tabs */
+  /* Floor look | Art packs (floor_packs/, the same as every Floor look's); the one line at the right of the tabs */
   #lookTabs { display: flex; align-items: center; gap: 10px; margin: 2px 0 10px; min-width: 0; }
   #lookTabs .seg { display: flex; background: #161616; border: 1px solid #3a3a3a; padding: 3px; border-radius: 8px; flex: none; }
   #lookTabs .seg button { height: 26px; padding: 0 14px; border-radius: 5px; border: 0; background: none; color: #9a9a9a; font: inherit; }
@@ -522,7 +522,7 @@
 </footer>
 <template id="gears">$gears</template>
 <script>
-// (floor_packs.js, inline: nam_library.render_library)
+// (floor_packs/ modules, inline: nam_library.render_library)
 $floorPacks
 
   const rows = $rows;
@@ -2046,7 +2046,7 @@ $floorPacks
     host?.postMessage('dialog:open');
     (pickerBody.querySelector('[aria-pressed="true"]') || pickerBody.querySelector('button'))?.focus();
   }
-  // Art packs (floor_packs.js, inline: the same as the Workbench's and Focus Mode's Floor look): its tab, and its one
+  // Art packs (floor_packs/ modules, inline: the same as the Workbench's and Focus Mode's Floor look): its tab, and its one
   // line at the right of the tabs (up to date, look changed: Apply now, behind). Its state comes with the look
   // (look.floor, every time the page is drawn); its clicks go to the session as this page's own commands.
   const floorAsk = (doing, more) => {

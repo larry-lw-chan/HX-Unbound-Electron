@@ -1,4 +1,6 @@
 // Legacy imperative controller for the Focus View DOM. The React page mounts this shell after rendering.
+import { ArtPacks, FloorChip, tabDot } from '../floor_packs/index.js';
+
 export function initFocusView() {
 
 'use strict';
@@ -715,17 +717,17 @@ $('pickerClose').onclick = closePicker;
 $('lookButton').onclick = () => lookOpen ? closeLook() : openLook();
 $('lookClose').onclick = closeLook;
 $('lookSave').onclick = () => ask('lookSave');
-// Art packs (floor_packs.js, the same as every Floor look's): the fourth tab, and its one line in the header (up to date,
+// Art packs (floor_packs/, the same as every Floor look's): the fourth tab, and its one line in the header (up to date,
 // look changed: Apply now, behind). One state from the launcher, {type: "floor"}; clicks go back as "floor".
 const floorAsk = (doing, more) => ask('floor', {do: doing, ...(more || {})});
-const packsBox = FloorPacks.ArtPacks(floorAsk);
-const floorChip = FloorPacks.FloorChip(floorAsk, {openPacks: () => { lookTab = 'packs'; lookKind = null; drawLook(true); }});
+const packsBox = ArtPacks(floorAsk);
+const floorChip = FloorChip(floorAsk, {openPacks: () => { lookTab = 'packs'; lookKind = null; drawLook(true); }});
 const packsDot = document.createElement('span'); packsDot.className = 'ap-tabdot'; packsDot.hidden = true;
 document.querySelector('.scope [data-tab=packs]').append(packsDot);
 $('lookChip').replaceWith(floorChip.el); floorChip.el.id = 'lookChip';
 function floorState(floor) {
   packsBox.set(floor); floorChip.set(floor);
-  packsDot.hidden = !FloorPacks.tabDot(floor);
+  packsDot.hidden = !tabDot(floor);
 }
 // (a row left open on a tab is closed when the tab is left: coming back, the tab reads from the top again)
 document.querySelectorAll('.scope button').forEach(tab => { tab.onclick = () => { lookTab = tab.dataset.tab; lookKind = null; drawLook(true); }; });

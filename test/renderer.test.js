@@ -4,12 +4,13 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
+const { pathToFileURL } = require('node:url');
 
 const ROOT = path.resolve(__dirname, '..');
 const RENDERER = path.join(ROOT, 'src', 'renderer');
 const manifest = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
 
-test('the renderer is a React 19 application built with Vite', () => {
+test('the renderer is a React 19 application built with Vite', async () => {
   assert.match(manifest.dependencies.react, /^19\./);
   assert.match(manifest.dependencies['react-dom'], /^19\./);
   assert.equal(manifest.scripts.build, 'vite build');
@@ -18,6 +19,11 @@ test('the renderer is a React 19 application built with Vite', () => {
   assert.ok(manifest.devDependencies['@vitejs/plugin-react']);
   assert.equal(manifest.scripts['build:renderer'], 'npm run build');
   assert.ok(manifest.build.extraResources.some(entry => entry.from === 'build/renderer' && entry.to === 'renderer'));
+
+  const floorPacks = await import(pathToFileURL(path.join(RENDERER, 'floor_packs', 'index.js')).href);
+  assert.deepEqual(Object.keys(floorPacks).sort(), ['ArtPacks', 'FloorChip', 'chipView', 'packsView', 'tabDot']);
+  assert.equal(floorPacks.packsView({}, {}).card.title, 'Reading what is on your Floor…');
+  assert.equal(floorPacks.tabDot({chip: {key: 'behind'}}), true);
 });
 
 test('both pages use one React entry with grouped controller logic modules', () => {
@@ -28,6 +34,7 @@ test('both pages use one React entry with grouped controller logic modules', () 
     assert.match(html, new RegExp(`<body data-page="${page}">`));
     assert.match(html, /<script type="module" src="\.\/app\.jsx"><\/script>/);
     assert.ok(!html.includes('workbench_layout.js'));
+    assert.ok(!html.includes('floor_packs.js'));
     assert.ok(!html.includes('<style>'));
     assert.ok(!html.includes('const $ = id => document.getElementById(id)'));
   }
@@ -62,9 +69,14 @@ test('both pages use one React entry with grouped controller logic modules', () 
   for (const name of Object.keys(modules)) assert.ok(index.includes(`export * from './${name}'`), name);
   const controller = fs.readFileSync(path.join(RENDERER, 'workbench', 'workbench-controller.js'), 'utf8');
   assert.match(controller, /import \{[\s\S]+?\} from '\.\/logic\/index\.js';/);
+  for (const name of ['workbench', 'focus']) {
+    const source = fs.readFileSync(path.join(RENDERER, name, `${name}-controller.js`), 'utf8');
+    assert.match(source, /from '\.\.\/floor_packs\/index\.js'/);
+  }
   assert.ok(!fs.existsSync(path.join(RENDERER, 'workbench_layout.js')));
   const vite = fs.readFileSync(path.join(ROOT, 'vite.config.mjs'), 'utf8');
   assert.ok(!vite.includes('workbench_layout.js'));
+  assert.ok(!vite.includes('floor_packs.js'));
 });
 
 test('the UI is split into React components and styles stay in CSS files', () => {
@@ -94,6 +106,10 @@ test('the UI is split into React components and styles stay in CSS files', () =>
   for (const name of ['workbench.css', 'focus_view.css', 'demo-tone.css', 'live-banner.css', 'floor_packs.css']) {
     assert.ok(fs.statSync(path.join(RENDERER, name)).isFile(), name);
   }
-  const floorPacks = fs.readFileSync(path.join(RENDERER, 'floor_packs.js'), 'utf8');
-  assert.ok(!floorPacks.includes('const STYLE = `'));
+  for (const name of ['words.js', 'cells.js', 'connection.js', 'packs-view.js', 'chip-view.js', 'dom.js',
+    'art-packs.js', 'floor-chip.js', 'index.js']) {
+    const source = fs.readFileSync(path.join(RENDERER, 'floor_packs', name), 'utf8');
+    assert.ok(!source.includes('const STYLE = `'), name);
+  }
+  assert.ok(!fs.existsSync(path.join(RENDERER, 'floor_packs.js')));
 });

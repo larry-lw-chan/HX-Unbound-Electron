@@ -84,10 +84,13 @@ React 19.3.1 `createRoot` and initialises its controller. The page layout is spl
 * `src/renderer/focus/FocusPage.jsx` and `components/` — header, stage, look panel, picker, Floor preview and deck.
 * `src/renderer/workbench/workbench-controller.js` and `src/renderer/focus/focus-controller.js` hold the existing
   imperative page logic. The shared React entry renders the component shell, then initialises the controller against
-  those same element ids. Shared classic helpers (`pane_controls.js`, `floor_packs.js`, `demo-helpers.js`,
-  `live-banner.js`) load before the module. The Workbench's pure layout rules are grouped ES modules in
+  those same element ids. Shared classic helpers (`pane_controls.js`, `demo-helpers.js`, `live-banner.js`) load
+  before the module. The Workbench's pure layout rules are grouped ES modules in
   `src/renderer/workbench/logic/` (chain, pending changes, selection, history, save state, layout, Levels, names,
-  setlists, slots and notices), imported by the Workbench controller.
+  setlists, slots and notices), imported by the Workbench controller. The Art packs tab and Floor chip are ES modules
+  in `src/renderer/floor_packs/` (wording, table cells, connection sheet, view models, DOM helpers and components),
+  imported by both controllers. `nam_library.render_library` composes the same modules into the library page's inline
+  script.
 * Styles are separate files (`workbench.css`, `focus_view.css`, `demo-tone.css`, `live-banner.css`, `floor_packs.css`);
   React components use class names only. The Art packs stylesheet is no longer injected from JavaScript.
 

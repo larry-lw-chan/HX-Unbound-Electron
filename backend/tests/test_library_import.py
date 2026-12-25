@@ -117,6 +117,8 @@ class PageTests(unittest.TestCase):
         page = render_library({}, None, None)
         self.assertIn('id="import"', page)
         self.assertIn(r'/\.nam$/i.test(file.name)', page)
+        self.assertIn('const out = {packsView, chipView, tabDot, ArtPacks, FloorChip};', page)
+        self.assertIn('window.FloorPacks = out;', page)
 
 
 if __name__ == '__main__':

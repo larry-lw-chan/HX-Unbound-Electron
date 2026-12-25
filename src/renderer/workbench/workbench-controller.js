@@ -62,6 +62,7 @@ import {
   workbenchVersionPlace,
   workbenchView,
 } from './logic/index.js';
+import { ArtPacks, FloorChip, tabDot } from '../floor_packs/index.js';
 
 export function initWorkbench() {
 
@@ -145,16 +146,16 @@ const ask = (name, value) => {
   if (host) host.postMessage(JSON.stringify({name, value: value === undefined ? null : value}));
 };
 const el = (tag, cls, words) => { const node = document.createElement(tag); if (cls) node.className = cls; if (words !== undefined) node.textContent = words; return node; };
-// Floor look's Art packs (floor_packs.js), in every layout: its fourth tab, after a divider (what HX Edit and the Floor
+// Floor look's Art packs (floor_packs/), in every layout: its fourth tab, after a divider (what HX Edit and the Floor
 // show, Show gear as, every pack on this PC and on the Floor), and one line at the right of the other tabs (up to date,
 // look changed: Apply now, behind). The same in every Floor look (Focus Mode's Change look and the classic Floor look
 // page too). One state from the launcher, {type: "floor"}; clicks go back as "floor" {do, variant?, choice?}.
 const floorAsk = (doing, more) => ask('floor', {do: doing, ...(more || {})});
-const packsBox = FloorPacks.ArtPacks(floorAsk), floorChip = FloorPacks.FloorChip(floorAsk, {openPacks: () => { lookScope = 'packs'; shownLook = ''; drawLook(); }});
+const packsBox = ArtPacks(floorAsk), floorChip = FloorChip(floorAsk, {openPacks: () => { lookScope = 'packs'; shownLook = ''; drawLook(); }});
 const packsDot = el('span', 'ap-tabdot'); packsDot.hidden = true;
 function floorState(floor) {
   packsBox.set(floor); floorChip.set(floor);
-  packsDot.hidden = !FloorPacks.tabDot(floor);
+  packsDot.hidden = !tabDot(floor);
 }
 const svg = inner => '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">' + inner + '</svg>';
 const ICON = {

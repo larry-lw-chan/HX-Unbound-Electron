@@ -21,7 +21,16 @@ from nam_convert import IR_NAME_LIMIT, ascii_name, keep_end
 
 FOLDER = Path(os.environ.get('LOCALAPPDATA', Path.home())) / 'HX Edit NAM' / 'NAM Library'
 PAGE = ui_assets.UI / 'library_card.html'
-FLOOR_PACKS = ui_assets.UI / 'floor_packs.js'
+FLOOR_PACKS = (
+    ui_assets.UI / 'floor_packs' / 'words.js',
+    ui_assets.UI / 'floor_packs' / 'cells.js',
+    ui_assets.UI / 'floor_packs' / 'connection.js',
+    ui_assets.UI / 'floor_packs' / 'packs-view.js',
+    ui_assets.UI / 'floor_packs' / 'chip-view.js',
+    ui_assets.UI / 'floor_packs' / 'dom.js',
+    ui_assets.UI / 'floor_packs' / 'art-packs.js',
+    ui_assets.UI / 'floor_packs' / 'floor-chip.js',
+)
 GEARS = {'amp': 'Amp', 'amp-cab': 'Amp + cab', 'pedal': 'Pedal', 'preamp': 'Preamp',
          'cab': 'Cab capture', 'studio': 'Studio', 'outboard': 'Outboard', 'experimental': 'Experimental',
          'space': 'Space', 'pedal-amp': 'Pedal + amp', 'amp-pedal-cab': 'Pedal + amp + cab', '': 'Unsorted'}
@@ -842,7 +851,24 @@ def render_library(entries, view_state=None, pictures=None):
     pictures = json.dumps(icons).replace('<', '\\u003c')
     groups = ([dict(label='Your icons', ids=uploaded[::-1], uploaded=True)] if uploaded else []) + picker_groups()
     groups = json.dumps(groups)   # fixed labels and [a-z0-9_] ids: nothing to escape
-    # (the Floor look's "On your Floor" strip: the same script as the Workbench's and Focus Mode's, inline here)
-    packs = FLOOR_PACKS.read_text(encoding='utf-8').replace('</', r'<\/')
+    # (the Floor look's "On your Floor" strip: the same modules as the Workbench's and Focus Mode's, inline here)
+    packs = floor_packs_script().replace('</', r'<\/')
     return Template(PAGE.read_text(encoding='utf-8')).substitute(rows=data, gears=options, view=view, icons=pictures,
                                                                  iconGroups=groups, floorPacks=packs)
+
+
+def floor_packs_script():
+    """The Art packs ES modules as the one classic script embedded in the library page."""
+    script = ["(function () {", "  'use strict';"]
+    for path in FLOOR_PACKS:
+        for line in path.read_text(encoding='utf-8').splitlines():
+            if line.startswith('import '):
+                continue
+            script.append(line[7:] if line.startswith('export ') else line)
+    script += [
+        "  const out = {packsView, chipView, tabDot, ArtPacks, FloorChip};",
+        "  if (typeof window !== 'undefined') window.FloorPacks = out;",
+        "  if (typeof module !== 'undefined' && module.exports) module.exports = out;",
+        '})();',
+    ]
+    return '\n'.join(script) + '\n'
