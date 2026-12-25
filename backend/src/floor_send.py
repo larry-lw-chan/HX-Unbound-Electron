@@ -12,9 +12,10 @@ What this keeps, next to the NAM library:
   floor-sent.json      what the last finished send put on the Floor (the tool writes it)
   floor-look.json      the look last applied to the Floor ({"look": hash}); a different hash = a change still to apply
 
-The Floor tools come from an hx-unbound-floor checkout: HX_UNBOUND_FLOOR, settings "floorTools", or the repository's
-lib/ folder (setup.ps1 or the Electron bundle's lib/ puts it there, like helix-lt-nam). They need the firmware's developer file
-(.live.json, from the firmware builder): settings "floorLiveJson" or HX_LIVE_JSON, else the newest one in Downloads.
+The Floor tools are the hx-unbound-floor submodule in backend/lib (lib/hx-unbound-floor in the packaged app); the
+HX_UNBOUND_FLOOR environment variable and the "floorTools" setting can point at another checkout. They need the
+firmware's developer file (.live.json, from the firmware builder): settings "floorLiveJson" or HX_LIVE_JSON, the tool's
+own auto/live.json, else the newest one in Downloads.
 """
 import hashlib
 import json
@@ -47,7 +48,7 @@ ART_FILES = {'named': ('real-gear-named.zip', '7634415b68a5a447598ce5f87ce1d8750
 ART_DIR = DATA / 'art' / 'real-gear'
 FLOOR_MODELS = DATA / 'floor-art'
 # The capture pictures at full size (the re-keyed set of 2026-11-22: shadow-free, 497..526 px), from this editor's own
-# release gear-art-2026-11-22: nam-gear-art.zip's full/, the folder setup.ps1 unzips into art/ (ROOT/art/nam-gear-art/full)
+# release gear-art-2026-11-22: nam-gear-art.zip's full/, the optional art folder (ROOT/art/nam-gear-art/full)
 # and what the download here puts in CAPTURE_DIR. A send never takes the small icons (nam_capture_icons, 128 px) instead.
 CAPTURE_REPO, CAPTURE_TAG = 'Suddl3/hx-edit-unbound', 'gear-art-2026-11-22'
 CAPTURE_FILE = ('nam-gear-art.zip', 'ff98e347b425d9f2791d4523fbcd7e7815e251827c53a4dedefe2209e888ae85', 35797418)
@@ -75,7 +76,7 @@ def tools_root(settings=None):
     """The hx-unbound-floor checkout, or None."""
     settings = _settings() if settings is None else settings
     for candidate in (os.environ.get('HX_UNBOUND_FLOOR'), settings.get('floorTools'),
-                      ROOT.parent / 'lib' / 'hx-unbound-floor', ROOT.parent.parent / 'lib' / 'hx-unbound-floor'):
+                      ROOT / 'lib' / 'hx-unbound-floor'):
         if candidate and (Path(candidate) / 'helix-floor' / 'floor' / 'auto' / 'floor_look.py').is_file():
             return Path(candidate).resolve()
     return None
@@ -84,7 +85,7 @@ def tools_root(settings=None):
 # What this editor's files need of the Floor tools (hx-unbound-floor helix-floor/floor/store_input.py CONTRACT): 1 reads
 # nam.set, the whole capture picture set (#48, which names no number); 2 a look changes only the capture slots its file
 # lists (null unlinks one), a capture picture not on the Floor holds back only its own slot. Older tools would run a
-# 30-minute send without the capture pictures, or unlink slots this editor has forgotten: setup.ps1 updates them.
+# 30-minute send without the capture pictures, or unlink slots this editor has forgotten: update the submodule.
 TOOLS_CONTRACT = 2
 
 
@@ -114,18 +115,18 @@ def live_json(settings=None):
     for candidate in (settings.get('floorLiveJson'), os.environ.get('HX_LIVE_JSON')):
         if candidate and Path(candidate).is_file():
             return Path(candidate)
+    tools = tools_root(settings)
+    if tools and (tools / 'helix-floor' / 'floor' / 'auto' / 'live.json').is_file():
+        return tools / 'helix-floor' / 'floor' / 'auto' / 'live.json'
     downloads = Path.home() / 'Downloads'
     found = sorted(downloads.glob('*.live.json'), key=lambda p: p.stat().st_mtime, reverse=True) if downloads.is_dir() else []
     return found[0] if found else None
 
 
 def hx_edit_res():
-    """HX Edit's own res folder (its model list and pictures), as nam_catalog.prepare_copy finds HX Edit."""
-    for base in (ROOT / 'build' / 'HX Edit', os.environ.get('HX_EDIT_SOURCE_DIRECTORY'),
-                 Path(os.environ.get('ProgramFiles(x86)', r'C:\Program Files (x86)')) / 'Line6' / 'HX Edit'):
-        if base and (Path(base) / 'res' / 'Helix.sym').is_file():
-            return Path(base) / 'res'
-    return None
+    """HX Edit's own res folder (its model list and pictures), including the macOS app bundle."""
+    from hx_resources import find_resources
+    return find_resources()
 
 
 def python():
@@ -145,9 +146,9 @@ def readiness(settings=None):
     missing = []
     root = tools_root(settings)
     if not root:
-        missing.append('the Floor tools (hx-unbound-floor next to this editor: run setup.ps1 again)')
+        missing.append('the Floor tools (the bundled hx-unbound-floor submodule is missing: update it with git submodule update --init)')
     elif tools_contract(root) < TOOLS_CONTRACT:
-        missing.append('newer Floor tools (the hx-unbound-floor next to this editor is older than it: run setup.ps1 again)')
+        missing.append('newer Floor tools (the hx-unbound-floor submodule is older than this editor: run git submodule update --init)')
     if not live_json(settings):
         missing.append(LIVE_MISSING)
     if not hx_edit_res():
@@ -156,14 +157,14 @@ def readiness(settings=None):
         import usb  # noqa: F401
         import libusb_package  # noqa: F401
     except ImportError:
-        missing.append('the USB packages (pyusb, libusb-package: run setup.ps1 again)')
+        missing.append('the USB packages (pyusb, libusb-package: run npm run setup)')
     return not missing, missing
 
 
 def tool_command(action, store, record, settings=None):
     root = tools_root(settings)
     if not root:
-        raise SendError('The Floor tools are not there: run setup.ps1 again.')
+        raise SendError('The Floor tools are not there: update the hx-unbound-floor submodule.')
     return [str(python()), str(root / 'helix-floor' / 'floor' / 'auto' / 'floor_look.py'), action, '--input', str(store),
             '--record', str(record), '--json']
 
@@ -252,7 +253,7 @@ def models_folder(settings=None, out=None):
     out = Path(out) if out else FLOOR_MODELS / ('models-' + (real.name if real else '3d'))
     out.mkdir(parents=True, exist_ok=True)
     stock = UI / 'images' / 'helix_model_icons' / 'hxedit'
-    sharp = ROOT / 'art' / 'helix-gear-art'          # setup.ps1's art pack: the 3D renders at full size
+    sharp = ROOT / 'art' / 'helix-gear-art'          # the optional art pack: the 3D renders at full size
     counts = {'real': 0, '3d': 0}
     for name, entry in table.items():
         source = real / f"{entry['render']}.png" if real else None
@@ -307,7 +308,7 @@ def full_captures(folder):
 
 def capture_art(settings=None):
     """The folder of full-size capture pictures a send takes, or None (then a send waits for the download): settings
-    "focusArt".captures or "floorLook".gearArt when they are full size, else setup.ps1's art pack, else the download's."""
+    "focusArt".captures or "floorLook".gearArt when they are full size, else the optional art pack, else the download's."""
     settings = _settings() if settings is None else settings
     named = [(settings.get(key) or {}).get(part) if isinstance(settings.get(key), dict) else None
              for key, part in (('focusArt', 'captures'), ('floorLook', 'gearArt'))]
@@ -960,7 +961,7 @@ def status_command(record, settings=None):
     store header ("verified") and floor-sent.json can be rebuilt from it (record_from_floor)."""
     root = tools_root(settings)
     if not root:
-        raise SendError('The Floor tools are not there: run setup.ps1 again.')
+        raise SendError('The Floor tools are not there: update the hx-unbound-floor submodule.')
     full = [] if Path(str(record)).is_file() else ['--full']
     return [str(python()), str(root / 'helix-floor' / 'floor' / 'auto' / 'floor_look.py'), 'status', '--record', str(record),
             *full, '--json']
@@ -1201,7 +1202,7 @@ def packs_state(library, memory, settings=None, art=None, launched_at=None):
     want = choice.split('-', 1)[1] if choice in ('real-named', 'real-plain') else None
     have = pack_state(settings)
     ready, missing = readiness(settings)
-    # (Floor tools older than this editor count as none: the page's own words say to run setup.ps1 again, which updates them)
+    # (Floor tools older than this editor count as none: the page's own words say to update the submodule)
     tools = tools_current(settings) and hx_edit_res() is not None and not any('USB packages' in m for m in missing)
     partial = Path(str(sent_path) + '.partial').is_file()
     pending, said = False, None

@@ -39,7 +39,7 @@ of HX Edit and all injection/native-platform code are retired. HX Edit 3.82 supp
 | Optimization and A/B | Pedal/Light 16/Light 14 jobs after an optional training-tools download; loudness-matched Hear on the PC |
 | TONE3000 | Choose-tone page in the system browser; the first compatible A2 model is added to the library |
 | Preset name and files | Stored-preset rename after Save; live preset-JSON export/re-import, demo-format live import and `.hlx` export/import via hxconv; `.hls`/`.hlb` containers stay demo-only |
-| Floor look and Art packs | Persistent look settings and `floor-send.json`; Art packs/actions use the external HX Unbound Floor tools, firmware developer file and send window |
+| Floor look and Art packs | Persistent look settings and `floor-send.json`; Art packs/actions use the bundled HX Unbound Floor tools submodule, firmware developer file and send window |
 | Focus view | A second page for the selected block; same session, selection and undo as the Workbench; Editor returns |
 | Tuner | Microphone or a PC-visible Helix USB audio input; note/cents display |
 | Data | Electron `desktop.json` for the catalog folder, logs, the persistent NAM library, Floor look settings, Levels preferences and the saved TONE3000 Publishable Key |
@@ -53,8 +53,9 @@ The source of truth for behaviour is the code and its tests. The user-facing sum
 - **Helix `.hls`/`.hlb` containers in the live session.** A single `.hlx` preset imports as a verified edit plan
   (its chain, typed values and bypasses; a paired cab's settings and unnamed trailing values stay at defaults), but
   setlist/bundle containers remain offline-demo commands.
-- **A working Art packs send without the external tools.** The path is wired to the HX Unbound Floor tool interface
-  and reports missing requirements; it is not bundled or validated here.
+- **A physical Art packs send in this validation pass.** The HX Unbound Floor tools are bundled as the
+  `backend/lib/hx-unbound-floor` submodule and their stand-in-Floor contract runs in the suite; a real Send/Apply
+  still needs the firmware builder's `.live.json` developer file, which is not in the repository.
 - **An embedded TONE3000 catalogue/audio preview.** Selection uses TONE3000's own page in the system browser, then
   downloads the first compatible A2 model. There is no in-app tone browser or audition.
 - **The full live-session feature set in the offline demo.** The demo still simulates captures/IR slots in memory
@@ -71,8 +72,8 @@ evidence and polish:
    firmware, and record the unit/firmware/app versions with the result.
 2. Broaden live model placement and routing coverage. NAM engine add/replace still uses the catalog's parameter
    names; a firmware whose declaration differs needs its own check.
-3. Validate the Floor look/art-pack path with the external HX Unbound Floor tools, preserve snapshot/assignment
-   detail in `.hlx` import, and finish `.hls`/`.hlb` containers.
+3. Validate the Floor look/art-pack path with the bundled HX Unbound Floor tools (its read-only status has been
+   checked on a physical Floor), preserve snapshot/assignment detail in `.hlx` import, and finish `.hls`/`.hlb` containers.
 4. Make the TONE3000 flow offer a model choice and an audition, if the site's selection page supports them; keep the
    download explicit.
 5. Keep the demo, the live session, the tests and the manual in step; every new command needs a defined behaviour for
@@ -84,7 +85,7 @@ evidence and polish:
   recognises a Helix LT; it is not part of the validated pairing.
 - Firmware is a separate community project and is not distributed here. Flashing modified firmware can void a
   warranty.
-- Offline tests (514 passed, 23 skipped on the development Mac at this checkout; 53 frontend tests) and a fake USB
+- Offline tests (519 passed, 23 skipped on the development Mac at this checkout; 53 frontend tests) and a fake USB
   editor are not a substitute for listening tests on a real unit. Hardware evidence should be recorded with the unit,
   firmware, app version and exact steps.
 - The product does not promise simultaneous HX Edit use: HX Edit holds the USB interface and the app intentionally

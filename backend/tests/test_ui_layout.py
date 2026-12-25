@@ -41,16 +41,23 @@ def test_there_is_no_native_platform_layer():
         assert not (REPO / 'backend' / 'src' / name).exists(), name
 
 
-def test_lib_holds_only_the_nine_flat_converter_files():
+def test_lib_holds_the_converter_in_nam_and_the_floor_tool_submodule():
     converter = {'LICENSE', 'hx_ctl.py', 'hx_dfu_reboot.py', 'nam2ir.py', 'nam_lite.py', 'nam_pack.py',
                  'recips_table.json', 'sasm.py', 'ssim.py'}
     lib = REPO / 'backend' / 'lib'
-    assert {path.name for path in lib.iterdir() if path.is_file()} == converter
+    assert {path.name for path in lib.iterdir() if path.is_file()} == set()
+    assert {path.name for path in (lib / 'nam').iterdir() if path.is_file()} == converter
     assert not (REPO / 'lib').exists()
-    assert not (lib / 'helix-lt-nam').exists() and not (lib / 'hx-unbound-floor').exists()
+    assert not (lib / 'helix-lt-nam').exists() and not (lib / 'nam' / 'helix-lt-nam').exists()
+    tools = lib / 'hx-unbound-floor'
+    assert (tools / 'helix-floor' / 'floor' / 'auto' / 'floor_look.py').is_file()
+    assert (tools / 'LICENSE').is_file()
+    submodules = (REPO / '.gitmodules').read_text(encoding='utf-8')
+    assert 'path = backend/lib/hx-unbound-floor' in submodules
+    assert 'url = https://github.com/Suddl3/hx-unbound-floor' in submodules
 
 
-def test_the_bundler_stages_the_converter_flat_in_lib(tmp_path):
+def test_the_bundler_stages_the_converter_under_lib_nam(tmp_path):
     import importlib.util
     spec = importlib.util.spec_from_file_location('bundle_backend_flat_lib_test',
                                                   REPO / 'scripts' / 'bundle-backend.py')
@@ -59,8 +66,23 @@ def test_the_bundler_stages_the_converter_flat_in_lib(tmp_path):
     copied = module.copy_converter(tmp_path)
     assert set(copied) == {'LICENSE', 'hx_ctl.py', 'hx_dfu_reboot.py', 'nam2ir.py', 'nam_lite.py', 'nam_pack.py',
                            'recips_table.json', 'sasm.py', 'ssim.py'}
-    assert {path.name for path in (tmp_path / 'lib').iterdir()} == set(copied)
+    assert {path.name for path in (tmp_path / 'lib' / 'nam').iterdir()} == set(copied)
     assert not (tmp_path / 'lib' / 'helix-lt-nam').exists()
+    assert not (tmp_path / 'lib' / 'nam' / 'helix-lt-nam').exists()
+
+
+def test_the_bundler_stages_the_floor_tools_submodule(tmp_path):
+    import importlib.util
+    spec = importlib.util.spec_from_file_location('bundle_backend_floor_tools_test',
+                                                  REPO / 'scripts' / 'bundle-backend.py')
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    staged = module.copy_floor_tools(tmp_path)
+    assert staged == 'lib/hx-unbound-floor'
+    tools = tmp_path / staged
+    assert (tools / 'helix-floor' / 'floor' / 'auto' / 'floor_look.py').is_file()
+    assert (tools / 'LICENSE').is_file()
+    assert not (tools / '.git').exists()
 
 
 def test_the_build_bundle_lives_under_frontend_build():

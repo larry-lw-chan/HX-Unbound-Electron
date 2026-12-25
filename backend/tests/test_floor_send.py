@@ -202,10 +202,24 @@ class FloorSendTests(unittest.TestCase):
         live.write_text('{}')
         self.assertEqual(floor_send.live_json({'floorLiveJson': str(live)}), live)
 
+    def test_the_bundled_submodule_is_the_default_tool_checkout(self):
+        expected = (floor_send.ROOT / 'lib' / 'hx-unbound-floor').resolve()
+        self.assertEqual(floor_send.tools_root({}), expected)
+        self.assertGreaterEqual(floor_send.tools_contract(expected), floor_send.TOOLS_CONTRACT)
+        self.assertTrue(floor_send.tools_current({}))
+
+    def test_readiness_accepts_the_floor_tools_when_their_live_json_and_usb_are_present(self):
+        live = self.root / 'x.live.json'
+        live.write_text('{}', encoding='utf-8')
+        with mock.patch.object(floor_send, 'live_json', return_value=live), \
+                mock.patch.object(floor_send, 'hx_edit_res', return_value=self.root):
+            ready, missing = floor_send.readiness({})
+        self.assertTrue(ready, missing)
+
     def test_floor_tools_older_than_this_editor_are_not_used(self):
         """Capture-set review X1: Floor tools from before the capture set read no nam.set, so a send of this editor's file
         would run 30 minutes and put no capture picture on the Floor; tools from #48 unlink the slots a look leaves out.
-        Either is "run setup.ps1 again" (which updates the checkout), never a send or a look."""
+        Either is "update the submodule" (which updates the checkout), never a send or a look."""
         tools = self.root / 'hx-unbound-floor'
         (tools / 'helix-floor' / 'floor' / 'auto').mkdir(parents=True)
         (tools / 'helix-floor' / 'floor' / 'auto' / 'floor_look.py').write_text('')
@@ -227,10 +241,10 @@ class FloorSendTests(unittest.TestCase):
                     self.assertFalse(any('Floor tools' in m for m in missing), missing)
                     continue
                 self.assertFalse(ready)
-                self.assertTrue(any('older than it: run setup.ps1 again' in m for m in missing), missing)
+                self.assertTrue(any('older than this editor: run git submodule update --init' in m for m in missing), missing)
                 with self.assertRaises(floor_send.SendError) as said:
                     floor_send.start_window('send', lib, FakeMemory(), [], settings)
-                self.assertIn('run setup.ps1 again', str(said.exception))
+                self.assertIn('the hx-unbound-floor submodule is older than this editor', str(said.exception))
                 self.assertIsNone(floor_send.apply_look(lib, FakeMemory(), settings))        # (not at start or close)
                 tool.assert_not_called()
         self.assertEqual(floor_send.tools_contract(self.root / 'nothing here'), 0)

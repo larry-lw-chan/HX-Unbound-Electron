@@ -49,7 +49,7 @@ def venv_python():
 
 
 def fit_folder(converter):
-    """helix-lt-nam-fit beside the converter (converter = lib/nam2ir.py)."""
+    """helix-lt-nam-fit beside the converter (converter = lib/nam/nam2ir.py)."""
     return Path(converter).resolve().parent / 'helix-lt-nam-fit'
 
 

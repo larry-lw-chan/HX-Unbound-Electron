@@ -273,8 +273,8 @@ du Workbench.</p>
 <p>La vue Focus possède aussi une zone d'apparence/fond et un panneau d'aperçu du Floor. Les choix de scène pris en
 charge par la session peuvent y être prévisualisés et sont conservés dans les réglages d'apparence. <strong>Save for
 the Floor</strong> écrit le fichier d'apparence. L'onglet Art packs de Floor look télécharge, vérifie et envoie avec
-les outils HX Unbound Floor ; sans ces outils et sans le fichier développeur du firmware, la page dit ce qui manque.
-L'aperçu du Floor affiche l'état courant ; ce n'est pas un second éditeur.</p>
+les outils HX Unbound Floor inclus ; le fichier développeur du firmware reste nécessaire pour un envoi et, sans lui,
+la page dit ce qui manque. L'aperçu du Floor affiche l'état courant ; ce n'est pas un second éditeur.</p>
 
 <h2 id="tuner">11. Accordeur et affichage DSP</h2>
 <p>Le bouton <strong>Tuner</strong>, ou <strong>Workbench → Tuner</strong> (Ctrl+T sous Windows, ⌘T sous macOS), ouvre un
@@ -476,8 +476,9 @@ une capture absente de la bibliothèque de ce PC est affichée comme un IR simpl
 <h2 id="limitations">20. Limites actuelles</h2>
 <p>Les éléments suivants ne sont toujours pas disponibles depuis la session Electron actuelle :</p>
 <ul>
-  <li>Envoyer les Art packs du Floor sans les outils HX Unbound Floor externes et le fichier développeur du firmware ;
-      quand ils manquent, la page Art packs dit ce qu'il faut.</li>
+  <li>Envoyer les Art packs du Floor sans le fichier développeur du firmware. Les outils HX Unbound Floor sont inclus ;
+      le fichier développeur ne l'est pas et, quand il manque, la page Art packs dit ce qu'il faut. Check the Floor
+      (une lecture d'état) fonctionne à partir de la réponse d'identification du firmware.</li>
   <li>Importer ou exporter des conteneurs de setlist/bundle Helix <code>.hls</code>/<code>.hlb</code>. Un preset
       <code>.hlx</code> unique fonctionne en direct (sa chaîne seulement à l'import) ; le JSON de preset dans les deux
       formats et le renommage du preset mémorisé fonctionnent.</li>
@@ -508,7 +509,7 @@ python scripts/build-windows.py      # sous Windows x64</pre>
 <p>La compilation embarque le runtime Python et le backend, puis electron-builder écrit l'installeur. Pousser un tag
 <code>v*</code> lance les workflows macOS et Windows et publie le <code>.dmg</code> et le <code>.exe</code> dans la GitHub
 Release. La suite Python est configurée pour <code>backend/tests</code> ; le frontend utilise <code>node --test</code>.
-Sur ce dépôt, les suites annoncent 514 réussites / 23 ignorés (Python) et 53 réussites (frontend) sur le Mac de
+Sur ce dépôt, les suites annoncent 519 réussites / 23 ignorés (Python) et 53 réussites (frontend) sur le Mac de
 développement.</p>
 
 <h2 id="credits">22. Crédits et mentions légales</h2>

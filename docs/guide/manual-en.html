@@ -258,9 +258,9 @@ Workbench. Choosing another block there changes what Focus view shows and what t
 
 <p>Focus view also has a look/background area and a Floor preview pane. Scene choices that the current session
 supports can be previewed there and are kept in the Floor look settings. <strong>Save for the Floor</strong> writes the
-look file. The Floor look's Art packs tab downloads, checks and sends with the HX Unbound Floor tools; without those
-tools and the firmware developer file, the page says what is missing. The floor preview is a display of the current
-state, not a second editor.</p>
+look file. The Floor look's Art packs tab downloads, checks and sends with the bundled HX Unbound Floor tools; the
+firmware builder's developer file is still needed for a send, and without it the page says what is missing. The
+floor preview is a display of the current state, not a second editor.</p>
 
 <h2 id="tuner">11. Tuner and DSP display</h2>
 <p>The <strong>Tuner</strong> button, or <strong>Workbench → Tuner</strong> (Ctrl+T on Windows, ⌘T on macOS), opens a
@@ -446,8 +446,9 @@ library on this PC is shown as a plain IR.</p>
 <h2 id="limitations">20. Current limitations</h2>
 <p>The following are still not available from the current Electron session:</p>
 <ul>
-  <li>Sending Floor Art packs without the external HX Unbound Floor tools and the firmware builder's developer file;
-      when those are missing, the Art packs page says what it needs.</li>
+  <li>Sending Floor Art packs without the firmware builder's developer file. The HX Unbound Floor tools are bundled;
+      the developer file is not included, and when it is missing the Art packs page says what it needs. Check the
+      Floor (a read-only status) works from the firmware's identify reply.</li>
   <li>Importing or exporting Helix <code>.hls</code>/<code>.hlb</code> setlist/bundle containers. A single
       <code>.hlx</code> preset works live (its chain only on import); preset JSON in both formats and the stored-preset
       rename work.</li>
@@ -475,7 +476,7 @@ python scripts/build-windows.py      # on Windows x64</pre>
 <p>The build bundles the Python runtime and backend, then electron-builder writes the installer. Pushing a
 <code>v*</code> tag runs the macOS and Windows workflows and publishes the <code>.dmg</code> and <code>.exe</code> on the
 GitHub Release. The Python suite is configured for <code>backend/tests</code>; the frontend uses <code>node --test</code>.
-At this checkout the suites report 514 passed / 23 skipped (Python) and 53 passed (frontend) on the development Mac.</p>
+At this checkout the suites report 519 passed / 23 skipped (Python) and 53 passed (frontend) on the development Mac.</p>
 
 <h2 id="credits">22. Credits and legal notices</h2>
 <p>HX Edit Unbound builds on the work of the HX Unbound community, Suddl3's HX Edit Unbound and HX Unbound Floor

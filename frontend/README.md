@@ -25,7 +25,7 @@ The Electron app currently has two useful sessions and they do not offer the sam
 | TONE3000 selection | Site's choose-tone page in the system browser, then download to the library | Same; the result is mirrored into the demo library |
 | `.hlx`/`.hls`/`.hlb` and preset JSON import/export | Preset JSON export/re-import (live export carries its edit-buffer blob), demo-format JSON import for placeable models, and `.hlx` export/import via the bundled `hxconv` helper (the import uses a verified edit plan; paired-cab settings and unnamed trailing values stay at defaults); `.hls`/`.hlb` remain offline-demo only | Yes, in memory/conservative |
 | Setlists | Names browsed without loading; another setlist's preset can be loaded | Demo has one list |
-| Floor look / Art packs | Look settings persist and Save writes `floor-send.json`; downloads and Send/Apply use the HX Unbound Floor tools and report missing requirements | No |
+| Floor look / Art packs | Look settings persist and Save writes `floor-send.json`; downloads and Send/Apply use the bundled HX Unbound Floor tools submodule and report missing requirements | No |
 
 The live tools live in `../backend/src/library_backend.py`, `live_slots.py`, `live_assign.py`, `live_levels.py` and
 `live_floor.py`.
@@ -53,7 +53,7 @@ Ctrl/⌘+S does. The backend's confirmed `save` ask (the live flash write) is re
 | Pages and pictures | `src/renderer/` | `workbench.html`, `focus_view.html`, their JavaScript/styles and `images/`; Electron serves them. Python reads pictures/metadata through `../backend/src/ui_assets.py` |
 | Menus | `src/menu.js` | File (library files, preset JSON, Helix .hlx export, Reload From Helix Floor), Edit, Workbench (Tuner, TONE3000 key, demo preset), View, Window, Help |
 | TONE3000 key window | `src/key.html`, `src/key-preload.js` | Save or remove the Publishable Key; a saved key is never shown again |
-| Bundler | `../scripts/bundle-backend.py` | Builds `build/backend`: Python runtime, backend `src`, converter files, optional art |
+| Bundler | `../scripts/bundle-backend.py` | Builds `build/backend`: Python runtime, backend `src`, `lib/nam` converter files, the `lib/hx-unbound-floor` tools, optional art |
 | Packager | `../scripts/build-macos.sh`, `../scripts/build-windows.py`, `../scripts/after-pack.js` | electron-builder `.dmg` on macOS and the NSIS `.exe` on Windows (ad-hoc signed on macOS when no Developer ID is set) |
 | Legacy HX Edit views | `src/renderer/legacy/` | Old injection-only pages kept for guard tests; never loaded by the app and excluded from Electron packaging. `src/renderer/library_card.html` is still the Python library template. |
 
@@ -65,10 +65,11 @@ The electron-builder settings live in the root `package.json`, with `../electron
 
 ```
 build/backend/
-  runtime/           python-build-standalone 3.13.7 (installed with uv) + msgpack, Pillow, pyusb
-                     (libusb-package on Windows); bin/python3.13 on macOS, python.exe on Windows
+  runtime/           python-build-standalone 3.13.7 (installed with uv) + msgpack, Pillow, pyusb,
+                     libusb-package; bin/python3.13 on macOS, python.exe on Windows
   src/               backend/src: the Python modules only (workbench_demo.py, floor_live.py, …)
-  lib/               the 9 bundled NAM converter files; workbench_demo.py looks in lib/ beside src/
+  lib/nam/           the 9 bundled NAM converter files; workbench_demo.py looks in lib/nam beside src/
+  lib/hx-unbound-floor/  the HX Unbound Floor tools submodule (helix-floor runtime, LICENSE, NOTICE)
   art/               optional picture pack (--with-art)
   manifest.json      what the bundle holds
 ```
@@ -120,7 +121,7 @@ cd .. && .venv/bin/python -m pytest -q       # backend API, catalog, sessions, a
 The smoke test starts `workbench_demo.py` and speaks to it over HTTP; it is skipped when this machine has no Python
 with `msgpack`/`Pillow` or no HX Edit 3.82 `res` folder.
 
-At this checkout the suites report 53 Node tests passing and 399 Python tests passed with 23 skipped on the
+At this checkout the suites report 53 Node tests passing and 519 Python tests passed with 23 skipped on the
 development Mac. Pushing a `v*` tag runs `.github/workflows/release.yml`, which calls the macOS and Windows build
 workflows and publishes the `.dmg` and `.exe` on the GitHub Release. The two build workflows can also be run by hand
 from the Actions tab.

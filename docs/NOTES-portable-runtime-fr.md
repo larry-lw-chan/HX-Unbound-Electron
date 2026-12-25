@@ -9,19 +9,20 @@ L'application installée contient deux parties distinctes :
 
 - **Electron** : la fenêtre, les menus, les dialogues de fichiers et le protocole `hxapp://app/` qui sert
   `frontend/src/renderer/` ;
-- **le backend Python** : les sources de `backend/src/`, les neuf fichiers convertisseurs de `backend/lib/` et, dans
-  un paquet normal, un interpréteur Python autonome.
+- **le backend Python** : les sources de `backend/src/`, les neuf fichiers convertisseurs de `backend/lib/nam/`, les
+  outils HX Unbound Floor de `backend/lib/hx-unbound-floor/` (sous-module git) et, dans un paquet normal, un interpréteur
+  Python autonome.
 
 `scripts/bundle-backend.py` prépare `frontend/build/backend/` :
 
 ```text
 frontend/build/backend/
   runtime/       Python 3.13.7 (python-build-standalone, installé par uv)
-                msgpack, Pillow, pyusb, numpy, sounddevice, soundfile ;
-                libusb-package en plus sous Windows
+                msgpack, Pillow, pyusb, numpy, sounddevice, soundfile, libusb-package
   src/           les modules Python de backend/src
-  lib/           nam2ir.py, hx_ctl.py, hx_dfu_reboot.py, nam_lite.py, nam_pack.py,
+  lib/nam/       nam2ir.py, hx_ctl.py, hx_dfu_reboot.py, nam_lite.py, nam_pack.py,
                  sasm.py, ssim.py, recips_table.json, LICENSE
+  lib/hx-unbound-floor/  le sous-module HX Unbound Floor (helix-floor, LICENSE, NOTICE)
   art/           pack d'images facultatif (--with-art)
   manifest.json
 ```

@@ -22,10 +22,10 @@ The Floor is optional to work here: the in-memory demo and the test suite run wi
 | `package.json`, `electron-builder.config.cjs` | root npm scripts and electron-builder build settings. The frontend manifest has no `build` field or build scripts; only its Electron `start`/`devtools`/`test` scripts remain. |
 | `frontend/src/renderer/` | the Electron renderer: `workbench.html`, `focus_view.html`, their JavaScript/styles and the `images/`, `real_names.csv` data. Electron's main process serves it at `hxapp://app/` (`src/app-protocol.js`) and proxies `/api/` and `/assets/` to Python. The pages statically load `demo-helpers.js`, `live-banner.js` and their styles, and read `/api/boot.js` for the demo/live mode; `window.hxWebview` from the preload is the only page host. `window.chrome.webview` is not supported. Old HX Edit-injected views (`tone_card.html`, `tone_side.html`, `focus_view.js`, `nam_view.js`, `tone_view.js`, `target_binding.js`, …) stay in `renderer/legacy/`; the app does not load them and Electron packaging excludes that folder. `library_card.html` stays because `nam_library.render_library` uses it as its template. Python reads pictures and metadata through `ui_assets.UI` (the app passes its unpacked renderer path in `HX_EDIT_UNBOUND_RENDERER`). |
 | `backend/src/` | the Python backend only: every `.py`/`.pyw` module (`workbench_demo.py` is the CLI and compatibility re-exports; `session_base.py` holds the state/request plumbing shared by `demo_session.DemoSession` and `floor_live.LiveSession`, `http_server.py` the HTTP API and HX Edit/art asset server; `floor_*.py`, `nam_*.py`, …). It does not serve the renderer's HTML, scripts or styles. |
-| `backend/tests/` | the one pytest suite (537 tests collected; 514 pass, 23 skip on this Mac, plus 50 subtests) + node probes (`*_probe.cjs`), so Node must be on PATH (pytest is configured in the root `pyproject.toml`). `conftest.py` isolates every run from the player's data. |
-| `backend/requirements-dev.txt`, `backend/requirements-train.txt` | the dev packages (`msgpack`, `numpy`, `sounddevice`, `soundfile`, `pytest`, `pillow`, `pyusb`, and `libusb-package` on Windows) and the NAM training tools. |
+| `backend/tests/` | the one pytest suite (542 tests collected; 519 pass, 23 skip on this Mac, plus 50 subtests) + node probes (`*_probe.cjs`), so Node must be on PATH (pytest is configured in the root `pyproject.toml`). `conftest.py` isolates every run from the player's data. |
+| `backend/requirements-dev.txt`, `backend/requirements-train.txt` | the dev packages (`msgpack`, `numpy`, `sounddevice`, `soundfile`, `pytest`, `pillow`, `pyusb`, `libusb-package`) and the NAM training tools. |
 | `docs/` | the player docs: `README.md` (index), `README-MACOS.md`, `README-WINDOWS.md`, `CHANGES.md`, `FLOOR-SETUP.md`, `FLOOR-WORKFLOW.md`, `PRODUCT-VISION.md`, `OPTIMIZE-AB.md`, `README_UPSTREAM.md`, `NOTES-portable-runtime-fr.md`, `guide/` (the EN/FR manual HTML sources + generated PDFs) and `screenshots/` (an archive of 39 pictures from earlier builds plus the app icon; see its README). The old macOS-only manuals were folded into the two platform-neutral manuals. |
-| `backend/lib/` | the 9 bundled NAM converter files directly in this folder: `nam2ir.py`, `hx_ctl.py`, `hx_dfu_reboot.py`, `nam_lite.py`, `nam_pack.py`, `sasm.py`, `ssim.py`, `recips_table.json` and `LICENSE`. `backend/lib/helix-lt-nam-fit/` is a runtime clone, gitignored. |
+| `backend/lib/` | `nam/` holds the 9 bundled NAM converter files (`nam2ir.py`, `hx_ctl.py`, `hx_dfu_reboot.py`, `nam_lite.py`, `nam_pack.py`, `sasm.py`, `ssim.py`, `recips_table.json`, `LICENSE`); `nam/helix-lt-nam-fit/` is a runtime clone, gitignored. `hx-unbound-floor/` is the pinned HX Unbound Floor git submodule (`helix-floor/floor/auto/floor_look.py`, the Art packs/Floor look tools); the bundle stages it at `lib/hx-unbound-floor/`. |
 | `.github/workflows/` | `tests.yml` runs the Node and Python suites on pushes and pull requests; `build-macos.yml` and `build-windows.yml` are the manual/reusable desktop builds; `release.yml` runs on a `v*` tag, calls both and publishes the `.dmg` and `.exe` GitHub Release assets. |
 
 **Packaging boundary.** Electron's app.asar carries `src/**`; `src/renderer/**` is unpacked to
@@ -33,8 +33,8 @@ The Floor is optional to work here: the in-memory demo and the test suite run wi
 Electron main process passes that path in `HX_EDIT_UNBOUND_RENDERER`. The Python backend is an extra resource at
 `Contents/Resources/backend` on macOS and `resources\backend` on Windows (`src/`, `lib/`, runtime, optional art); it
 has no renderer copy. In a checkout Python is in `backend/src` and the renderer in `frontend/src/renderer`, which
-`ui_assets.UI` resolves (not `ROOT.parent`). The converter is `backend/lib/nam2ir.py` in a checkout; the bundle stages it
-as `lib/` beside `src/`. Keep that shape when you package.
+`ui_assets.UI` resolves (not `ROOT.parent`). The converter is `backend/lib/nam/nam2ir.py` in a checkout; the bundle stages it
+as `lib/nam/` beside `src/`, and the Floor tools as `lib/hx-unbound-floor/`. Keep that shape when you package.
 
 ## How the app fits together
 
@@ -93,8 +93,8 @@ as `lib/` beside `src/`. Keep that shape when you package.
   undo/redo, the persistent NAM library, User IR list/read/upload/clear with content-id matching and slot-128
   preview, controller/footswitch assignments, Levels, optimization/version jobs, A/B Hear, the stored-preset rename
   after Save, preset-JSON export/re-import (the live export carries its edit-buffer blob) and Floor look/Art packs
-  (the last needs the HX Unbound Floor tools and the firmware `.live.json`; when absent the Art packs page reports
-  that). It also browses setlists (state.setlists/looking) without loading, can load a preset from another setlist,
+  (the HX Unbound Floor tools are the `backend/lib/hx-unbound-floor` submodule in a checkout and `lib/hx-unbound-floor`
+  in the bundle; Send/Apply still need the firmware's `.live.json` developer file, and the page reports what is absent). It also browses setlists (state.setlists/looking) without loading, can load a preset from another setlist,
   imports demo-format preset JSON for placeable model kinds, and uses `hlx_convert.py` + `hxconv` for `.hlx`
   export/import. Import clears the old blocks and applies an edit plan (model, typed parameter, bypass) through the
   unit's direct edit commands, verifies the read-back and rolls back on failure. hx-catalog's rebuilt blob is not
@@ -120,10 +120,10 @@ as `lib/` beside `src/`. Keep that shape when you package.
 From the repository root, `npm install` installs both halves' dependencies: the frontend's npm packages into
 `frontend/node_modules/` and `backend/requirements-dev.txt` into `.venv` (`scripts/setup-dependencies.mjs`;
 `npm run setup` is the explicit alias). Python: `.venv/bin/python` has `msgpack`, `pillow`, `numpy`, `pytest` and
-`pyusb` (all of `requirements-dev.txt` except the audio-only packages and the Windows-only `libusb-package`).
+`pyusb` and `libusb-package` (all of `requirements-dev.txt` except the audio-only packages).
 
 ```bash
-# one suite, no module-name clashes (pyproject.toml pins testpaths): 514 passed, 23 skipped on this Mac
+# one suite, no module-name clashes (pyproject.toml pins testpaths): 519 passed, 23 skipped on this Mac
 .venv/bin/python -m pytest -q --tb=no
 cd frontend && npm test                    # node --test: 53 pass
 node --check <file.js>                     # page JS (the inline <script> of workbench.html / focus_view.html must be cut out first)
@@ -132,14 +132,14 @@ HX_EDIT_RES="/Applications/Line6/HX Edit.app/Contents/Resources" .venv/bin/pytho
     backend/tests/test_floor_capture_set_contract.py -q                    # the Floor-tool contract: needs HX Edit's res
 ```
 
-The suite is green on this Mac (514 passed, 23 skipped at this checkout).
+The suite is green on this Mac (519 passed, 23 skipped at this checkout; with HX_EDIT_RES set, the 6 Floor-tool contract tests also pass: 525 passed, 17 skipped).
 
 Building: `bash scripts/build-macos.sh` (dmg) and `python scripts/build-windows.py` (NSIS
 installer, run on Windows) both bundle the Python runtime, and are what `.github/workflows/build-macos.yml` and
 `.github/workflows/build-windows.yml` run (both reusable). `.github/workflows/release.yml` runs on a `v*` tag: it calls
 both build workflows and publishes the installers on the GitHub Release. `bundle-backend.py` copies `backend/src`, the converter and
-a uv Python runtime (macOS: bin/python3.13; Windows: python.exe + the libusb-package DLL), and
-installs the runtime packages (msgpack, Pillow, pyusb, numpy, sounddevice, soundfile; libusb-package on Windows).
+a uv Python runtime (macOS: bin/python3.13; Windows: python.exe), the Floor tool submodule and
+the runtime packages (msgpack, Pillow, pyusb, numpy, sounddevice, soundfile, libusb-package on both platforms).
 Rebuilding the Electron bundle starts by deleting managed files in `frontend/build/backend`
 (`clean()` in `bundle-backend.py`), so `--skip-runtime` wipes a runtime earlier runs bundled.
 The `.hlx` converter needs Rust/cargo to build (`scripts/build-hxconv.py`, also run by `bundle-backend.py`); hxconv is
@@ -170,7 +170,9 @@ files use NUL-terminated keys: `helix_catalog.load(..., clean_strings=True)` str
   editor flip line endings on those.
 - **Offline by default.** The Workbench, the demo and the test suite run with no network and no Floor; the network is
   only for optional downloads the app offers and build tooling. Keep it that way: the catalog comes from HX Edit's
-  local `res` folder.
+  local `res` folder. `backend/lib/hx-unbound-floor` is a git submodule: clone with `--recurse-submodules` or run
+  `npm run setup` (which runs `git submodule update --init --recursive`); the macOS and Windows CI checkouts fetch it.
+  `bundle-backend.py` fails if it is missing and copies it to `lib/hx-unbound-floor/`.
 
 ## Finishing a change
 

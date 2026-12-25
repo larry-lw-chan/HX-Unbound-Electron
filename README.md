@@ -51,8 +51,8 @@ page in the system browser. HX Edit 3.82 is still needed as the source of Line 6
   before saving. This uses the bundled `hxconv` helper and hx-catalog. `.hls` and `.hlb` containers remain
   offline-demo commands.
 - **Floor look and Art packs** — look choices persist on this PC and Save for the Floor writes `floor-send.json`.
-  Art-pack downloads and Send/Apply use the HX Unbound Floor tools and the firmware's developer file; when those are
-  not installed the page reports exactly what is missing.
+  Art-pack downloads and Send/Apply use the bundled HX Unbound Floor tools (the `backend/lib/hx-unbound-floor`
+  submodule) and the firmware's developer file; when either is missing the page reports exactly what is missing.
 - **Workbench editing** — three layouts (**Workbench**, **Classic+**, **Rig on stage**), the block picker, block
   controls, snapshots, tempo, routing, undo/redo and a DSP display.
 - **Focus view** — a larger view of the selected block in the same session, with an **Editor** button back.
@@ -64,7 +64,7 @@ page in the system browser. HX Edit 3.82 is still needed as the source of Line 6
 
 Still not wired into the live session: importing or exporting Helix `.hls`/`.hlb` containers. Live JSON
 export/import (both live and demo formats), `.hlx` export/import, preset rename and setlist browsing/loading work.
-Floor Art packs need the external HX Unbound Floor tools and firmware developer file. The TONE3000 flow uses
+Floor Art packs use the bundled HX Unbound Floor tools and still need the firmware developer file. The TONE3000 flow uses
 TONE3000's page in the system browser rather than an embedded catalogue or audition. The offline demo keeps its
 in-memory library and preset; it does not run the live IR slot scan, Levels or the optimizer/training jobs (a
 TONE3000 selection is mirrored into the demo library). The live session's add/replace supports amp, preamp, delay and
@@ -146,7 +146,7 @@ Tests:
 
 ```bash
 npm test                                # frontend node --test (53 tests)
-.venv/bin/python -m pytest -q           # backend pytest (514 passed, 23 skipped at this checkout)
+.venv/bin/python -m pytest -q           # backend pytest (519 passed, 23 skipped at this checkout)
 ```
 
 On Windows the interpreter is `.venv\Scripts\python.exe`.
@@ -215,7 +215,9 @@ See [frontend/README.md](frontend/README.md) for checkout layout, build details 
 | [`docs/`](docs/) | Player guides, manuals (HTML/PDF), live-Floor docs, change history, product notes and an archive of older screenshots |
 | [`.github/workflows/`](.github/workflows/) | Reusable macOS and Windows build workflows, tests and tagged release publishing |
 
-`frontend/build/backend/` is generated and gitignored. The converter files are in `backend/lib/`.
+`frontend/build/backend/` is generated and gitignored. The NAM converter files are in `backend/lib/nam/`; the HX Unbound
+Floor tool is the `backend/lib/hx-unbound-floor/` git submodule (fetch it with `git submodule update --init --recursive`
+or `npm run setup`).
 
 ## Documentation
 

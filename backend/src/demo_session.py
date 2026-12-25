@@ -12,6 +12,7 @@ from pathlib import Path
 
 import focus_view
 import helix_native
+from hx_resources import find_resources
 import library_backend
 import workbench
 
@@ -28,25 +29,6 @@ SPLIT_MODELS = frozenset({"HD2_AppDSPFlowSplitAB", "HD2_AppDSPFlowSplitXOver",
 JOIN_MODEL = "HD2_AppDSPFlowJoin"
 PRESET_FORMAT = "hx-edit-unbound-demo"
 IR_BLOCK = "HD2_ImpulseResponse1024"
-
-
-
-
-def find_resources(value: str | None = None) -> Path | None:
-    candidates = [Path(value)] if value else []
-    program_files = [os.environ.get("ProgramFiles(x86)", r"C:\Program Files (x86)"),
-                     os.environ.get("ProgramFiles", r"C:\Program Files")]
-    candidates.extend(Path(folder) / "Line6" / "HX Edit" / "res" for folder in program_files)
-    candidates.extend((Path(os.environ.get("LOCALAPPDATA", Path.home())) / "HX Edit NAM" / "res",
-                       Path(os.environ.get("LOCALAPPDATA", Path.home())) / "HX Edit NAM" / "HX Edit" / "res",
-                       Path("/Applications/Line6/HX Edit.app/Contents/Resources"),
-                       Path.home() / "Applications" / "Line6" / "HX Edit.app" / "Contents" / "Resources",
-                       Path.home() / "Library" / "Application Support" / "HX Edit NAM" / "res",
-                       Path.home() / "Library" / "Application Support" / "HX Edit NAM" / "HX Edit" / "res"))
-    return next((path.resolve() for path in candidates
-                 if (path / "HelixModelDefs.bin").is_file()
-                 and (path / "HX_ModelCatalog.bin").is_file()
-                 and (path / "HelixControls.json").is_file()), None)
 
 
 def localize_asset_urls(value):
@@ -333,7 +315,7 @@ class DemoSession(SessionBase):
                 "pendingSlots": [], "canTrain": False}
             self.demo_nam_bytes[identity] = data
 
-        converter = ROOT.parent / "lib" / "nam2ir.py"
+        converter = ROOT.parent / "lib" / "nam" / "nam2ir.py"
         converter = converter if converter.is_file() else None
         if converter is None:
             return self._library_message() + self._notice(

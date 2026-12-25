@@ -16,6 +16,7 @@ def test_dev_requirements_include_the_live_usb_packages():
                     for line in (REPO / 'backend' / 'requirements-dev.txt').read_text(encoding='utf-8').splitlines()]
 
     pyusb = next(package for package in module.RUNTIME_PACKAGES if package.lower().startswith('pyusb'))
-    libusb = next(package for package in module.WINDOWS_RUNTIME_PACKAGES if package.lower().startswith('libusb-package'))
+    libusb = next(package for package in module.RUNTIME_PACKAGES if package.lower().startswith('libusb-package'))
     assert pyusb in requirements
-    assert any(line.startswith(libusb) and 'sys_platform == "win32"' in line for line in requirements)
+    assert libusb in requirements
+    assert libusb in module.WINDOWS_RUNTIME_PACKAGES

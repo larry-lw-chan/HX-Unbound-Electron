@@ -28,8 +28,8 @@ function bundledBackend(root = repoRoot()) {
 /**
  * The folder that holds the Python backend: `src/` (the app's Python modules). The renderer is in frontend/src; the
  * Electron app passes its unpacked location to Python. art/ sits beside it for the optional picture pack; the 9
- * converter files live directly in the
- * backend/lib/ folder. In a checkout that is backend/ — the sources themselves,
+ * converter files live in backend/lib/nam/ and the HX Unbound Floor tools in backend/lib/hx-unbound-floor/. In a
+ * checkout that is backend/ — the sources themselves,
  * never the copy inside frontend/build/backend (its runtime is used when bundled, but its src/ is a build-time copy
  * and would go stale as soon as the sources change); to run the bundled layout on purpose, point
  * HX_EDIT_UNBOUND_BACKEND at it. In the packaged app it is Contents/Resources/backend.

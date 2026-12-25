@@ -3,6 +3,29 @@
 This changelog describes the behaviour of the Electron desktop app in this repository. Earlier releases were
 script-based macOS/Windows launchers; those are retired and their old manuals are no longer shipped.
 
+## NAM converter folder and bundled HX Unbound Floor tools
+
+- The nine bundled NAM converter files (`nam2ir.py`, `hx_ctl.py`, `hx_dfu_reboot.py`, `nam_lite.py`, `nam_pack.py`,
+  `sasm.py`, `ssim.py`, `recips_table.json`, `LICENSE`) moved from `backend/lib/` to `backend/lib/nam/`. Every backend
+  path and the bundler follow them; the optional `helix-lt-nam-fit` runtime clone stays beside the converter at
+  `backend/lib/nam/helix-lt-nam-fit/` (gitignored), and the bundle stages `lib/nam/` beside `src/`.
+- HX Unbound Floor is now the pinned git submodule `backend/lib/hx-unbound-floor` (commit `fb5fd6c`, the Floor tool
+  contract 9). `npm install` / `npm run setup` initialise the submodule, the test and build workflows checkout it
+  recursively, and `bundle-backend.py` copies `helix-floor/` plus the licence files to `lib/hx-unbound-floor/`.
+  `floor_send.tools_root` finds the bundled checkout without `HX_UNBOUND_FLOOR` or the `floorTools` setting; those
+  overrides still select another checkout.
+- Art packs' newer Floor tools need the bundled `libusb-package` on macOS as well as Windows. It is now in
+  `requirements-dev.txt` and both bundled runtimes, so `floor_send.readiness` on this Mac now reports only the
+  firmware builder's `.live.json` as missing. The Floor tool's own `helix-floor/floor/auto/live.json` is also
+  recognised for the developer file.
+- `hx_resources.find_resources` is the shared HX Edit 3.82 resource lookup. It accepts `HX_EDIT_RES` and
+  `HX_EDIT_SOURCE_DIRECTORY`, and finds the macOS app bundle's `Contents/Resources` as well as the Windows install.
+  This fixes the Floor-tool readiness check that previously called HX Edit missing on macOS.
+- The Floor tool's capture-set send/look/status contract now runs against its own stand-in Floor (6 tests pass with
+  `HX_EDIT_RES`); a read-only `floor_look.py status` through `floor_send.read_floor` was also checked against the
+  connected physical Floor (manifest/store and firmware read, no write). A real Send/Apply still needs the firmware
+  developer file, which is not in this repository; the page reports that one missing piece.
+
 ## Live library, slots, assignments, Levels, optimization and TONE3000
 
 - The live session now owns the persistent NAM library from `nam_library.Library` (`library_backend.py`) instead of
@@ -131,8 +154,8 @@ script-based macOS/Windows launchers; those are retired and their old manuals ar
 - Root npm commands are the single entry point: `npm install` (both halves), `npm start`, `npm test`,
   `npm run dist:mac`, `npm run dist:win` and `npm run bundle:backend`.
 - Both desktop builds bundle a Python 3.13 runtime (`python-build-standalone` via `uv`), the backend `src/`, the
-  converter files from `backend/lib/`, the audio packages needed by Levels/A-B and the platform USB library.
-  Windows also includes `libusb-package`.
+  converter files from `backend/lib/nam/`, the HX Unbound Floor tools from their submodule, the audio packages needed
+  by Levels/A-B and `libusb-package` on both platforms.
 - The macOS build writes `frontend/dist/HX-Edit-Unbound-<version>-mac-<arch>.dmg`; the Windows build writes
   `frontend/dist/HX-Edit-Unbound-<version>-win-x64.exe` (NSIS). Both are produced by reusable GitHub workflows.
   Pushing a `v*` tag builds both and publishes the `.dmg` and `.exe` on the GitHub Release.

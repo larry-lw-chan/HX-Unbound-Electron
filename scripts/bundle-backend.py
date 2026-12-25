@@ -10,8 +10,9 @@ Layout (frontend/src/paths.js and frontend/src/backend.js read the same paths un
       runtime/                 python-build-standalone (installed with uv): bin/python3.13 on macOS, python.exe on
                                Windows, and its lib/ or Lib/
       src/                     backend/src: the Python modules
-      lib/                     the 9 converter files (nam2ir.py, its helpers and recips_table.json): workbench_demo.py
-                               looks in backend/lib in a checkout, lib/ beside src/ in the bundle
+      lib/nam/                 the 9 NAM converter files (nam2ir.py, its helpers and recips_table.json): the backend
+                               looks in backend/lib/nam in a checkout and in lib/nam beside src/ in the bundle
+      lib/hx-unbound-floor/    the HX Unbound Floor tool checkout (the helix-floor runtime, its LICENSE and NOTICE)
       art/                     the optional picture pack (backend/art), with --with-art
       manifest.json            what this bundle holds
 
@@ -43,8 +44,9 @@ BUNDLE_OUTPUT = FRONTEND / "build" / "backend"
 # The Python runtime the app carries (python-build-standalone, installed with uv).
 PYTHON_VERSION = "3.13.7"
 # What workbench_demo.py imports beyond the standard library. pyusb drives the live Workbench over USB.
-RUNTIME_PACKAGES = ("msgpack==1.2.4", "pillow", "pyusb==1.3.1", "numpy", "sounddevice==0.5.6", "soundfile==0.14.0")
-# The Windows Workbench needs pyusb and the libusb DLL that libusb-package brings with it for the live Workbench over USB.
+RUNTIME_PACKAGES = ("msgpack==1.2.4", "pillow", "pyusb==1.3.1", "numpy", "sounddevice==0.5.6", "soundfile==0.14.0",
+                    "libusb-package==1.0.30.1")
+# The Windows bundle needs the same packages as macOS (the list is kept separately for its installer check).
 WINDOWS_RUNTIME_PACKAGES = ("msgpack==1.2.4", "pillow", "pyusb==1.3.1", "numpy", "sounddevice==0.5.6",
                             "soundfile==0.14.0", "libusb-package==1.0.30.1")
 # The converter tools the app's entry points use.
@@ -52,6 +54,9 @@ CONVERTER_FILES = (
     "LICENSE", "nam2ir.py", "hx_ctl.py", "hx_dfu_reboot.py",
     "nam_lite.py", "nam_pack.py", "sasm.py", "ssim.py", "recips_table.json",
 )
+CONVERTER_DIR = BACKEND / "lib" / "nam"
+FLOOR_TOOLS = BACKEND / "lib" / "hx-unbound-floor"      # the git submodule; floor_send looks beside the backend
+FLOOR_TOOL_FILES = ("LICENSE", "NOTICE")
 MANAGED = ("src", "ui", "platform", "lib", "runtime", "art", "bin")   # ui: clean an older bundle's page copy
 IGNORE = shutil.ignore_patterns("build", "legacy", "__pycache__", "*.pyc", "*.pyo", "*.exe", "*.dll", "*.pdb", ".DS_Store")
 
@@ -93,16 +98,34 @@ def copy_app(output: Path) -> Path:
 
 
 def copy_converter(output: Path) -> list[str]:
-    source = BACKEND / "lib"
+    source = CONVERTER_DIR
     missing = [name for name in CONVERTER_FILES if not (source / name).is_file()]
     if missing:
         raise SystemExit(f"the converter files are missing from {source}: {', '.join(missing)}")
-    target = output / "lib"
+    target = output / "lib" / "nam"
     target.mkdir(parents=True, exist_ok=True)
     for name in CONVERTER_FILES:
         shutil.copy2(source / name, target / name)
     say(f"converter: {len(CONVERTER_FILES)} files from {source}")
     return list(CONVERTER_FILES)
+
+
+def copy_floor_tools(output: Path) -> str:
+    """Copy the HX Unbound Floor checkout (the git submodule) into lib/hx-unbound-floor.
+
+    The Floor look / Art packs window runs its helix-floor/floor/auto/floor_look.py. A checkout that did not initialise
+    the submodule has no tools: fail the build rather than ship an Art packs page that cannot send."""
+    source = FLOOR_TOOLS
+    if not (source / "helix-floor" / "floor" / "auto" / "floor_look.py").is_file():
+        raise SystemExit(f"the hx-unbound-floor submodule is missing from {source}; run: git submodule update --init")
+    target = output / "lib" / "hx-unbound-floor"
+    target.mkdir(parents=True, exist_ok=True)
+    shutil.copytree(source / "helix-floor", target / "helix-floor", ignore=IGNORE)
+    for name in FLOOR_TOOL_FILES:
+        if (source / name).is_file():
+            shutil.copy2(source / name, target / name)
+    say(f"Floor tools: {target}")
+    return "lib/hx-unbound-floor"
 
 
 def copy_hxconv(output: Path) -> bool:
@@ -213,6 +236,7 @@ def main(argv: list[str] | None = None) -> int:
     clean(output)
     copy_app(output)
     converter = copy_converter(output)
+    floor_tools = copy_floor_tools(output)
     hxconv = copy_hxconv(output)
     runtime = None if args.skip_runtime else install_runtime(output, args.arch)
     art = copy_art(output) if args.with_art else False
@@ -224,6 +248,7 @@ def main(argv: list[str] | None = None) -> int:
         "runtime": str(runtime.relative_to(output)) if runtime else None,
         "python": PYTHON_VERSION if runtime else None,
         "converter": converter,
+        "floorTools": floor_tools,
         "hxconv": hxconv,
         "art": art,
     }
