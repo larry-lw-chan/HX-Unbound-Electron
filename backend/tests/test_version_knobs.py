@@ -111,15 +111,16 @@ class KnobTests(unittest.TestCase):
 @unittest.skipUnless(NODE, 'Node.js is not installed')
 class SlotCountTests(unittest.TestCase):
     def test_each_slot_counts_once(self):
-        layout = (UI / 'workbench_layout.js').as_posix()
+        layout = (UI / 'workbench' / 'logic' / 'index.js').as_uri()
         # (during the slot check after a preset change: the captures seen before are still listed, and the same slots
         # again as other captures)
         captures = [{'slot': s, 'name': 'c%d' % s} for s in range(1, 24)]
         others = [{'slot': s, 'name': 'o%d' % s} for s in range(1, 31)]
         irs = [{'slot': s, 'name': 'ir'} for s in (40, 41, 42)] + [{'slot': 128, 'name': 'preview'}]
-        found = js(f'const L = require({json.dumps(layout)});' + f'''
+        found = js(f'(async () => {{ const L = await import({json.dumps(layout)});' + f'''
           console.log(JSON.stringify([L.workbenchSlotCount({json.dumps(captures)}, {json.dumps(irs)}, {json.dumps(others)}),
-                                      L.workbenchSlotCount(null, undefined, [])]));''')
+                                      L.workbenchSlotCount(null, undefined, [])]));''' +
+                  '})().catch(error => { console.error(error); process.exit(1); });')
         self.assertEqual(found[0], {'captures': 30, 'irs': 3, 'used': 33})
         self.assertEqual(found[1], {'captures': 0, 'irs': 0, 'used': 0})
 

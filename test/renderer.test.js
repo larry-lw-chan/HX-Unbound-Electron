@@ -20,23 +20,51 @@ test('the renderer is a React 19 application built with Vite', () => {
   assert.ok(manifest.build.extraResources.some(entry => entry.from === 'build/renderer' && entry.to === 'renderer'));
 });
 
-test('both pages mount a React root and leave the controller logic in modules', () => {
+test('both pages use one React entry with grouped controller logic modules', () => {
   const workbench = fs.readFileSync(path.join(RENDERER, 'workbench.html'), 'utf8');
   const focus = fs.readFileSync(path.join(RENDERER, 'focus_view.html'), 'utf8');
-  for (const html of [workbench, focus]) {
+  for (const [html, page] of [[workbench, 'workbench'], [focus, 'focus']]) {
     assert.match(html, /<div class="app[^"]*" id="app"><\/div>/);
-    assert.match(html, /<script type="module" src="\.\/(?:workbench|focus)\/main\.jsx"><\/script>/);
+    assert.match(html, new RegExp(`<body data-page="${page}">`));
+    assert.match(html, /<script type="module" src="\.\/app\.jsx"><\/script>/);
+    assert.ok(!html.includes('workbench_layout.js'));
     assert.ok(!html.includes('<style>'));
     assert.ok(!html.includes('const $ = id => document.getElementById(id)'));
   }
-  for (const name of ['workbench', 'focus']) {
-    const main = fs.readFileSync(path.join(RENDERER, name, 'main.jsx'), 'utf8');
-    assert.match(main, /createRoot\(document\.getElementById\('app'\)\)/);
-    assert.match(main, /flushSync\(\(\) => root\.render/);
-  }
+  const app = fs.readFileSync(path.join(RENDERER, 'app.jsx'), 'utf8');
+  assert.match(app, /createRoot\(document\.getElementById\('app'\)\)/);
+  assert.match(app, /flushSync\(\(\) => root\.render/);
+  assert.match(app, /const \{ Page, init \} = pages\[document\.body\.dataset\.page\]/);
   for (const name of ['workbench', 'focus']) {
     assert.ok(fs.statSync(path.join(RENDERER, name)).isDirectory());
+    assert.ok(!fs.existsSync(path.join(RENDERER, name, 'main.jsx')));
   }
+
+  const logic = path.join(RENDERER, 'workbench', 'logic');
+  const modules = {
+    'chain.js': ['workbenchPaths', 'workbenchName'],
+    'pending.js': ['workbenchPending', 'workbenchAdded'],
+    'selection.js': ['workbenchPick', 'workbenchSceneSettled'],
+    'history.js': ['workbenchOwnSteps', 'workbenchUndoRedo'],
+    'layout.js': ['workbenchLayoutOf', 'workbenchView', 'workbenchSwitchSide'],
+    'save-state.js': ['workbenchUnsaved', 'workbenchPreviewMark'],
+    'levels.js': ['workbenchLevelTarget', 'workbenchLevelPlan'],
+    'names.js': ['workbenchNameTyped', 'workbenchPendingNamed'],
+    'setlists.js': ['workbenchSetlistName', 'workbenchBackAsk'],
+    'slots.js': ['workbenchSlotCount', 'workbenchVersionPlace'],
+    'notices.js': ['workbenchStatusOwner', 'workbenchFirmwareNote'],
+  };
+  for (const [name, exports] of Object.entries(modules)) {
+    const source = fs.readFileSync(path.join(logic, name), 'utf8');
+    for (const helper of exports) assert.match(source, new RegExp(`export (?:function|const) ${helper}\\b`), name);
+  }
+  const index = fs.readFileSync(path.join(logic, 'index.js'), 'utf8');
+  for (const name of Object.keys(modules)) assert.ok(index.includes(`export * from './${name}'`), name);
+  const controller = fs.readFileSync(path.join(RENDERER, 'workbench', 'workbench-controller.js'), 'utf8');
+  assert.match(controller, /import \{[\s\S]+?\} from '\.\/logic\/index\.js';/);
+  assert.ok(!fs.existsSync(path.join(RENDERER, 'workbench_layout.js')));
+  const vite = fs.readFileSync(path.join(ROOT, 'vite.config.mjs'), 'utf8');
+  assert.ok(!vite.includes('workbench_layout.js'));
 });
 
 test('the UI is split into React components and styles stay in CSS files', () => {

@@ -331,7 +331,7 @@ def previews_view(previews, leftover=None):
 
 
 LAYOUT = 'workbenchLayout'             # settings.json: the Workbench's layout (Batch 4), kept from one launch to the next
-# The layouts of the Workbench's own page (workbench_layout.js WORKBENCH_LAYOUTS; the page shows one only once it is
+# The layouts of the Workbench's own page (workbench/logic/layout.js WORKBENCH_LAYOUTS; the page shows one only once it is
 # built there). Classic, HX Edit's own screen, is not one of them: it is the Workbench switched off ("workbench": false),
 # so coming back from it finds the layout chosen before.
 LAYOUTS = ('workbench', 'classicplus', 'stage')

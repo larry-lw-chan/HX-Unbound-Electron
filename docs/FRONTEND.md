@@ -76,16 +76,18 @@ The electron-builder settings live in the root `package.json` (`buildResources` 
 
 ### Renderer
 
-Both pages mount a React 19.3.1 root with `createRoot` in `src/renderer/workbench/main.jsx` and
-`src/renderer/focus/main.jsx`. The page layout is split into components:
+Both HTML shells name their page in `body[data-page]` and load `src/renderer/app.jsx`, which mounts that page with a
+React 19.3.1 `createRoot` and initialises its controller. The page layout is split into components:
 
 * `src/renderer/workbench/WorkbenchPage.jsx` and `components/` — header, side rail/drawer, chain board, inspector,
   tool panel, view panel and firmware notice.
 * `src/renderer/focus/FocusPage.jsx` and `components/` — header, stage, look panel, picker, Floor preview and deck.
 * `src/renderer/workbench/workbench-controller.js` and `src/renderer/focus/focus-controller.js` hold the existing
-  imperative page logic. The React entry renders the component shell, then initialises the controller against those
-  same element ids. Shared classic helpers (`pane_controls.js`, `workbench_layout.js`, `floor_packs.js`,
-  `demo-helpers.js`, `live-banner.js`) load before the module.
+  imperative page logic. The shared React entry renders the component shell, then initialises the controller against
+  those same element ids. Shared classic helpers (`pane_controls.js`, `floor_packs.js`, `demo-helpers.js`,
+  `live-banner.js`) load before the module. The Workbench's pure layout rules are grouped ES modules in
+  `src/renderer/workbench/logic/` (chain, pending changes, selection, history, save state, layout, Levels, names,
+  setlists, slots and notices), imported by the Workbench controller.
 * Styles are separate files (`workbench.css`, `focus_view.css`, `demo-tone.css`, `live-banner.css`, `floor_packs.css`);
   React components use class names only. The Art packs stylesheet is no longer injected from JavaScript.
 

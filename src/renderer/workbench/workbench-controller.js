@@ -1,4 +1,68 @@
 // Legacy imperative controller for the Workbench DOM. The React page mounts this shell after rendering.
+import {
+  WORKBENCH_ADD_SELECT_MS,
+  WORKBENCH_BACK_MS,
+  WORKBENCH_BACK_TRIES,
+  WORKBENCH_LAYOUTS,
+  WORKBENCH_LOAD_SETTLE_MS,
+  WORKBENCH_NAME_LIMITS,
+  WORKBENCH_NOTE_GAP,
+  WORKBENCH_PICK_HOLD_MS,
+  WORKBENCH_PREVIEW_END_WAIT_MS,
+  WORKBENCH_SCENE_SETTLE_MS,
+  WORKBENCH_SIZES,
+  workbenchAddFollow,
+  workbenchAddSelect,
+  workbenchBackAsk,
+  workbenchFirmwareNote,
+  workbenchFreeRanges,
+  workbenchLayoutOf,
+  workbenchLevelChanges,
+  workbenchLevelPlan,
+  workbenchLevelTarget,
+  workbenchLibraryWords,
+  workbenchLoadedUse,
+  workbenchMixNote,
+  workbenchName,
+  workbenchNameDone,
+  workbenchNameTyped,
+  workbenchNodeGaps,
+  workbenchNoteRoom,
+  workbenchOwnSteps,
+  workbenchPaths,
+  workbenchPending,
+  workbenchPendingHere,
+  workbenchPendingNamed,
+  workbenchPick,
+  workbenchPicked,
+  workbenchPlaces,
+  workbenchPreviewMark,
+  workbenchPreviewOn,
+  workbenchRailOn,
+  workbenchRedo,
+  workbenchSaveHold,
+  workbenchSceneSettled,
+  workbenchSecondClick,
+  workbenchSetlistCount,
+  workbenchSetlistName,
+  workbenchSettledMark,
+  workbenchSizes,
+  workbenchSlotCount,
+  workbenchSlotRows,
+  workbenchSlotUsers,
+  workbenchSplitNote,
+  workbenchStatusFor,
+  workbenchStatusOwner,
+  workbenchSwapRepeat,
+  workbenchSwitch,
+  workbenchSwitchSide,
+  workbenchUndoRedo,
+  workbenchUnsaved,
+  workbenchUnusedVersions,
+  workbenchVersionPlace,
+  workbenchView,
+} from './logic/index.js';
+
 export function initWorkbench() {
 
 'use strict';
@@ -2010,7 +2074,7 @@ function openMenu() {
   menu.hidden = false; $('menuButton').setAttribute('aria-expanded', 'true');
   syncTool();
 }
-// ---- the layouts (Batch 4): this page arranged three ways (workbench_layout.js) ----------------------------------------
+// ---- the layouts (Batch 4): this page arranged three ways (workbench/logic/layout.js) ---------------------------------
 // layout: the one shown. Switching is instant: only where things sit and how the chain and the block's controls are
 // drawn change; what is open moves where the new layout has a place for it (workbenchSwitch); the preset, the selected
 // block, a pending rename, an open name box and the unsaved state are the page's own and stay as they are.

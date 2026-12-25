@@ -863,7 +863,7 @@
   .params .swapline.swapdone { border-color: var(--line); display: flex; gap: 8px; font-size: 12px; }
   .mc.full > i { color: #e2483c; }
 
-  /* ================= Batch 4: the layouts (workbench_layout.js WORKBENCH_LAYOUTS) ================= */
+  /* ================= Batch 4: the layouts (workbench/logic/layout.js WORKBENCH_LAYOUTS) ================= */
   /* (the rail and the drawer are the page's grid items in the Workbench; Classic+'s sidebar holds them) */
   .app > .side { display: contents; }
   .app.full .drawer { display: none; }

@@ -1,0 +1,136 @@
+// Pure chain geometry and labels for the Workbench's two DSP paths and their eight places each.
+
+// The Workbench's chain (workbench.html): each DSP drawn as a path of eight fixed places, lane B under lane A between
+// the split and the mixer, from what focus_view.js reads (focusSnapshot's blocks). Pure: tests run it with node.
+//
+// How a preset keeps its routing (HX Edit's .hlx, the same names in the edit buffer):
+//   a block: @position 0..7 (its place) and @path (0 lane A, 1 lane B);
+//   split / join: @position, the gap the split or the mixer sits in (the split before place k, the mixer before
+//     place k, 8 = after the last place); lane B runs over the places between them;
+//   inputB: @input, where lane B takes its signal when the split was dragged down;
+//   outputB: @output, where lane B goes when the mixer was dragged down;
+//   global @topology0 / @topology1: the path's shape in one word: "A" one lane, "SABJ" a split and a mixer, "SAB" no
+//     mixer (two outputs), "ABJ" no split (two inputs), "AB" two separate lanes. When it is there it decides; else
+//     (an older reading) the shape is worked out from the blocks: a stock new preset keeps outputB at 1 with no lane B
+//     at all, so outputB counts only on a path with a lane B and the mixer at the end.
+//   outputA of path 1: 2, 3 or 4 sends it into path 2 (Path 2A, 2B or 2A+B).
+export const WORKBENCH_PLACES = 8;
+export const WORKBENCH_INTO_PATH_2 = Object.freeze({2: ['A'], 3: ['B'], 4: ['A', 'B']});
+
+export function workbenchName(list, code) {
+  // A short name from HX Edit's own list ("Multi (Guitar, Aux, Variax)" -> "Multi").
+  if (!Number.isInteger(code)) return '';
+  const name = Array.isArray(list) && typeof list[code] === 'string' ? list[code] : code === 0 ? 'None' : 'Input ' + code;
+  return name.replace(/\s*\(.*\)\s*$/, '').trim();
+}
+
+export function workbenchShape(word) {
+  // {laneB, split, join} from HX Edit's topology word, or null for a word it does not know.
+  if (typeof word !== 'string' || !/^S?AB?J?$/.test(word) || (word.includes('J') && !word.includes('B')) || (word.startsWith('S') && !word.includes('B'))) return null;
+  const laneB = word.includes('B');
+  return {laneB, split: laneB && word.startsWith('S'), join: laneB && word.endsWith('J')};
+}
+
+export function workbenchPaths(blocks, names = {}, topology = []) {
+  const all = Array.isArray(blocks) ? blocks : [];
+  const inputs = names.inputs || [], outputs = names.outputs || [];
+  const find = (dsp, id) => all.find(block => block.dsp === dsp && block.id === id) || null;
+  const first = find(0, 'outputA'), fed = first && WORKBENCH_INTO_PATH_2[first.output] || [];
+  const paths = [];
+  for (const dsp of [0, 1]) {
+    // (a block named "pending": one the page shows where a change it asked for will put it, workbenchPending)
+    const chain = all.filter(block => block.dsp === dsp && /^(block\d{1,2}|pending)$/.test(block.id) && Number.isInteger(block.position)
+                                     && block.position >= 0 && block.position < WORKBENCH_PLACES);
+    const a = Array(WORKBENCH_PLACES).fill(null), b = Array(WORKBENCH_PLACES).fill(null);
+    for (const block of chain) (block.path === 1 ? b : a)[block.position] = block;
+    const inputA = find(dsp, 'inputA'), inputB = find(dsp, 'inputB'), outputA = find(dsp, 'outputA'), outputB = find(dsp, 'outputB');
+    const split = find(dsp, 'split'), join = find(dsp, 'join');
+    const fromPath1 = dsp === 1 ? fed : [];
+    const shape = workbenchShape((topology || [])[dsp]);
+    const gap = (block, fallback) => block && Number.isInteger(block.position) ? Math.min(WORKBENCH_PLACES, Math.max(0, block.position)) : fallback;
+    let laneB, ownInput, ownOutput, splitAt, joinAt;
+    if (shape) {
+      // HX Edit's own word for the shape (a block on lane B shows it in any case).
+      // (a word with no lane B over a block on lane B, never seen: drawn as a split and a mixer)
+      laneB = shape.laneB || b.some(Boolean);
+      ownInput = shape.laneB && !shape.split;
+      ownOutput = shape.laneB && !shape.join;
+    } else {
+      // Lane B is there with a block on it, or with an input of its own (the split dragged down, or path 1 sent into it).
+      ownInput = !!inputB && (inputB.input > 0 || fromPath1.includes('B'));
+      laneB = b.some(Boolean) || ownInput;
+      ownOutput = laneB && !!outputB && outputB.output > 0 && gap(join, WORKBENCH_PLACES) >= WORKBENCH_PLACES;
+    }
+    splitAt = ownInput ? 0 : gap(split, 0);
+    joinAt = ownOutput ? WORKBENCH_PLACES : gap(join, WORKBENCH_PLACES);
+    // A block on lane B outside the split and the mixer (never seen; a preset may still say so): the lane takes it in.
+    b.forEach((block, place) => { if (block) { splitAt = Math.min(splitAt, place); joinAt = Math.max(joinAt, place + 1); } });
+    if (joinAt < splitAt) joinAt = splitAt;
+    const inputName = block => {
+      if (!block) return '';
+      if (dsp === 1 && fromPath1.includes(block.id === 'inputB' ? 'B' : 'A')) return 'Path 1';
+      return workbenchName(inputs, block.input);
+    };
+    paths.push({
+      dsp,
+      input: inputA ? {block: inputA, name: inputName(inputA)} : null,
+      output: outputA ? {block: outputA, name: workbenchName(outputs, outputA.output)} : null,
+      a,
+      b: laneB ? b : null,
+      // the places lane B runs over, and its own ends when it has them (else the split / the mixer node)
+      from: laneB ? splitAt : null, to: laneB ? joinAt : null,
+      split: laneB && !ownInput ? split : null,
+      join: laneB && !ownOutput ? join : null,
+      inputB: laneB && ownInput && inputB ? {block: inputB, name: inputName(inputB)} : null,
+      outputB: laneB && ownOutput && outputB ? {block: outputB, name: workbenchName(outputs, outputB.output)} : null,
+      empty: !chain.length,
+    });
+  }
+  return paths;
+}
+
+export function workbenchSplitNote(split, format) {
+  // The words under the split: "evenly to lanes A and B", or its setting as HX Edit shows it.
+  if (!split) return '';
+  const values = split.values || {};
+  if (split.model === 'HD2_AppDSPFlowSplitY') {
+    const even = [values.BalanceA, values.BalanceB].every(value => typeof value !== 'number' || Math.abs(value - .5) < .005);
+    return even ? 'evenly to lanes A and B' : 'A ' + format('BalanceA', values.BalanceA) + ', B ' + format('BalanceB', values.BalanceB);
+  }
+  if (split.model === 'HD2_AppDSPFlowSplitAB') return typeof values.RouteTo === 'number' ? format('RouteTo', values.RouteTo) : '';
+  if (split.model === 'HD2_AppDSPFlowSplitXOver') return typeof values.Frequency === 'number' ? 'at ' + format('Frequency', values.Frequency) : '';
+  if (split.model === 'HD2_AppDSPFlowSplitDyn') return typeof values.Threshold === 'number' ? 'over ' + format('Threshold', values.Threshold) : '';
+  return '';
+}
+
+export function workbenchNodeGaps(path, which) {
+  // The gaps of lane A the split or the mixer of a drawn path (workbenchPaths) may go to, its own included: lane B's
+  // blocks stay between the two (the split no later than the first, the mixer no earlier than after the last) and the
+  // split stays before the mixer. [] when the path has no such node to move. (focus_view.checked_split checks again.)
+  if (!path || !path.b || !(which === 'split' ? path.split : path.join)) return [];
+  const used = path.b.map((block, place) => block ? place : null).filter(place => place !== null);
+  const gaps = [];
+  for (let k = 0; k <= WORKBENCH_PLACES; k++) {
+    const ok = which === 'split' ? (!used.length || k <= Math.min(...used)) && k < path.to
+                                 : (!used.length || k >= Math.max(...used) + 1) && k > path.from;
+    if (ok) gaps.push(k);
+  }
+  return gaps;
+}
+
+export function workbenchMixNote(join) {
+  // The words under the mixer: each lane's level ("A 0.0 dB, B -3.0 dB").
+  if (!join || !join.values) return '';
+  const level = value => typeof value === 'number' ? (Math.round(value * 10) / 10).toFixed(1).replace('-', '−') + ' dB' : '?';
+  return 'A ' + level(join.values['A Level']) + ', B ' + level(join.values['B Level']);
+}
+
+// The room a split's or a mixer's note has beside its node, inside the chain's own box (live check 2026-11-24: a
+// split at a path's first place put its note out over Classic+'s sidebar). The split's note ends left of the split:
+// it has the row from the grid's start to there, plus the path label's column (empty at lane B's line); the mixer's
+// starts right of the mixer and has the rest of the row. Under 40 px the note is left out (the node's title has it).
+export const WORKBENCH_NOTE_GAP = 20, WORKBENCH_NOTE_LEAST = 40;
+export function workbenchNoteRoom(side, x, width, tag) {
+  const room = Math.floor(side === 'split' ? x - WORKBENCH_NOTE_GAP + (tag || 0) : width - x - WORKBENCH_NOTE_GAP);
+  return room >= WORKBENCH_NOTE_LEAST ? room : 0;
+}
