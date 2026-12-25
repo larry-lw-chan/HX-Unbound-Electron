@@ -114,7 +114,7 @@ async function startBackend() {
   if (!runtime.command) {
     throw new Error('No Python runtime with msgpack and Pillow was found for the Workbench backend.\n\nLooked at:\n  '
       + runtime.tried.join('\n  ')
-      + '\n\nBuild the app with frontend/scripts/bundle-backend.py (the bundled runtime), or install Python 3.10 or newer '
+      + '\n\nBuild the app with scripts/bundle-backend.py (the bundled runtime), or install Python 3.10 or newer '
       + 'and run: python3 -m pip install msgpack pillow');
   }
   const root = paths.backendRoot({ packaged: app.isPackaged });

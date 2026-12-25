@@ -22,7 +22,8 @@ import sys
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-FRONTEND = HERE.parent
+REPO = HERE.parent
+FRONTEND = REPO / "frontend"
 
 
 def run(*command, **options):

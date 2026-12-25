@@ -9,7 +9,7 @@ FRONTEND = REPO / 'frontend'
 
 def test_dev_requirements_include_the_live_usb_packages():
     spec = importlib.util.spec_from_file_location('bundle_backend_requirements_test',
-                                                  FRONTEND / 'scripts' / 'bundle-backend.py')
+                                                  REPO / 'scripts' / 'bundle-backend.py')
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     requirements = [line.partition('#')[0].strip()

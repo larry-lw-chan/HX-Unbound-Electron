@@ -46,7 +46,8 @@
 
 | Folder | What it is | Main Contents |
 |---|---|---|
-| [`frontend/`](frontend/) | **The Electron app** (macOS and Windows) | `src/` (main process, preload, the page's host, menus, library, TONE3000 key window), `ui/` (the pages, JS and pictures), its node tests, `scripts/bundle-backend.py` and the macOS / Windows packagers. |
+| [`frontend/`](frontend/) | **The Electron app** (macOS and Windows) | `src/` (main process, preload, the page's host, menus, library, TONE3000 key window), `ui/` (the pages, JS and pictures), its node tests. Its npm packages install into `frontend/node_modules/`. |
+| [`scripts/`](scripts/) | **Root build and setup tooling** | `setup-dependencies.mjs` (the one-command dependency setup), `bundle-backend.py`, the macOS / Windows packagers and `after-pack.js`. |
 | [`backend/`](backend/) | **The Python backend** (one copy, both systems) | `src/` (the Python modules only), `tests/`, `requirements-dev.txt`, `requirements-train.txt`. The GUI pages live in [`frontend/ui/`](frontend/ui/). |
 | [`docs/`](docs/) | **Documentation** | The EN &amp; FR manuals (`guide/`, PDF + HTML), `CHANGES.md`, the design notes (`FLOOR-SETUP.md`, `FLOOR-WORKFLOW.md`, `PRODUCT-VISION.md`, `OPTIMIZE-AB.md`), the platform guides (`README-WINDOWS.md`, `README-MACOS.md`) and `screenshots/` (39 screenshots + app icon). |
 | `backend/lib/` | **NAM converter (bundled)** | 9 files directly in this folder: `nam2ir.py`, `hx_ctl.py`, `hx_dfu_reboot.py`, `nam_lite.py`, `nam_pack.py`, `sasm.py`, `ssim.py`, `recips_table.json`, `LICENSE`. |
@@ -85,7 +86,7 @@ HX Unbound Floor firmware built on Line 6's 3.80.0 firmware:
 1. Install official **Line 6 HX Edit 3.82** (`/Applications/Line6/HX Edit.app`).
 2. Take the app from **Releases** (`HX-Edit-Unbound-<version>-mac-<arch>.dmg`) and drag it to Applications, or build it from [`frontend/`](frontend/README.md):
    ```bash
-   bash frontend/scripts/build-macos.sh
+   bash scripts/build-macos.sh
    ```
    The app carries its own Python runtime and the backend, so nothing else has to be installed. The Workbench works on
    Intel and Apple Silicon, and **Workbench &rarr; TONE3000 Publishable Key…** manages the saved key. Close HX Edit
@@ -99,7 +100,6 @@ HX Unbound Floor firmware built on Line 6's 3.80.0 firmware:
 1. Install official **Line 6 HX Edit 3.82** with its Line 6 USB driver &mdash; the app reads its model catalog.
 2. Take the app from **Releases** (`HX-Edit-Unbound-<version>-win-x64.exe`, the NSIS installer) and run it, or build it from [`frontend/`](frontend/README.md):
    ```powershell
-   cd frontend
    npm install
    npm run dist:win
    ```
@@ -113,14 +113,22 @@ HX Unbound Floor firmware built on Line 6's 3.80.0 firmware:
 The app's source is the Electron frontend in [`frontend/`](frontend/) and the one Python backend in [`backend/`](backend/).
 The 9 converter files are in [`backend/lib/`](backend/lib/) and are staged as `lib/` beside `src/` in the packaged app.
 The generated backend bundle is written to the ignored `frontend/build/backend/` folder.
-For a checkout, install [`backend/requirements-dev.txt`](backend/requirements-dev.txt) into the project `.venv`; it
-includes `pyusb` for the live Workbench over USB.
+From the repository root, one command installs both halves' dependencies: the Electron packages into
+`frontend/node_modules/` and [`backend/requirements-dev.txt`](backend/requirements-dev.txt) into the project `.venv`
+(which includes `pyusb` for the live Workbench over USB):
+
+```bash
+npm install
+```
+
+`npm run setup` runs the same two installs, and `npm run install:frontend` / `npm run install:backend` install one
+side. The app and the test commands below use the generated `.venv` automatically.
 
 ```bash
 .venv/bin/python -m pytest -q              # 398 passed, 23 skipped (421 collected) on this Mac
-cd frontend && npm test                    # 40 Node tests
-bash frontend/scripts/build-macos.sh       # macOS .dmg
-python frontend/scripts/build-windows.py   # Windows NSIS .exe, run on Windows
+cd frontend && npm test                    # 43 Node tests
+bash scripts/build-macos.sh       # macOS .dmg
+python scripts/build-windows.py   # Windows NSIS .exe, run on Windows
 ```
 
 The two build workflows in `.github/workflows/` can be run by hand and are reusable. Pushing a `v*` tag runs

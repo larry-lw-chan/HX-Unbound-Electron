@@ -10,9 +10,9 @@
     "start": "electron .",
     "devtools": "electron . --devtools",
     "test": "node --test test/*.test.js",
-    "bundle:backend": "python3 scripts/bundle-backend.py",
-    "dist:mac": "bash scripts/build-macos.sh",
-    "dist:win": "python scripts/build-windows.py"
+    "bundle:backend": "python3 ../scripts/bundle-backend.py",
+    "dist:mac": "bash ../scripts/build-macos.sh",
+    "dist:win": "python ../scripts/build-windows.py"
   },
   "devDependencies": {
     "electron": "^45.8.2",
@@ -39,7 +39,7 @@
       "output": "dist",
       "buildResources": "build"
     },
-    "afterPack": "./scripts/after-pack.js",
+    "afterPack": "../scripts/after-pack.js",
     "files": [
       "src/**/*",
       "package.json"

@@ -20,8 +20,7 @@ The first launch looks for HX Edit 3.82's `res` folder by itself (`C:\Program Fi
 On Windows x64 with Node.js 22+, npm, uv and Python 3.10+ (which runs the bundler):
 
 ```powershell
-cd frontend
-npm install
+npm install                 # from the repository root: frontend + backend dependencies
 npm run dist:win
 ```
 

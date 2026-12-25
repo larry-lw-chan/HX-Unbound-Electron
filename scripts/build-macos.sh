@@ -4,11 +4,12 @@ set -euo pipefail
 # Build the macOS desktop app: frontend/build/backend (Python runtime + the Workbench backend), the app icon, then
 # electron-builder's .dmg installer in frontend/dist. Run on the Mac whose architecture the app is for (arm64 or x64).
 #
-#   bash frontend/scripts/build-macos.sh                       # the host's architecture
-#   HX_UNBOUND_ARCH=x64 bash frontend/scripts/build-macos.sh   # an explicit one
+#   bash scripts/build-macos.sh                       # the host's architecture
+#   HX_UNBOUND_ARCH=x64 bash scripts/build-macos.sh   # an explicit one
 
 HERE="$(cd "$(dirname "$0")" && pwd -P)"
-FRONTEND="$(cd "$HERE/.." && pwd -P)"
+REPO="$(cd "$HERE/.." && pwd -P)"
+FRONTEND="$REPO/frontend"
 
 if [ "$(uname -s)" != "Darwin" ]; then
   echo "build-macos.sh must run on macOS (Darwin)." >&2

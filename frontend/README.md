@@ -26,8 +26,8 @@ backend keeps the offline demo session and the page's banner says why.
 | Pages and their pictures | `ui/` | `workbench.html`, `focus_view.html`, their JavaScript, the library/tone cards and the icon/background folders; the backend serves them from here (`../backend/src/ui_assets.py`) |
 | Menus | `src/menu.js` | File (library files, preset JSON, HLS), Workbench (Tuner, TONE3000 key, demo preset), View, Window, Help |
 | TONE3000 key window | `src/key.html`, `src/key-preload.js` | save or remove the Publishable Key; a saved key is never shown again |
-| Bundler | `scripts/bundle-backend.py` | builds `build/backend`: Python runtime, `backend/src` + `frontend/ui`, converter |
-| Packager | `scripts/build-macos.sh`, `scripts/build-windows.py`, `scripts/after-pack.js` | `electron-builder` `.dmg` on macOS, the NSIS `.exe` on Windows (ad-hoc signed on macOS when no Developer ID is set) |
+| Bundler | `../scripts/bundle-backend.py` | builds `build/backend`: Python runtime, `backend/src` + `frontend/ui`, converter |
+| Packager | `../scripts/build-macos.sh`, `../scripts/build-windows.py`, `../scripts/after-pack.js` | `electron-builder` `.dmg` on macOS, the NSIS `.exe` on Windows (ad-hoc signed on macOS when no Developer ID is set) |
 
 ### `build/backend` (packaged as `Contents/Resources/backend`)
 
@@ -44,9 +44,11 @@ build/backend/
 
 ## Run it from a checkout
 
+From the repository root, `npm install` installs the frontend's npm packages into `frontend/node_modules/` and the
+backend's Python development requirements into the project `.venv` (`npm run setup` does the same explicitly). Then
+start the app from the root:
+
 ```bash
-cd frontend
-npm install
 npm start
 ```
 
@@ -63,8 +65,9 @@ In a checkout the app uses, in order:
   not there the app asks for it once and remembers the answer in `~/Library/Application Support/HX Edit Unbound/desktop.json`.
   HX Edit Unbound itself only needs that folder — HX Edit does not have to run.
 
-On a Mac whose `python3` has no `msgpack`/`Pillow`, either `brew install python@3.13` then
-`python3.13 -m pip install -r ../backend/requirements-dev.txt`, or point the app at one:
+The root `npm install` creates `.venv` with the backend requirements. On a Mac whose `python3` has no
+`msgpack`/`Pillow`, either `brew install python@3.13` then rerun `npm install` from the repository root, or point
+the app at a Python of your own:
 
 ```bash
 HX_EDIT_UNBOUND_PYTHON=/path/to/python3 npm start
@@ -96,7 +99,7 @@ workflows can still be run by hand from the Actions tab.
 ## Build the self-contained macOS app
 
 ```bash
-bash frontend/scripts/build-macos.sh
+bash scripts/build-macos.sh
 ```
 
 It bundles the backend and its Python runtime into `frontend/build/backend`, then writes
@@ -106,7 +109,7 @@ names it explicitly). Options pass through to the bundler: `--skip-runtime`, `--
 
 Needs:
 
-* **macOS 11 or newer**, Node 22 or newer and npm (`npm install` happens on the first build);
+* **macOS 11 or newer**, Node 22 or newer and npm (`npm install` at the repository root happens on the first build);
 * **uv** for the Python runtime (`curl -LsSf https://astral.sh/uv/install.sh | sh`) — it installs
   python-build-standalone, the runtime the app carries;
 * Xcode command line tools (`codesign`) for the ad-hoc signing step;
@@ -124,7 +127,7 @@ player's own step for distribution.
 `npm audit` reports nothing: `electron-builder@26.18.0` (and its `app-builder-lib`, `dmg-builder`,
 `electron-builder-squirrel-windows`, `@electron/universal`, `node-gyp`) still asks for `minimatch@^9|^10`,
 `semver@~7.7.3` and `tar@^7`, whose patched releases only exist in newer majors (`minimatch@11.0.8+`, `semver@7.8.6`,
-`tar@8.1+`). `overrides` in `package.json` pins those three to the patched versions; all three keep the APIs used
+`tar@8.1+`). `overrides` in `frontend/package.json` pins those three to the patched versions; all three keep the APIs used
 (`minimatch`, `Minimatch`, `tar.extract`, `tar.create`, the `semver` 7 API), and a full `bash scripts/build-macos.sh`
 runs with them. When electron-builder's own ranges move to patched versions, the `overrides` block can be dropped —
 `npm audit` will say so.
@@ -141,9 +144,8 @@ Windows runs this Electron app too: the same Workbench and the live Workbench ov
 Python runtime (x64).
 
 ```powershell
-cd frontend
-npm install
-npm run dist:win                                   # bundles the Windows runtime, then electron-builder's NSIS installer
+npm install                 # from the repository root: frontend + backend dependencies
+npm run dist:win            # bundles the Windows runtime, then electron-builder's NSIS installer
 ```
 
 It needs Windows x64, Node.js 22+, npm, uv and a Python 3.10+ to run the bundler (`scripts/build-windows.py`, which

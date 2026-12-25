@@ -1,0 +1,17 @@
+{
+  "name": "hx-edit-unbound",
+  "version": "1.1.0",
+  "private": true,
+  "description": "Repository root: one command installs the Electron frontend's npm dependencies into frontend/node_modules and the Python backend's development dependencies into .venv.",
+  "scripts": {
+    "setup": "node scripts/setup-dependencies.mjs",
+    "install:frontend": "node scripts/setup-dependencies.mjs --frontend-only",
+    "install:backend": "node scripts/setup-dependencies.mjs --backend-only",
+    "postinstall": "node scripts/setup-dependencies.mjs",
+    "test": "npm --prefix frontend test",
+    "start": "npm --prefix frontend start",
+    "bundle:backend": "python3 scripts/bundle-backend.py",
+    "dist:mac": "bash scripts/build-macos.sh",
+    "dist:win": "python scripts/build-windows.py"
+  }
+}

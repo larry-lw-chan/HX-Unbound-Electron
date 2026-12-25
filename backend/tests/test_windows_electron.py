@@ -11,16 +11,19 @@ FRONTEND = REPO / 'frontend'
 
 
 def bundler():
-    spec = importlib.util.spec_from_file_location('bundle_backend_windows_test', FRONTEND / 'scripts' / 'bundle-backend.py')
+    spec = importlib.util.spec_from_file_location('bundle_backend_windows_test', REPO / 'scripts' / 'bundle-backend.py')
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module
 
 
 def test_npm_dist_win_builds_the_runtime_then_the_electron_installer():
-    package = json.loads((FRONTEND / 'package.json').read_text(encoding='utf-8'))
+    package = json.loads((REPO / 'package.json').read_text(encoding='utf-8'))
     assert package['scripts']['dist:win'] == 'python scripts/build-windows.py'
-    script = (FRONTEND / 'scripts' / 'build-windows.py').read_text(encoding='utf-8')
+    frontend_package = json.loads((FRONTEND / 'package.json').read_text(encoding='utf-8'))
+    assert frontend_package['scripts']['dist:win'] == 'python ../scripts/build-windows.py'
+    script = (REPO / 'scripts' / 'build-windows.py').read_text(encoding='utf-8')
+    assert 'FRONTEND / "node_modules"' in script
     assert 'bundle-backend.py' in script and '"--arch", "x64"' in script
     assert '"--win", "nsis", "--x64"' in script
     workflow = (REPO / '.github' / 'workflows' / 'build-windows.yml').read_text(encoding='utf-8')

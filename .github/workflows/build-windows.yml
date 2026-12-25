@@ -52,7 +52,6 @@ jobs:
         run: npm test
 
       - name: Build the desktop app (NSIS installer, bundled Windows Python runtime)
-        working-directory: frontend
         run: python scripts/build-windows.py
         env:
           CSC_IDENTITY_AUTO_DISCOVERY: "false"

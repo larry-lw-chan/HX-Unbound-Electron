@@ -17,8 +17,8 @@ Layout (frontend/src/paths.js and frontend/src/backend.js read the same paths un
       manifest.json            what this bundle holds
 
 Usage:
-    python3 frontend/scripts/bundle-backend.py                  # everything for this machine
-    python3 frontend/scripts/bundle-backend.py --skip-runtime   # app files only (no uv, no network)
+    python3 scripts/bundle-backend.py                  # everything for this machine
+    python3 scripts/bundle-backend.py --skip-runtime   # app files only (no uv, no network)
 """
 
 from __future__ import annotations
@@ -33,8 +33,8 @@ import sys
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-FRONTEND = HERE.parent
-REPO = FRONTEND.parent
+REPO = HERE.parent
+FRONTEND = REPO / "frontend"
 BACKEND = REPO / "backend"
 BUNDLE_OUTPUT = FRONTEND / "build" / "backend"
 

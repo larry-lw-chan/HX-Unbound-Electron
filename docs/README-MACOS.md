@@ -19,7 +19,7 @@ The first launch looks for HX Edit 3.82's `res` folder by itself
 On the Mac whose architecture the app is for (Intel or Apple Silicon):
 
 ```bash
-bash frontend/scripts/build-macos.sh
+bash scripts/build-macos.sh
 ```
 
 This bundles the backend with its own Python runtime and writes `frontend/dist/HX-Edit-Unbound-<version>-mac-<arch>.dmg`:

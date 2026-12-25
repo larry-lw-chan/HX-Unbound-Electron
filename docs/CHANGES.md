@@ -1,3 +1,16 @@
+# Modifications — root setup command and root scripts
+
+- Added a root `package.json`: `npm install` at the repository root runs the frontend's npm install into
+  `frontend/node_modules` and the Python backend's `backend/requirements-dev.txt` into the project `.venv`.
+  `npm run setup` is the explicit alias; `npm run install:frontend` and `npm run install:backend` install one side.
+- Moved the build/setup scripts from `frontend/scripts/` to the root `scripts/` folder: `bundle-backend.py`,
+  `build-macos.sh`, `build-windows.py`, `after-pack.js` and `setup-dependencies.mjs`. The frontend's package scripts
+  and electron-builder's `afterPack` point at `../scripts/`, and the build scripts locate `frontend/` explicitly from
+  the repository root.
+- The root also offers `npm start`, `npm test`, `npm run dist:mac`, `npm run dist:win` and `npm run bundle:backend`.
+  The CI build workflows use the root scripts. Updated the root, frontend, macOS and Windows READMEs and the guard
+  tests that pin the script locations.
+
 # Modifications — pyusb in the checkout requirements
 
 - Added the bundled runtime's live-USB packages to `backend/requirements-dev.txt`: `pyusb==1.3.1` on every platform

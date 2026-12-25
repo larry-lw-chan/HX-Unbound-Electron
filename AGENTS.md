@@ -5,7 +5,7 @@ Focus view, DSP meter, Tuner and the other Workbench companions. One **Electron 
 **Python backend** (`backend/`) for Windows and macOS, built over Line 6's HX Edit 3.82 catalog and a Helix Floor
 running [HX Unbound Floor](https://github.com/Suddl3/hx-unbound-floor) firmware.
 The old macOS and Windows script launchers and the native HX Edit integrations are gone — Electron is the app on both
-(the `.dmg` from `frontend/scripts/build-macos.sh`, the NSIS installer from `frontend/scripts/build-windows.py`).
+(the `.dmg` from `scripts/build-macos.sh`, the NSIS installer from `scripts/build-windows.py`).
 HX Edit 3.82 is now only a source of its local catalog files; the app does not start or inject into it.
 Player-facing docs live in `docs/` (`README-WINDOWS.md`, `README-MACOS.md`, `CHANGES.md`, the older manuals).
 The Floor is optional to work here: the in-memory demo and the test suite run without any hardware.
@@ -14,7 +14,8 @@ The Floor is optional to work here: the in-memory demo and the test suite run wi
 
 | Path | What it is |
 |---|---|
-| `frontend/` | the Electron app: `src/` (main process, preload, `bridge.js` = the page's `window.chrome.webview` host, `backend.js` = the Python child-process supervisor, `library.js`, `paths.js`, `menu.js`, `live.js`, the TONE3000 key window), `test/` (node tests), and `scripts/` (`bundle-backend.py`, `build-macos.sh`, `build-windows.py`). |
+| `frontend/` | the Electron app: `src/` (main process, preload, `bridge.js` = the page's `window.chrome.webview` host, `backend.js` = the Python child-process supervisor, `library.js`, `paths.js`, `menu.js`, `live.js`, the TONE3000 key window) and `test/` (node tests). Its npm packages install into `frontend/node_modules/`. |
+| `scripts/` | root build/setup tooling: `setup-dependencies.mjs` (one-command dependency setup), `bundle-backend.py`, `build-macos.sh`, `build-windows.py`, `after-pack.js`. |
 | `frontend/ui/` | all GUI assets. The standalone app serves `workbench.html` and `focus_view.html`; both load `pane_controls.js` and `floor_packs.js`, and the Workbench also loads `workbench_layout.js`. Their pictures live in `helix_model_icons/`, `focus_backgrounds/`, `nam_capture_icons/`, `nam_category_icons/` and `nav_images/`; `real_names.csv` supplies names. Old HX Edit-injected view files (`library_card.html`, `tone_card.html`, `tone_side.html`, `focus_view.js`, `nam_view.js`, `tone_view.js`, `target_binding.js`, …) remain in this folder but the standalone pages do not load them. The Python backend reads/serves the live page files through `backend/src/ui_assets.py` (a checkout's `frontend/ui`; `ui/` beside `src/` in the bundle). |
 | `backend/src/` | the Python backend only: every `.py`/`.pyw` module (`workbench_demo.py`, `floor_*.py`, `nam_*.py`, …). |
 | `backend/tests/` | the one pytest suite (421 tests collected; 398 pass, 23 skip on this Mac) + node probes (`*_probe.cjs`), so Node must be on PATH (pytest is configured in the root `pyproject.toml`). `conftest.py` isolates every run from the player's data. |
@@ -63,17 +64,19 @@ as `lib/` beside `src/`. Keep that shape when you package.
   C#/ObjC/Frida helpers (`frontend/platform`), `start-hx-edit-nam*`, and the native pane / TONE3000 browser drivers are
   gone. OS differences are limited to small capability branches (resource lookup, the libusb backend, data paths).
 - In a checkout the Electron app runs `backend/src` live (`frontend/src/paths.js`); `frontend/build/backend` is
-  gitignored build output from `frontend/scripts/bundle-backend.py`, only for the packaged app.
+  gitignored build output from `scripts/bundle-backend.py`, only for the packaged app.
 
 ## Verified commands
 
-Python: `.venv/bin/python` has `msgpack`, `pillow`, `numpy`, `pytest` and `pyusb` (all of `requirements-dev.txt`
-except the audio-only packages and the Windows-only `libusb-package`).
+From the repository root, `npm install` installs both halves' dependencies: the frontend's npm packages into
+`frontend/node_modules/` and `backend/requirements-dev.txt` into `.venv` (`scripts/setup-dependencies.mjs`;
+`npm run setup` is the explicit alias). Python: `.venv/bin/python` has `msgpack`, `pillow`, `numpy`, `pytest` and
+`pyusb` (all of `requirements-dev.txt` except the audio-only packages and the Windows-only `libusb-package`).
 
 ```bash
 # one suite, no module-name clashes (pyproject.toml pins testpaths): 398 passed, 23 skipped on this Mac
 .venv/bin/python -m pytest -q --tb=no
-cd frontend && npm test                    # node --test: 40 pass
+cd frontend && npm test                    # node --test: 43 pass
 node --check <file.js>                     # page JS (the inline <script> of workbench.html / focus_view.html must be cut out first)
 .venv/bin/python backend/src/workbench_demo.py --no-browser --port 8765    # / and /focus answer 200; needs no hardware
 HX_EDIT_RES="/Applications/Line6/HX Edit.app/Contents/Resources" .venv/bin/python -m pytest \
@@ -82,7 +85,7 @@ HX_EDIT_RES="/Applications/Line6/HX Edit.app/Contents/Resources" .venv/bin/pytho
 
 The suite is green on this Mac (398 passed, 23 skipped at this checkout).
 
-Building: `bash frontend/scripts/build-macos.sh` (dmg) and `python frontend/scripts/build-windows.py` (NSIS
+Building: `bash scripts/build-macos.sh` (dmg) and `python scripts/build-windows.py` (NSIS
 installer, run on Windows) both bundle the Python runtime, and are what `.github/workflows/build-macos.yml` and
 `.github/workflows/build-windows.yml` run (both reusable). `.github/workflows/release.yml` runs on a `v*` tag: it calls
 both build workflows and publishes the installers on the GitHub Release. `bundle-backend.py` copies `backend/src`, `frontend/ui`, the converter and

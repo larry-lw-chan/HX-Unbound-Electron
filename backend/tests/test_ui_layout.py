@@ -45,7 +45,7 @@ def test_lib_holds_only_the_nine_flat_converter_files():
 def test_the_bundler_stages_the_converter_flat_in_lib(tmp_path):
     import importlib.util
     spec = importlib.util.spec_from_file_location('bundle_backend_flat_lib_test',
-                                                  REPO / 'frontend' / 'scripts' / 'bundle-backend.py')
+                                                  REPO / 'scripts' / 'bundle-backend.py')
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     copied = module.copy_converter(tmp_path)
@@ -61,12 +61,13 @@ def test_the_build_bundle_lives_under_frontend_build():
 
     frontend = REPO / 'frontend'
     spec = importlib.util.spec_from_file_location('bundle_backend_output_test',
-                                                  frontend / 'scripts' / 'bundle-backend.py')
+                                                  REPO / 'scripts' / 'bundle-backend.py')
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
 
     assert module.BUNDLE_OUTPUT == frontend / 'build' / 'backend'
     assert not (frontend / 'vendor').exists()
+    assert not (frontend / 'scripts').exists()
     package = json.loads((frontend / 'package.json').read_text(encoding='utf-8'))
     assert {'from': 'build/backend', 'to': 'backend'} in package['build']['extraResources']
     assert '/frontend/build/backend/' in (REPO / '.gitignore').read_text(encoding='utf-8')
