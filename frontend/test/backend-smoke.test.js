@@ -8,8 +8,8 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 
-const paths = require('../src/main/paths');
-const { Backend } = require('../src/main/backend');
+const paths = require('../src/main/services/paths');
+const { Backend } = require('../src/main/services/backend');
 
 const resources = paths.findResources();
 const runtime = paths.resolvePython({ packaged: false });

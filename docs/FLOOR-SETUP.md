@@ -10,6 +10,9 @@ only thing it takes from Line 6 HX Edit is its installed data:
 You do not need to start HX Edit at any point. In fact you must not have it open while HX Edit Unbound uses the USB
 interface.
 
+For the exact files still read from HX Edit and what has moved to the app's own model art, see
+[HX Edit dependencies](DEPENDENCY.MD).
+
 ## 1. What you need
 
 | Component | What is required |

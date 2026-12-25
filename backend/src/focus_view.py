@@ -125,12 +125,13 @@ LOCAL_ART = {'full': (UI / 'images' / 'helix_model_icons' / 'full', PACK / 'heli
              'plates': (UI / 'images' / 'focus_backgrounds' / 'plates', PACK / 'focus-backgrounds' / 'sources')}
 
 
-def art_folders(resources, settings=None):
-    """The folders the page's pictures come from: {name: folder}. Always: the prepared copy's model pictures
-    (256 px), the capture pictures (128 px) and the Floor's backgrounds (800 x 480). Larger ones when this PC has
-    them (settings.json "focusArt": {"models", "captures", "scenes"}, the same as JSON in HX_EDIT_FOCUS_ART, else
-    LOCAL_ART: the art pack unzipped into art/, or the checkout's own full-size renders). With "Real gear names" on, the
-    real-gear pictures this PC has (settings.json "realGearArt", nam_catalog.real_gear_art) as "realgear"."""
+def art_folders(settings=None):
+    """The folders the page's pictures come from: {name: folder}. Always: the app's own model render set
+    (helix_model_icons/hxedit, named like HX Edit's stock pictures), the capture pictures (128 px) and the Floor's
+    backgrounds (800 x 480). Larger ones when this PC has them (settings.json "focusArt": {"models", "captures",
+    "scenes"}, the same as JSON in HX_EDIT_FOCUS_ART, else LOCAL_ART: the art pack unzipped into art/, or the
+    checkout's own full-size renders). With "Real gear names" on, the real-gear pictures this PC has (settings.json
+    "realGearArt", nam_catalog.real_gear_art) as "realgear"."""
     art = (settings or {}).get('focusArt') if isinstance((settings or {}).get('focusArt'), dict) else {}
     try:                                           # a test build names this PC's folders without touching settings.json
         named = json.loads(os.environ.get('HX_EDIT_FOCUS_ART') or '{}')
@@ -142,17 +143,9 @@ def art_folders(resources, settings=None):
     # an older setting may still name the 256 px flash-day set, which would show the old pictures before the re-keyed ones)
     from floor_send import full_captures
     gear_art = look.get('gearArt') if full_captures(look.get('gearArt')) else None
-    # Focus is a separate, sandboxed WebView. Use the installed 3D pack for its model URLs rather than the per-launch
-    # HX Edit copy under build/: that copy can have a higher integrity level when HX Edit is run elevated.
-    stable_models = UI / 'images' / 'helix_model_icons' / 'hxedit'
-    gear = Path(resources) / 'icons_models_3d'
-    prepared = Path(resources)
-    try:
-        in_build = prepared.resolve().is_relative_to((ROOT / 'build').resolve())
-    except (OSError, ValueError):
-        in_build = False
-    model_folder = stable_models if in_build and stable_models.is_dir() else \
-        gear if gear.is_dir() else prepared / 'icons_models'
+    # These are the app's own renders, not HX Edit's res/icons_models. They share HX Edit's stock file names so the
+    # catalog, icons.json and any optional full-size render set line up.
+    model_folder = UI / 'images' / 'helix_model_icons' / 'hxedit'
     folders = {'app': UI, 'models': model_folder, 'captures': UI / 'images' / 'nam_capture_icons',
                'scenes': UI / 'images' / 'focus_backgrounds' / 'backgrounds'}
     for name, choices in (('full', (art.get('models'),)),
@@ -440,7 +433,7 @@ def catalog(resources, settings=None):
     definitions = helix_catalog.load(resources / 'HelixModelDefs.bin', clean_strings=True)
     tree = helix_catalog.load(resources / 'HX_ModelCatalog.bin', clean_strings=True)
     controls = json.loads((resources / 'HelixControls.json').read_text(encoding='utf-8', errors='replace'))
-    folders = art_folders(resources, settings)
+    folders = art_folders(settings)
     from nam_catalog import real_gear_picture
     try:
         renders = json.loads((UI / 'images' / 'helix_model_icons' / 'icons.json').read_text(encoding='utf-8')).get('icons') or {}

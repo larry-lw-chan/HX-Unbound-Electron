@@ -4,7 +4,7 @@
 The desktop app runs the same Python backend the macOS scripts run (backend/src: workbench_demo.py, focus_view.py, ...)
 with a Python runtime of its own, so the packaged app is self-contained: no system Python, no pip, no browser.
 
-Layout (frontend/src/main/paths.js and frontend/src/main/backend.js read the same paths under Contents/Resources/backend):
+Layout (frontend/src/main/services/paths.js and frontend/src/main/services/backend.js read the same paths under Contents/Resources/backend):
 
     frontend/build/backend/
       runtime/                 python-build-standalone (installed with uv): bin/python3.13 on macOS, python.exe on

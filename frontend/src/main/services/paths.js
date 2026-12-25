@@ -16,7 +16,7 @@ const RESOURCE_MARKERS = ['HelixModelDefs.bin', 'HX_ModelCatalog.bin', 'HelixCon
 const PYTHON_IMPORTS = 'import msgpack, PIL';
 
 function repoRoot() {
-  return path.resolve(__dirname, '..', '..', '..');
+  return path.resolve(__dirname, '..', '..', '..', '..');
 }
 
 /** The bundled backend (frontend/build/backend, built by scripts/bundle-backend.py) when this checkout has one. */
@@ -27,9 +27,9 @@ function bundledBackend(root = repoRoot()) {
 
 /**
  * The folder that holds the Python backend: `src/` (the app's Python modules). The renderer is in
- * `frontend/src/renderer`; the Electron app passes its unpacked location to Python. art/ sits beside it for the optional
- * picture pack; the 9
- * converter files live in backend/lib/nam/ and the HX Unbound Floor tools in backend/lib/hx-unbound-floor/. In a
+ * `frontend/src/renderer`; the Electron app passes its unpacked location to Python. art/ sits beside it for the
+ * optional picture pack; the 9 converter files live in backend/lib/nam/ and the HX Unbound Floor tools in
+ * backend/lib/hx-unbound-floor/. In a
  * checkout that is backend/ — the sources themselves,
  * never the copy inside frontend/build/backend (its runtime is used when bundled, but its src/ is a build-time copy
  * and would go stale as soon as the sources change); to run the bundled layout on purpose, point

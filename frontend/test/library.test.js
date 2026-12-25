@@ -6,7 +6,7 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 
-const { attachmentName, createLibrary } = require('../src/main/library');
+const { attachmentName, createLibrary } = require('../src/main/services/library');
 
 function tempDir(prefix = 'hx-library-') {
   return fs.mkdtempSync(path.join(os.tmpdir(), prefix));

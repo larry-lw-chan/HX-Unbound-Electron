@@ -12,6 +12,7 @@ HX Edit injection tools are retired.
 | Install and use the app on Windows | [HX Edit Unbound on Windows](README-WINDOWS.md) |
 | Read the full user manual | [Manual — English](guide/manual-en.html) · [PDF](guide/HX-Edit-Unbound-Manual-EN.pdf) · [Manuel — français](guide/manual-fr.html) · [PDF](guide/HX-Edit-Unbound-Manual-FR.pdf) |
 | Connect a Helix Floor over USB | [Floor setup](FLOOR-SETUP.md) |
+| See what the app still takes from HX Edit | [HX Edit dependencies](DEPENDENCY.MD) |
 | Edit the preset that is on the Floor | [Live Workbench workflow](FLOOR-WORKFLOW.md) |
 | See what changed in this version | [Changes](CHANGES.md) |
 | Understand the product direction | [Product vision](PRODUCT-VISION.md) |

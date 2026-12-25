@@ -88,7 +88,8 @@ These limits are documented as current behaviour, not planned features.
 
 HX Edit 3.82 is a data dependency: HX Edit Unbound reads its catalog but does not start HX Edit. If the catalog is in
 a non-standard location, the app asks for it once and remembers the answer. Close HX Edit while using the live USB
-Workbench, because it holds the same USB interface.
+Workbench, because it holds the same USB interface. The exact remaining files are listed in
+[HX Edit dependencies](docs/DEPENDENCY.MD).
 
 ## Install dependencies
 
@@ -131,7 +132,8 @@ and Vite builds it into `frontend/build/renderer/`; `npm start` and the desktop 
 serves that built renderer on its `hxapp://app/` protocol and forwards its API calls to the Python backend. It looks
 for a Python with `msgpack` and `Pillow`, preferring the project `.venv` created by `npm install`.
 
-Electron's own code is split by process: `frontend/src/main/` (main process), `frontend/src/preload/` (preloads and
+Electron's own code is split by process: `frontend/src/main/` (main process entry, with IPC handlers in `ipc/` and
+services in `services/`), `frontend/src/preload/` (preloads and
 their page host), `frontend/src/renderer/` (the pages and their assets) and `frontend/src/shared/` (the IPC contract
 both sides import). The app icons live in `frontend/resources/`; `frontend/package.json` starts
 `src/main/main.js`.
@@ -151,7 +153,7 @@ is a Floor with HX Unbound Floor firmware.
 Tests:
 
 ```bash
-npm test                                # frontend node --test (65 tests)
+npm test                                # frontend node --test (66 tests)
 .venv/bin/python -m pytest -q           # backend pytest (522 passed, 23 skipped at this checkout)
 ```
 

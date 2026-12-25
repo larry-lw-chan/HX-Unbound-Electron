@@ -330,7 +330,7 @@ class DemoCatalogTests(unittest.TestCase):
 
     def test_a_reverb_has_its_stereo_version_and_a_stereo_only_one_its_dsp(self):
         with tempfile.TemporaryDirectory() as folder:
-            found, _ = workbench_demo.make_catalog(hx_edit_resources(folder))
+            found, asset_folders = workbench_demo.make_catalog(hx_edit_resources(folder))
         folders = {shelf["name"]: shelf["models"] for group in found["lists"] if group["name"] == "Reverb"
                    for shelf in group["folders"]}
         # HX Edit's own Reverb folders: the reverbs that can be mono in Mono, the same ones in Stereo (that folder is
@@ -347,6 +347,10 @@ class DemoCatalogTests(unittest.TestCase):
         session = workbench_demo.DemoSession(found)
         self.assertEqual(next(block for block in session.state["blocks"] if block["id"] == "block3")["model"], "HD2_ReverbPlate")
         self.assertAlmostEqual(session._dsp_cost(0), 25.2 + 7.2 + 3.32 + 7.93, places=3)
+        # The page's model pictures are the app's bundled renders, even though this HX Edit res folder has its own
+        # icons_models directory. The stock file names keep the catalog's model pictures in step with icons.json.
+        self.assertEqual(asset_folders["models"], UI / "images" / "helix_model_icons" / "hxedit")
+        self.assertTrue((asset_folders["models"] / "AMP_HX_BASS_Agua51.png").is_file())
 
     def test_a_reverb_takes_its_stereo_version_from_hx_edits_stereo_folder_and_costs_load_stereo(self):
         with tempfile.TemporaryDirectory() as folder:
@@ -387,7 +391,7 @@ def running():
 
 
 class EmbeddedServerTests(unittest.TestCase):
-    """The desktop app's backend: workbench_demo.py (frontend/src/main/backend.js starts it this way)."""
+    """The desktop app's backend: workbench_demo.py (frontend/src/main/services/backend.js starts it this way)."""
 
     def test_serves_the_demo_api_and_boot_config(self):
         with running() as url:

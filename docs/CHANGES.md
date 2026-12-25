@@ -3,13 +3,40 @@
 This changelog describes the behaviour of the Electron desktop app in this repository. Earlier releases were
 script-based macOS/Windows launchers; those are retired and their old manuals are no longer shipped.
 
+## Main-process IPC and service folders
+
+- The Electron main process is now organised under `frontend/src/main/`: `main.js` and `menu.js` stay at its root,
+  Electron IPC registration and window-message helpers moved to `ipc/index.js`, and the main-process infrastructure
+  modules moved to `services/` (`app-protocol.js`, `backend.js`, `desktop-log.js`, `library.js`, `live.js`,
+  `paths.js`). `workers/` is reserved for future Node `worker_threads`; there is no main-process worker today — the
+  long-running library and optimizer jobs are Python backend threads.
+- `main.js` now supplies dynamic window/library getters to `registerIpc(...)`; the sender guards, Workbench choose /
+  export handlers, key-window handlers and window messages are kept together in the IPC module. The backend
+  supervisor remains a service, not a worker, because it manages a long-lived HTTP backend child process.
+- Added Node tests for the IPC sender guards, dynamic library lookup, key-window handling and window messages, and
+  extended the layout guard for `ipc/`, `services/` and `workers/`. The frontend suite is now 66 tests.
+
+## Bundled model pictures
+
+- Workbench and Focus View now always draw stock model pictures from the app's own generated render set in
+  `frontend/src/renderer/images/helix_model_icons/hxedit`, instead of HX Edit's `res/icons_models` (or a prepared
+  copy's `icons_models_3d`). The bundled set uses HX Edit's stock picture names, so `icons.json`, optional full-size
+  renders and the Floor-art path keep matching it. `focus_view.art_folders(settings)` no longer takes an HX Edit
+  resource path; capture icons, model-chain pictures and Floor backgrounds stay app assets.
+- Floor Send already supplied the app's own model pictures through `floor_send.models_folder()` and the tools'
+  `HX_ART_DIR`. The bundled Floor tools still need HX Edit's catalog/ID metadata and its icon directory listings to
+  build their picture mapping.
+- Added [DEPENDENCY.MD](DEPENDENCY.MD), linked from the docs index and the setup guides: it lists the remaining HX
+  Edit data needed at startup, for live USB, for `.hlx` import/export and for the Floor tools, and what must replace
+  each item before HX Edit can be uninstalled.
+
 ## Electron process layout
 
 - The Electron frontend's source is now split by process in the conventional layout: `frontend/src/main/` for the
-  main process (`main.js`, `app-protocol.js`, `backend.js`, `desktop-log.js`, `library.js`, `live.js`, `menu.js`,
-  `paths.js`), `frontend/src/preload/` for both preloads and their page-host bridge, `frontend/src/renderer/` for
-  both React pages, their assets and the TONE3000 key window page, and `frontend/src/shared/` for code both sides
-  import. `frontend/package.json` now points its Electron `main` at `src/main/main.js`.
+  main process (its root `main.js` and `menu.js`, with `ipc/` and `services/` as described above), `frontend/src/preload/`
+  for both preloads and their page-host bridge, `frontend/src/renderer/` for both React pages, their assets and the
+  TONE3000 key window page, and `frontend/src/shared/` for code both sides import. `frontend/package.json` now
+  points its Electron `main` at `src/main/main.js`.
 - IPC channel names (`hx:messages`, `hx:choose`, the key window's `hx:key-*` calls, …) are declared once in
   `src/shared/ipc.js` and used by both the main process and the preload scripts instead of being repeated as string
   literals on each side.
@@ -25,7 +52,7 @@ script-based macOS/Windows launchers; those are retired and their old manuals ar
   terminal or script that launched Electron had gone away, its stdout pipe was closed; the next log line threw an
   unhandled `EPIPE` and Electron showed an Uncaught Exception dialog. Because the terminal write came first, that
   line was also missing from the file. This could surface around the Floor Send handover and relaunch.
-- `src/main/desktop-log.js` now writes the file record first and mirrors it to stdout only as a best-effort extra. A
+- `src/main/services/desktop-log.js` now writes the file record first and mirrors it to stdout only as a best-effort extra. A
   terminal stream error stops mirroring without throwing, and later log lines still reach the file.
 - Node tests cover a healthy terminal stream, a pipe that fails with EPIPE, a synchronous stream error, and a child
   process whose stdout pipe is closed by its parent. The frontend suite is now 62 tests.

@@ -2204,7 +2204,7 @@ Object.assign(ICON, {
 const IR_BLOCK = 'HD2_ImpulseResponse1024';
 const isIr = block => /^HD2_ImpulseResponse\d{3,4}[A-Za-z]*$/.test(block.model || '');
 // A plain IR's picture where no block shows it (the Floor slots view): the IR block's own, as the chain draws an IR
-// block (the 3D gear art: HX Edit's res/icons_models FX_HX_IR_1024.png small, the art pack's ir_1024.png large)
+// block (the bundled hxedit render set's FX_HX_IR_1024.png small, the own art pack's ir_1024.png large)
 const irPictures = () => ((catalog && catalog.models.HD2_ImpulseResponse1024) || {pictures: []}).pictures;
 const IR_TINT = [242, 48, 145];
 // What differs between the two drawers.

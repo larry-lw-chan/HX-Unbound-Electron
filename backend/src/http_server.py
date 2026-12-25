@@ -179,5 +179,5 @@ class DemoHandler(BaseHTTPRequestHandler):
 def make_catalog(resources: Path) -> tuple[dict, dict[str, Path]]:
     found = focus_view.catalog(resources, {})
     found.update(workbench.extras(resources))
-    folders = focus_view.art_folders(resources, {})
+    folders = focus_view.art_folders({})
     return localize_asset_urls(found), folders

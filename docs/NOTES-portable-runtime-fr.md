@@ -57,7 +57,7 @@ et les versions Light les téléchargent à la première utilisation dans `<HX E
 
 ## Ordre de recherche du Python (développement)
 
-`frontend/src/main/paths.js` essaie, dans cet ordre :
+`frontend/src/main/services/paths.js` essaie, dans cet ordre :
 
 1. `HX_EDIT_UNBOUND_PYTHON` ;
 2. le runtime du paquet installé (ou `frontend/build/backend/runtime` dans une copie de travail) ;

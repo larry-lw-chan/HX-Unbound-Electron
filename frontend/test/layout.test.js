@@ -18,9 +18,15 @@ test('frontend source is split into main, preload, renderer and shared folders',
     ['main', 'preload', 'renderer', 'shared']);
   assert.deepEqual(entries.filter(entry => entry.isFile()).map(entry => entry.name), []);
   assert.equal(manifest.main, 'src/main/main.js');
+  const mainEntries = fs.readdirSync(path.join(SRC, 'main'), { withFileTypes: true });
+  assert.deepEqual(mainEntries.filter(entry => entry.isDirectory()).map(entry => entry.name).sort(),
+    ['ipc', 'services', 'workers']);
+  assert.deepEqual(mainEntries.filter(entry => entry.isFile()).map(entry => entry.name).sort(),
+    ['main.js', 'menu.js']);
   for (const file of [
-    'main/main.js', 'main/app-protocol.js', 'main/backend.js', 'main/desktop-log.js', 'main/library.js',
-    'main/live.js', 'main/menu.js', 'main/paths.js',
+    'main/main.js', 'main/menu.js', 'main/ipc/index.js', 'main/workers/README.md',
+    'main/services/app-protocol.js', 'main/services/backend.js', 'main/services/desktop-log.js',
+    'main/services/library.js', 'main/services/live.js', 'main/services/paths.js',
     'preload/preload.js', 'preload/key-preload.js', 'preload/bridge.js',
     'renderer/workbench.html', 'renderer/focus_view.html', 'renderer/key.html',
   ]) {
@@ -34,16 +40,19 @@ test('main and preload use the shared IPC channel names rather than private copi
   assert.equal(new Set(channels).size, channels.length);
   assert.ok(channels.every(channel => channel.startsWith('hx:')));
 
-  const sources = ['main/main.js', 'preload/preload.js', 'preload/key-preload.js', 'preload/bridge.js']
+  const sources = ['main/ipc/index.js', 'preload/preload.js', 'preload/key-preload.js', 'preload/bridge.js']
     .map(file => fs.readFileSync(path.join(SRC, file), 'utf8').replace(/\/\/.*$/gm, ''));
   for (const source of sources) {
-    assert.match(source, /require\('\.\.\/shared\/ipc'\)/);
+    assert.match(source, /require\('(?:\.\.\/)+shared\/ipc'\)/);
     assert.doesNotMatch(source, /['"]hx:/);
   }
+  const main = fs.readFileSync(path.join(SRC, 'main', 'main.js'), 'utf8').replace(/\/\/.*$/gm, '');
+  assert.match(main, /require\('\.\/ipc'\)/);
+  assert.doesNotMatch(main, /['"]hx:/);
 });
 
 test('the app icons and Electron preload paths use the new folders', () => {
-  const paths = require('../src/main/paths');
+  const paths = require('../src/main/services/paths');
   assert.equal(paths.repoRoot(), path.resolve(FRONTEND, '..'));
   for (const file of ['icon.png', 'icon.ico']) {
     assert.ok(fs.statSync(path.join(FRONTEND, 'resources', file)).isFile(), file);

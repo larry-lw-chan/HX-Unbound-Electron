@@ -40,21 +40,26 @@ Ctrl/⌘+S does. The backend's confirmed `save` ask (the live flash write) is re
 
 ## What is inside
 
-The Electron source is organised by process: `src/main/` for the main process, `src/preload/` for the preloads and
-their page-host bridge, `src/renderer/` for page code and assets, and `src/shared/` for the IPC contract both sides
-import. `resources/` holds the app icons, `test/` the Node suite, and `package.json`'s `main` points at
-`src/main/main.js`.
+The Electron source is organised by process: `src/main/` for the main process (`main.js` and `menu.js` at its root,
+channel handlers in `ipc/`, process services in `services/`, and `workers/` reserved for future Node worker threads),
+`src/preload/` for the preloads and their page-host bridge, `src/renderer/` for page code and assets, and
+`src/shared/` for the IPC contract both sides import. `resources/` holds the app icons, `test/` the Node suite, and
+`package.json`'s `main` points at `src/main/main.js`.
 
 | Part | Where | What it does |
 |---|---|---|
-| Electron main process | `src/main/main.js` | The window, menus, backend child process, file dialogs and TONE3000 key window |
-| Renderer server and API proxy | `src/main/app-protocol.js` | Serves `hxapp://app/` from the Vite-built renderer (`build/renderer/` in a checkout, `Resources/renderer` packaged), the generated boot config, and proxies `/api/*` and `/assets/*` to Python |
+| Electron main process | `src/main/main.js` | App lifecycle, window, backend startup, menus and the TONE3000 key window |
+| Main-process IPC | `src/main/ipc/index.js` | Sender-checked Workbench choose/export calls, TONE3000 key calls, and messages/page actions to the Workbench window |
+| Main-process services | `src/main/services/` | App protocol, backend supervisor, library/files, TONE3000 key store, desktop log and path/runtime discovery |
+| Main-process workers | `src/main/workers/` | Reserved for Node `worker_threads`; there is no main-process worker today (long jobs run in Python threads) |
+| Renderer server and API proxy | `src/main/services/app-protocol.js` | Serves `hxapp://app/` from the Vite-built renderer (`build/renderer/` in a checkout, `Resources/renderer` packaged), the generated boot config, and proxies `/api/*` and `/assets/*` to Python |
 | Preload | `src/preload/preload.js`, `src/preload/key-preload.js`, `src/preload/bridge.js` | The page's only host (`window.hxWebview` via `contextBridge`), the backend's HTTP API and the app dialogs; the key window's narrower `window.hxToneKey` host |
 | Shared IPC contract | `src/shared/ipc.js` | Channel names used by both the main process and the preload scripts |
-| Library and files | `src/main/library.js` | App dialogs and uploads/downloads: NAM captures and folders, pictures, preset JSON, HLX/HLS/HLB, capture export |
-| Backend supervisor | `src/main/backend.js` | Starts `workbench_demo.py`, reads its ready line, stops it cleanly |
-| Paths and runtimes | `src/main/paths.js` | Finds the backend, the Python runtime and HX Edit 3.82's `res` folder (checkout and packaged) |
-| TONE3000 key | `src/main/live.js` | The saved TONE3000 Publishable Key file |
+| Library and files | `src/main/services/library.js` | App dialogs and uploads/downloads: NAM captures and folders, pictures, preset JSON, HLX/HLS/HLB, capture export |
+| Backend supervisor | `src/main/services/backend.js` | Starts `workbench_demo.py`, reads its ready line, stops it cleanly |
+| Paths and runtimes | `src/main/services/paths.js` | Finds the backend, the Python runtime and HX Edit 3.82's `res` folder (checkout and packaged) |
+| TONE3000 key | `src/main/services/live.js` | The saved TONE3000 Publishable Key file |
+| Desktop log | `src/main/services/desktop-log.js` | Writes `logs/desktop.log`, then mirrors to the terminal only as a best-effort extra |
 | Live Workbench over USB | `../backend/src/floor_live.py` | The Helix's own preset in the editor (HX Edit must be closed) |
 | React renderer | `src/renderer/` | React 19 component trees in `workbench/` and `focus/`, their controllers and CSS files, source HTML entries and `images/`; Vite builds the first two to `build/renderer/`. Python reads pictures/metadata through `../backend/src/ui_assets.py` |
 | Menus | `src/main/menu.js` | File (library files, preset JSON, Helix .hlx export, Reload From Helix Floor), Edit, Workbench (Tuner, TONE3000 key, demo preset), View, Window, Help |
@@ -151,7 +156,7 @@ cd .. && .venv/bin/python -m pytest -q       # backend API, catalog, sessions, a
 The smoke test starts `workbench_demo.py` and speaks to it over HTTP; it is skipped when this machine has no Python
 with `msgpack`/`Pillow` or no HX Edit 3.82 `res` folder.
 
-At this checkout the suites report 65 Node tests passing and 522 Python tests passed with 23 skipped on the
+At this checkout the suites report 66 Node tests passing and 522 Python tests passed with 23 skipped on the
 development Mac. Pushing a `v*` tag runs `.github/workflows/release.yml`, which calls the macOS and Windows build
 workflows and publishes the `.dmg` and `.exe` on the GitHub Release. The two build workflows can also be run by hand
 from the Actions tab.
@@ -219,7 +224,7 @@ Workbench over USB uses the `libusb-package` DLL bundled beside the app.
 
 * `~/Library/Application Support/HX Edit Unbound/` — the app's own `desktop.json` (saved `res` folder) and
   `logs/desktop.log` (backend output, startup details). `%APPDATA%\HX Edit Unbound\` on Windows. `src/main/main.js`
-  writes through `src/main/desktop-log.js`: the file record is written first, and terminal mirroring stops quietly if the
+  writes through `src/main/services/desktop-log.js`: the file record is written first, and terminal mirroring stops quietly if the
   launching terminal's stdout pipe has closed.
 * `~/Library/Application Support/HX Edit NAM/` — the Python side's data folder: the saved TONE3000 Publishable Key,
   `NAM Library/` (`catalog.json` and captures), `train-venv/` for the optional optimizer tools, and the Workbench's
@@ -237,12 +242,12 @@ Electron preload exposes that host; no browser-side host is supported:
 ```
 hxapp://app/ (build/renderer)  ⇄  window.hxWebview (preload/preload.js + bridge.js)  ⇄  app protocol  ⇄  http://127.0.0.1:<port>/api/* (Python)
                                                                                  │
-                                                                                 └── hx:choose (IPC) ──▶ src/main/main.js: file dialogs, picture resize, upload/download
+                                                                                 └── hx:choose (IPC) ──▶ src/main/ipc/index.js ──▶ src/main/services/library.js: file dialogs, picture resize, upload/download
 ```
 
 The backend prints one ready line on stdout (`HX_EDIT_UNBOUND_READY {"url": …, "port": …, "boot": {"demo": …, "live": …}}`),
 and stops by itself when its stdin closes — so it cannot outlive the app. It serves only the JSON API and HX Edit/art
-assets; Electron's `src/main/app-protocol.js` serves the static Workbench and Focus pages and the generated `/api/boot.js`.
+assets; Electron's `src/main/services/app-protocol.js` serves the static Workbench and Focus pages and the generated `/api/boot.js`.
 
 **Editor | Focus** in the Workbench's top bar opens the **Focus view** (`/focus`): Focus Mode's own page
 (`focus_view.html`) in the same window and the same session — the preset, the block you picked and the undo history

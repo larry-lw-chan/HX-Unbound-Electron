@@ -6,7 +6,7 @@
 //   npm run install:frontend / npm run install:backend   (one half)
 //
 // The frontend's npm packages go to frontend/node_modules. The backend's development requirements go into a root
-// .venv, which is the first project virtual environment frontend/src/main/paths.js looks for.
+// .venv, which is the first project virtual environment frontend/src/main/services/paths.js looks for.
 
 import { spawnSync } from 'node:child_process';
 import { existsSync } from 'node:fs';

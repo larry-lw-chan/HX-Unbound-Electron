@@ -8,14 +8,14 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { app, BrowserWindow, Menu, dialog, ipcMain, nativeImage, net, protocol, shell } = require('electron');
 
-const { APP_HOST, APP_ORIGIN, APP_SCHEME, createAppProtocol } = require('./app-protocol');
-const { Backend } = require('./backend');
-const { createDesktopLog } = require('./desktop-log');
-const { createLibrary, notice } = require('./library');
-const live = require('./live');
+const { APP_HOST, APP_ORIGIN, APP_SCHEME, createAppProtocol } = require('./services/app-protocol');
+const { Backend } = require('./services/backend');
+const { createDesktopLog } = require('./services/desktop-log');
+const { createLibrary, notice } = require('./services/library');
+const live = require('./services/live');
 const { buildTemplate } = require('./menu');
-const paths = require('./paths');
-const { IPC_CHANNELS } = require('../shared/ipc');
+const paths = require('./services/paths');
+const { registerIpc, sendMessages, sendPageAction } = require('./ipc');
 
 const APP_NAME = 'HX Edit Unbound - Electron';
 const WINDOW_TITLE = 'HX Edit Unbound — Workbench';
@@ -265,10 +265,6 @@ function createWindow() {
 
 // ---- the TONE3000 key window ------------------------------------------------------------------------------------
 
-function keyGuard(event) {
-  return !!keyWindow && !keyWindow.isDestroyed() && event.sender === keyWindow.webContents;
-}
-
 function openToneKeyWindow() {
   if (keyWindow && !keyWindow.isDestroyed()) {
     keyWindow.focus();
@@ -298,17 +294,10 @@ function openToneKeyWindow() {
     .catch(error => log(`key window failed: ${error.message}`));
 }
 
-// ---- menus and IPC ----------------------------------------------------------------------------------------------
-
-function fromWorkbench(event) {
-  return !!mainWindow && !mainWindow.isDestroyed() && event.sender === mainWindow.webContents;
-}
+// ---- menu actions and window messages ---------------------------------------------------------------------------
 
 function send(messages) {
-  if (mainWindow && !mainWindow.isDestroyed() && Array.isArray(messages) && messages.length) {
-    mainWindow.webContents.send(IPC_CHANNELS.messages, messages);
-  }
-  return messages;
+  return sendMessages(mainWindow, messages);
 }
 
 function tool(work) {
@@ -319,9 +308,7 @@ function tool(work) {
 }
 
 function pageAction(name) {
-  if (!mainWindow || mainWindow.isDestroyed()) return Promise.resolve();
-  mainWindow.webContents.send(IPC_CHANNELS.action, name);
-  return Promise.resolve();
+  return sendPageAction(mainWindow, name);
 }
 
 const actions = {
@@ -343,40 +330,6 @@ const actions = {
   openDocs: () => openExternal(DOCS_URL),
   openProject: () => openExternal(PROJECT_URL),
 };
-
-function registerIpc() {
-  ipcMain.handle(IPC_CHANNELS.choose, (event, choice) => {
-    if (!fromWorkbench(event)) return [];
-    return library.choose(choice).catch(error => notice(error.message));
-  });
-  ipcMain.handle(IPC_CHANNELS.savePreset, event => {
-    if (!fromWorkbench(event)) return [];
-    return library.exportPreset().catch(error => notice(error.message));
-  });
-  ipcMain.handle(IPC_CHANNELS.keyStatus, event => (keyGuard(event) ? { file: live.keyFile(), saved: live.keySaved() } : null));
-  ipcMain.handle(IPC_CHANNELS.keySave, (event, value) => {
-    if (!keyGuard(event)) return { ok: false, error: 'Not allowed.' };
-    const text = typeof value === 'string' ? value.trim() : '';
-    if (!live.validKey(text)) {
-      return { ok: false, error: 'Enter a Publishable Key beginning with t3k_pub_ (never a Secret Key).' };
-    }
-    try {
-      live.writeKey(text);
-      return { ok: true };
-    } catch (error) {
-      return { ok: false, error: error.message };
-    }
-  });
-  ipcMain.handle(IPC_CHANNELS.keyRemove, event => {
-    if (!keyGuard(event)) return { ok: false, error: 'Not allowed.' };
-    live.removeKey();
-    return { ok: true };
-  });
-  ipcMain.handle(IPC_CHANNELS.keyClose, event => {
-    if (keyGuard(event)) keyWindow.close();
-    return true;
-  });
-}
 
 function installMenu() {
   const template = buildTemplate({
@@ -428,7 +381,13 @@ async function onReady() {
     bootConfig,
     fetchImpl: (url, init) => net.fetch(url, init),
   }));
-  registerIpc();
+  registerIpc({
+    ipcMain,
+    getMainWindow: () => mainWindow,
+    getKeyWindow: () => keyWindow,
+    getLibrary: () => library,
+    live,
+  });
   createWindow();
   installMenu();
   app.on('activate', () => {

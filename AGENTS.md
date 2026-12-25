@@ -17,7 +17,7 @@ The Floor is optional to work here: the in-memory demo and the test suite run wi
 | Path | What it is |
 |---|---|
 | `frontend/` | the Electron app, split by process: `src/main/`, `src/preload/`, `src/renderer/` and `src/shared/`, plus `resources/` (app icons), `test/` (node tests), `vite.config.mjs` and `package.json`. Its npm packages install into `frontend/node_modules/`. |
-| `frontend/src/main/` | the Electron main process: `main.js` (window, menus, backend child process, file dialogs, TONE3000 key window), `app-protocol.js` (renderer reader and API proxy), `backend.js` (Python child-process supervisor), `desktop-log.js`, `library.js`, `live.js` (saved TONE3000 key), `menu.js`, `paths.js` |
+| `frontend/src/main/` | the Electron main process: `main.js` (lifecycle, window, backend startup, menus, TONE3000 key window) and `menu.js` at the root; `ipc/index.js` (sender-checked channel handlers and workbench window messages); `services/` (`app-protocol.js`, `backend.js`, `desktop-log.js`, `library.js`, `live.js`, `paths.js`); `workers/` is reserved for Node `worker_threads` and currently has no runtime worker |
 | `frontend/src/preload/` | the preload scripts: `preload.js` exposes the page host as `window.hxWebview`, `key-preload.js` exposes the key window's four calls as `window.hxToneKey`, and `bridge.js` is the page's HTTP/IPC host shared by the Workbench window |
 | `frontend/src/shared/` | `ipc.js` declares the IPC channel names (`hx:messages`, `hx:choose`, `hx:key-*`, …) used by both main and the preload scripts |
 | `frontend/resources/` | the app icons (`icon.png`, `icon.ico`; macOS generates `icon.icns` from `icon.png`); electron-builder uses this as its build-resources folder |
@@ -28,7 +28,7 @@ The Floor is optional to work here: the in-memory demo and the test suite run wi
 | `backend/src/` | the Python backend only: every `.py`/`.pyw` module (`workbench_demo.py` is the CLI and compatibility re-exports; `session_base.py` holds the state/request plumbing shared by `demo_session.DemoSession` and `floor_live.LiveSession`, `http_server.py` the HTTP API and HX Edit/art asset server; `floor_*.py`, `nam_*.py`, …). It does not serve the renderer's HTML, scripts or styles. |
 | `backend/tests/` | the one pytest suite (545 tests collected; 522 pass, 23 skip on this Mac, plus 50 subtests) + node probes (`*_probe.cjs`), so Node must be on PATH (pytest is configured in the root `pyproject.toml`). `conftest.py` isolates every run from the player's data. |
 | `backend/requirements-dev.txt`, `backend/requirements-train.txt` | the dev packages (`msgpack`, `numpy`, `sounddevice`, `soundfile`, `pytest`, `pillow`, `pyusb`, `libusb-package`) and the NAM training tools. |
-| `docs/` | the player docs: `README.md` (index), `README-MACOS.md`, `README-WINDOWS.md`, `CHANGES.md`, `FLOOR-SETUP.md`, `FLOOR-WORKFLOW.md`, `PRODUCT-VISION.md`, `OPTIMIZE-AB.md`, `README_UPSTREAM.md`, `NOTES-portable-runtime-fr.md`, `guide/` (the EN/FR manual HTML sources + generated PDFs) and `screenshots/` (an archive of 39 pictures from earlier builds plus the app icon; see its README). The old macOS-only manuals were folded into the two platform-neutral manuals. |
+| `docs/` | the player docs: `README.md` (index), `README-MACOS.md`, `README-WINDOWS.md`, `CHANGES.md`, `DEPENDENCY.MD` (remaining HX Edit data), `FLOOR-SETUP.md`, `FLOOR-WORKFLOW.md`, `PRODUCT-VISION.md`, `OPTIMIZE-AB.md`, `README_UPSTREAM.md`, `NOTES-portable-runtime-fr.md`, `guide/` (the EN/FR manual HTML sources + generated PDFs) and `screenshots/` (an archive of 39 pictures from earlier builds plus the app icon; see its README). The old macOS-only manuals were folded into the two platform-neutral manuals. |
 | `backend/lib/` | `nam/` holds the 9 bundled NAM converter files (`nam2ir.py`, `hx_ctl.py`, `hx_dfu_reboot.py`, `nam_lite.py`, `nam_pack.py`, `sasm.py`, `ssim.py`, `recips_table.json`, `LICENSE`); `nam/helix-lt-nam-fit/` is a runtime clone, gitignored. `hx-unbound-floor/` is the pinned HX Unbound Floor git submodule (`helix-floor/floor/auto/floor_look.py`, the Art packs/Floor look tools); the bundle stages it at `lib/hx-unbound-floor/`. |
 | `.github/workflows/` | `tests.yml` runs the Node and Python suites on pushes and pull requests; `build-macos.yml` and `build-windows.yml` are the manual/reusable desktop builds; `release.yml` runs on a `v*` tag, calls both and publishes the `.dmg` and `.exe` GitHub Release assets. |
 
@@ -55,7 +55,7 @@ Python's pictures; Electron's page protocol serves the Vite build instead (`fron
   where used) and then a Vite module entry that mounts the React component tree with `createRoot` and calls the
   controller. Run `npm run build:renderer` (or `npm start`, which builds first) after renderer changes.
   Electron's app protocol serves `/api/boot.js` from the boot config and proxies `/api/*` and `/assets/*` to Python;
-  `DemoServer.boot_config()` is the source of the mode flags. The `main/app-protocol.js` reader rejects paths outside the
+  `DemoServer.boot_config()` is the source of the mode flags. The `main/services/app-protocol.js` reader rejects paths outside the
   renderer and applies the page CSP. The plain-browser host is gone. Legacy files in `src/renderer/legacy/` are not wired
   into the app and are excluded from Electron packaging.
 - `workbench.py` and `focus_view.py` build the catalog, library, layout and view data. `workbench_demo.py` is the
@@ -87,7 +87,7 @@ Python's pictures; Electron's page protocol serves the Vite build instead (`fron
 - The app is a standalone Electron app: there is no native platform layer and no HX Edit launcher/injection. The old
   C#/ObjC/Frida helpers (`frontend/platform`), `start-hx-edit-nam*`, and the native pane / TONE3000 browser drivers are
   gone. OS differences are limited to small capability branches (resource lookup, the libusb backend, data paths).
-- In a checkout the Electron app runs `backend/src` live (`frontend/src/main/paths.js`); `frontend/build/backend` is
+- In a checkout the Electron app runs `backend/src` live (`frontend/src/main/services/paths.js`); `frontend/build/backend` is
   gitignored build output from `scripts/bundle-backend.py`, only for the packaged app.
 
 ## Current Electron session boundary (document this honestly)
@@ -132,7 +132,7 @@ From the repository root, `npm install` installs both halves' dependencies: the 
 ```bash
 # one suite, no module-name clashes (pyproject.toml pins testpaths): 522 passed, 23 skipped on this Mac
 .venv/bin/python -m pytest -q --tb=no
-cd frontend && npm test                    # node --test: 65 pass
+cd frontend && npm test                    # node --test: 66 pass
 cd frontend && npm run build                # Vite: React 19 renderer -> frontend/build/renderer
 .venv/bin/python backend/src/workbench_demo.py --port 8765    # Electron backend; prints the ready line, serves the API only
 HX_EDIT_RES="/Applications/Line6/HX Edit.app/Contents/Resources" .venv/bin/python -m pytest \
@@ -184,8 +184,9 @@ files use NUL-terminated keys: `helix_catalog.load(..., clean_strings=True)` str
 
 ## Finishing a change
 
-1. Put platform-neutral Python in `backend/src` (one copy, no per-system duplicates); Electron main-process code in
-   `frontend/src/main`, preload code in `frontend/src/preload`, shared code in `frontend/src/shared`; React components,
+1. Put platform-neutral Python in `backend/src` (one copy, no per-system duplicates); Electron main-process IPC code in
+   `frontend/src/main/ipc`, main services in `frontend/src/main/services`, preload code in `frontend/src/preload`, shared
+   code in `frontend/src/shared`; React components,
    controllers and CSS in `frontend/src/renderer`; app icons in `frontend/resources`; the Vite build in
    `frontend/build/renderer`.
    Refresh the doc that names the behaviour (`README.md`, `frontend/README.md`, `docs/*.md`).

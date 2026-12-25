@@ -30,7 +30,7 @@ def create_server(resources: Path, port: int = 0, *, live: bool = False) -> Demo
     return DemoServer(("127.0.0.1", port), session, folders, live=live, live_error=error)
 
 
-# The desktop app reads this line on stdout to learn the address it listens on (frontend/src/main/backend.js).
+# The desktop app reads this line on stdout to learn the address it listens on (frontend/src/main/services/backend.js).
 READY_PREFIX = "HX_EDIT_UNBOUND_READY "
 
 
