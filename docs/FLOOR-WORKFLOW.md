@@ -35,10 +35,13 @@ the app's unsaved changes and undo history and reads the edit buffer again.
 | Tempo | Yes, 40–250 BPM, applied to the preset and its snapshots |
 | Snapshots | Recall; edit existing per-snapshot parameter values and bypass states; rename snapshots |
 | Routing | Input/output route words, lane B's own input/output, split type, split/mixer positions |
-| Load a preset | Yes from the unit's setlist list, including previous/next |
+| Load a preset | Yes from the unit's setlist list, including previous/next; another setlist's names can be looked at without loading |
 | Undo / redo | Yes, by re-sending a previous edit-buffer blob; history is cleared by a preset load or reload |
 | Save to the stored preset | Yes, after the page's confirmation; this is a flash write |
-| Floor look choices | The scene/look shown in the current session can change; saving a look for the Floor is not available |
+| Preset name | Rename the stored preset after a Save; snapshot names can be renamed at any time in the edit buffer |
+| Preset JSON | Yes: the top-bar Save shortcut and File → Export Preset JSON read the live preset and include its edit-buffer blob; that JSON can be imported back. Demo-format JSON also imports live for the model kinds the session can place |
+| Helix `.hlx` | File → Export Helix File (.hlx) writes an HX Edit `L6Preset` document; Open Helix File (.hlx) writes its chain into the live edit buffer (snapshot values, endpoints and assignments stay the live template's). Needs the bundled `hxconv` helper |
+| Floor look and Art packs | Look choices persist; Save for the Floor writes `floor-send.json`. Downloads and Send/Apply use the HX Unbound Floor tools and the firmware developer file; the page says what is missing when they are absent |
 | NAM / User IR slots | Read/list the 128 slots, verify their content id, upload and clear; put a capture/version on the selected NAM block; preview in slot 128; install the Pedal/Light versions; persistent NAM library |
 | Controller and footswitch assignments | Read the assignment tables; change a parameter's controller, travel and MIDI CC; put a block's bypass on a footswitch; set the footswitch's label, colour and momentary mode; MIDI bypass CC |
 | Levels | Scan the loaded setlist's preset(s) and snapshots through the recorded guitar or NAM input; apply output-Level trims per snapshot; Undo. The measurement routes the inputs to USB 7/8 and the final output to USB 1/2 and puts the routing back afterwards |
@@ -52,8 +55,8 @@ still select, edit, bypass, remove or move other kinds of block already in the p
 does not undo a save.
 
 In this Electron build the **top-bar Save button is intercepted by the preload** and runs **Export Preset JSON**
-(the same action as the File menu item). It does not send the flash-save command. In a live session that export
-endpoint is not implemented, so the top-bar button reports that the preset could not be exported. The confirmed
+(the same action as the File menu item). It does not send the flash-save command; in a live session it now reads the
+live preset and writes the Workbench preset-JSON file. The confirmed
 flash save is reached from the **Save** control in the **Presets** view (and its **Save, then load** action), which
 asks the page's confirmation question. The **File** menu binds Ctrl/⌘+S to **Export Preset JSON** as well. This is
 current behaviour, not a substitute for a preset-save instruction.
@@ -62,11 +65,13 @@ current behaviour, not a substitute for a preset-save instruction.
 
 These are notices or disabled behaviour in the live session; they are not implemented over USB:
 
-- renaming a **preset** (snapshot names are supported);
 - the built-in TONE3000 catalogue/preview (selection uses TONE3000's own page in the browser);
-- saving a Floor look and the art-pack sender;
-- importing a Helix `.hlx`/`.hls`/`.hlb` container or preset JSON, and exporting native/JSON presets (the offline
-  demo still has those file commands).
+- importing or exporting Helix `.hls`/`.hlb` containers (the offline demo still has those import commands and its
+  conservative HLS export). A single `.hlx` preset works live as described in the table.
+
+The live session's JSON export and stored-preset rename are current behaviour. Floor Art packs are wired but need
+the external HX Unbound Floor tools and the firmware builder's `.live.json` file; without them the page shows the
+missing pieces instead of offering a send. A real hard-wired send is not covered by the offline test suite.
 
 The offline demo keeps its in-memory sample preset and library, capture/IR and assignment edits, and
 NAM/Helix/preset-JSON file imports and exports. Anything done there disappears when the session ends. It does not
@@ -130,6 +135,19 @@ or was not compared; a fit error is shown as a percentage, not a guarantee of so
 compatible A2 model is downloaded into the NAM library and can be put on a Floor block from Library. The app does
 not embed the TONE3000 catalogue or preview the site's audio.
 
+## Floor look and Art packs
+
+The **Floor look** view writes its scene and background choices to `settings.json` and keeps them across launches.
+**Save for the Floor** writes `floor-send.json` in the NAM library folder for the Floor look tool. The **Art packs**
+tab reads the same state as the former Workbench; its download, Send to Floor, Apply now, Check the Floor and gear
+choice actions are wired to the HX Unbound Floor tool integration. A send or check opens the separate send window,
+waits for HX Edit to release USB, and can reopen this Electron app (the main process passes the relaunch command).
+
+This path needs the `hx-unbound-floor` checkout with its `helix-floor/floor/auto/floor_look.py` (the app looks next
+to itself or under `HX_UNBOUND_FLOOR`), the firmware builder's `.live.json` developer file, HX Edit's catalog and the
+USB packages. If any piece is missing the page names it and does not offer Send. The sender is a separate Tk window;
+the repository tests cover its store and state, not a physical Floor send.
+
 ## Editing workflow
 
 1. Pick a block in the signal chain. Its parameters and options appear below the chain.
@@ -146,10 +164,14 @@ not embed the TONE3000 catalogue or preview the site's audio.
 
 ## Presets and snapshots
 
-The Presets view shows the presets the unit reports for the loaded setlist. Loading a different preset reads its
+The Presets view shows the presets the unit reports for the loaded setlist. Its setlist tabs read the unit's setlist
+names and can show another setlist's preset names without loading; choosing a preset there loads it and makes that
+setlist the loaded one. Loading a different preset reads its
 edit buffer; it ends the previous preset's undo history. Arrows in the top bar move to the previous/next preset.
-A preset name edited in the page is not something the current live session can write; only snapshot names are
-renamed live.
+A preset name typed in the page is pending until the preset is saved. After the confirmed Save the app sends the
+stored-preset rename (HX Edit's own rename operation) and reads the setlist's names back; the Floor's stored name and
+this page then show the new name. A stored rename is not an Undo step. Snapshot names are edited in the edit buffer
+and remain separate from the preset name.
 
 Snapshots can be recalled and edited in place. A change for a snapshot that is not the current one is made by
 briefly recalling it, editing the record and returning, as the page has always described. Renaming a snapshot is an

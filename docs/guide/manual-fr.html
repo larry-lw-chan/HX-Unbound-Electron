@@ -231,9 +231,12 @@ ses snapshots. Un snapshot peut avoir sa propre valeur de tempo quand l'appareil
 <p>Ouvrez <strong>Presets</strong> pour voir les presets proposés par la session. La session directe liste la setlist
 signalée par l'appareil et peut en charger un ; les flèches de la barre supérieure chargent le preset précédent/suivant.
 La démo a deux presets d'exemple. Charger un preset lit un nouveau tampon d'édition et termine l'historique
-d'annulation du preset précédent. Changer la setlist affichée elle-même et renommer un preset sur l'appareil ne sont pas
-pris en charge par la session directe actuelle. Un nom de preset saisi dans la page est un renommage local et peut ne
-pas parvenir au Floor ; utilisez les noms de snapshots, qui sont pris en charge.</p>
+d'annulation du preset précédent. La vue Presets liste les setlists de l'appareil ; choisir une autre setlist en
+affiche les noms sans rien charger, et choisir un preset de cette liste le charge et devient la setlist chargée. Un
+nom de preset saisi dans la page reste en attente jusqu'à l'enregistrement de ce preset. Après
+l'enregistrement confirmé, l'application renomme la copie mémorisée du preset sur le Floor et relit les noms de la
+setlist ; le nouveau nom s'affiche alors. Ce renommage mémorisé n'est pas une étape d'Annuler. Les noms de snapshots
+restent modifiés séparément dans le tampon d'édition.</p>
 
 <h2 id="save">9. Annuler, Enregistrer et Recharger</h2>
 <h3>Annuler et Rétablir</h3>
@@ -249,8 +252,8 @@ demande confirmation et rappelle qu'Annuler ne peut pas la défaire.</p>
 
 <p><strong>Dans cette version Electron, le bouton Enregistrer de la barre supérieure n'est pas l'enregistrement
 flash.</strong> Le preload de l'application intercepte ce bouton et lance <strong>Export Preset JSON</strong>, la même
-action que <strong>File → Export Preset JSON…</strong> et son raccourci Ctrl/⌘+S. En session directe, le point d'accès
-d'export signale actuellement que le preset n'a pas pu être exporté. Pour enregistrer le preset dans le Floor, ouvrez
+action que <strong>File → Export Preset JSON…</strong> et son raccourci Ctrl/⌘+S. En session directe, il exporte le
+JSON du preset chargé. Pour enregistrer le preset dans le Floor, ouvrez
 la vue <strong>Presets</strong>, utilisez sa propre commande <strong>Save</strong> et confirmez. L'action
 <strong>Save, then load</strong> de la liste des presets utilise le même enregistrement confirmé. La démo refuse
 toujours Enregistrer.</p>
@@ -268,9 +271,10 @@ bouton <strong>Editor</strong> revient au Workbench. Choisir un autre bloc ici c
 du Workbench.</p>
 
 <p>La vue Focus possède aussi une zone d'apparence/fond et un panneau d'aperçu du Floor. Les choix de scène pris en
-charge par la session peuvent y être prévisualisés, mais enregistrer un fichier d'apparence pour le Floor et appliquer
-des packs d'illustrations ne sont pas implémentés. L'aperçu du Floor affiche l'état courant ; ce n'est pas un second
-éditeur.</p>
+charge par la session peuvent y être prévisualisés et sont conservés dans les réglages d'apparence. <strong>Save for
+the Floor</strong> écrit le fichier d'apparence. L'onglet Art packs de Floor look télécharge, vérifie et envoie avec
+les outils HX Unbound Floor ; sans ces outils et sans le fichier développeur du firmware, la page dit ce qui manque.
+L'aperçu du Floor affiche l'état courant ; ce n'est pas un second éditeur.</p>
 
 <h2 id="tuner">11. Accordeur et affichage DSP</h2>
 <p>Le bouton <strong>Tuner</strong>, ou <strong>Workbench → Tuner</strong> (Ctrl+T sous Windows, ⌘T sous macOS), ouvre un
@@ -328,9 +332,15 @@ Annuler, mais la capture reste dans la bibliothèque et peut y être replacée. 
 les versions dont aucun preset ouvert n'utilise l'emplacement. L'application retient ce qu'elle a lu sur cette
 connexion ; un nom n'est jamais considéré comme une preuve du contenu de l'emplacement.</p>
 
-<p>Les commandes du menu <strong>File</strong> pour les conteneurs Helix (<code>.hlx</code>, <code>.hls</code>,
-<code>.hlb</code>) et le JSON de preset restent dans la démo hors ligne. La session directe n'importe ni n'exporte
-actuellement ces fichiers et ne renomme pas le preset.</p>
+<p>Les conteneurs de setlist/bundle (<code>.hls</code>, <code>.hlb</code>) et leur export restent dans la démo hors
+ligne. Un preset <code>.hlx</code> unique fonctionne en direct : <strong>Export Helix File (.hlx)…</strong> écrit un
+document de preset HX Edit, et <strong>Open Helix File (.hlx)…</strong> écrit sa chaîne dans le tampon d'édition
+direct avec l'outil embarqué <code>hxconv</code>. L'import couvre la chaîne ; les valeurs de snapshots, les extrémités
+et les affectations du preset direct restent celles du preset direct. La session directe exporte aussi le preset au
+format JSON de l'application avec un champ <code>blob</code> qui contient le tampon d'édition ; ce fichier peut être
+réimporté. Un JSON de preset de la démo s'importe aussi en direct : il est reconstruit à partir de ses blocs et de ses
+valeurs de snapshots quand chaque modèle est de ceux que la session directe peut placer (ampli, préampli, délai,
+réverbération ou capture NAM).</p>
 
 <h2 id="assignments">13. Affectations de contrôleurs et de footswitches</h2>
 <p>Sélectionnez un bloc de la chaîne et ouvrez <strong>Bypass and controllers</strong>. La page lit la table
@@ -382,19 +392,21 @@ prévisualise pas l'audio du site.</p>
 <tr><td>Bibliothèque NAM persistante (session directe)</td><td><code>~/Library/Application Support/HX Edit NAM/NAM Library/</code></td><td><code>%LOCALAPPDATA%\HX Edit NAM\NAM Library\</code></td></tr>
 <tr><td>Environnement Python facultatif pour l'optimisation</td><td><code>~/Library/Application Support/HX Edit NAM/train-venv/</code></td><td><code>%LOCALAPPDATA%\HX Edit NAM\train-venv\</code></td></tr>
 <tr><td>Charges utiles converties, rendus A/B et fichiers de travail</td><td><code>~/Library/Application Support/HX Edit NAM/workbench/</code></td><td><code>%LOCALAPPDATA%\HX Edit NAM\workbench\</code></td></tr>
+<tr><td>Réglages Floor look et Show gear as</td><td><code>~/Library/Application Support/HX Edit NAM/settings.json</code></td><td><code>%LOCALAPPDATA%\HX Edit NAM\settings.json</code></td></tr>
+<tr><td>Préférences de Levels</td><td><code>~/Library/Application Support/HX Edit NAM/workbench-prefs.json</code></td><td><code>%LOCALAPPDATA%\HX Edit NAM\workbench-prefs.json</code></td></tr>
 </table>
 
 <p>La bibliothèque NAM de la session directe est persistante, comme le Python d'entraînement facultatif et le cache
 des charges utiles converties. La bibliothèque d'exemples, le preset et les modifications de la démo hors ligne sont
 en mémoire pour la session ; un téléchargement TONE3000 est écrit dans la bibliothèque persistante et recopié dans la
-copie de la démo. L'application n'écrit pas encore de <code>settings.json</code> général ; les choix du Workbench comme
-les préférences de Levels et la disposition sont des réglages de session.</p>
+copie de la démo. La session directe écrit les choix Floor look et Show gear as dans <code>settings.json</code> ; les
+préférences de Levels sont dans <code>workbench-prefs.json</code>. La disposition est un réglage de session.</p>
 
 <h2 id="menus">18. Menus, raccourcis et variables d'environnement</h2>
 <table>
 <tr><th>Menu</th><th>Entrées</th></tr>
 <tr><td>File</td><td>Import NAM Captures…, Import a Folder of NAM Captures…, Open Helix File (HLX, HLS, HLB)…, Import
-Preset JSON…, Export Preset JSON… (Ctrl/⌘+S), Export HX Unbound HLS…, Reload From Helix Floor, Close/Quit</td></tr>
+Preset JSON…, Export Preset JSON… (Ctrl/⌘+S), Export Helix File (.hlx)…, Reload From Helix Floor, Close/Quit</td></tr>
 <tr><td>Edit</td><td>Undo, Redo, Cut, Copy, Paste, Select All (rôles ordinaires d'édition de texte)</td></tr>
 <tr><td>Workbench</td><td>Tuner (Ctrl/⌘+T), TONE3000 Publishable Key…, Reveal Data Folder, Switch Demo Preset</td></tr>
 <tr><td>View</td><td>Zoom et Toggle Full Screen ; Developer Tools/Reload uniquement en développement ou avec
@@ -460,11 +472,11 @@ une capture absente de la bibliothèque de ce PC est affichée comme un IR simpl
 <h2 id="limitations">20. Limites actuelles</h2>
 <p>Les éléments suivants ne sont toujours pas disponibles depuis la session Electron actuelle :</p>
 <ul>
-  <li>L'envoi d'apparences/packs d'illustrations au Floor ou l'enregistrement d'un fichier d'apparence.</li>
-  <li>Renommer un preset sur l'appareil, changer la setlist affichée en direct et exporter un preset depuis une
-      session directe.</li>
-  <li>Importer un conteneur Helix <code>.hlx</code>/<code>.hls</code>/<code>.hlb</code> ou un JSON de preset, et
-      exporter un preset natif/JSON, en session directe. Ces commandes restent dans la démo hors ligne.</li>
+  <li>Envoyer les Art packs du Floor sans les outils HX Unbound Floor externes et le fichier développeur du firmware ;
+      quand ils manquent, la page Art packs dit ce qu'il faut.</li>
+  <li>Importer ou exporter des conteneurs de setlist/bundle Helix <code>.hls</code>/<code>.hlb</code>. Un preset
+      <code>.hlx</code> unique fonctionne en direct (sa chaîne seulement à l'import) ; le JSON de preset dans les deux
+      formats et le renommage du preset mémorisé fonctionnent.</li>
   <li>Un catalogue TONE3000 intégré ou une prévisualisation audio. La vue TONE3000 ouvre la page de choix du site dans
       le navigateur système et télécharge le premier modèle A2 compatible.</li>
   <li>Le scan des IR, Levels et les tâches d'optimisation/entraînement dans la démo hors ligne. Ses emplacements sont
@@ -492,7 +504,7 @@ python scripts/build-windows.py      # sous Windows x64</pre>
 <p>La compilation embarque le runtime Python et le backend, puis electron-builder écrit l'installeur. Pousser un tag
 <code>v*</code> lance les workflows macOS et Windows et publie le <code>.dmg</code> et le <code>.exe</code> dans la GitHub
 Release. La suite Python est configurée pour <code>backend/tests</code> ; le frontend utilise <code>node --test</code>.
-Sur ce dépôt, les suites annoncent 501 réussites / 23 ignorés (Python) et 53 réussites (frontend) sur le Mac de
+Sur ce dépôt, les suites annoncent 513 réussites / 23 ignorés (Python) et 53 réussites (frontend) sur le Mac de
 développement.</p>
 
 <h2 id="credits">22. Crédits et mentions légales</h2>

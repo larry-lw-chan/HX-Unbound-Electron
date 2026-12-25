@@ -153,6 +153,11 @@ class LiveSlots:
             return None
         return self.session._find_block(selected)
 
+    def slots(self):
+        """The live IR slot memory in floor_send's [[slot, name, contentId], ...] shape."""
+        return [[slot, self.names.get(slot, ''), self.content.get(slot)]
+                for slot in sorted(self.names)]
+
     def _state_message(self):
         return [{'type': 'state', 'state': copy.deepcopy(self.session.state)}]
 

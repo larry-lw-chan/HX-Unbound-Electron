@@ -17,15 +17,18 @@ The Electron app currently has two useful sessions and they do not offer the sam
 |---|---|---|
 | Edit the loaded preset (parameters, bypass, snapshots, tempo, routing, models, add/remove/move, undo/redo) | Yes, in the unit's edit buffer | Yes, in memory |
 | Save to a stored preset | Yes, after confirmation (flash write) | No |
+| Preset rename | After Save, the stored name is changed and read back | In memory |
 | NAM capture library / User IR slots | Persistent library; list/read/upload/clear, content-id verification, slot-128 preview, versions | In-memory sample library; `.nam` import and conversion when possible; IR slots are simulated in memory |
 | Controller/footswitch assignments | Read/edited from the unit's preset document and switch settings | Yes, in memory |
 | Levels | Yes, when the unit and USB audio are present; scan, Apply and Undo | No |
 | Optimization / version training and A/B Hear | Yes, after the training-tools download | No |
 | TONE3000 selection | Site's choose-tone page in the system browser, then download to the library | Same; the result is mirrored into the demo library |
-| `.hlx`/`.hls`/`.hlb` and preset JSON import/export | No | Yes, in memory/conservative |
-| Floor look save / art-pack send | No | No |
+| `.hlx`/`.hls`/`.hlb` and preset JSON import/export | Preset JSON export/re-import (live export carries its edit-buffer blob), demo-format JSON import for placeable models, and `.hlx` export/import via the bundled `hxconv` helper (chain only on import); `.hls`/`.hlb` remain offline-demo only | Yes, in memory/conservative |
+| Setlists | Names browsed without loading; another setlist's preset can be loaded | Demo has one list |
+| Floor look / Art packs | Look settings persist and Save writes `floor-send.json`; downloads and Send/Apply use the HX Unbound Floor tools and report missing requirements | No |
 
-The live tools live in `../backend/src/library_backend.py`, `live_slots.py`, `live_assign.py` and `live_levels.py`.
+The live tools live in `../backend/src/library_backend.py`, `live_slots.py`, `live_assign.py`, `live_levels.py` and
+`live_floor.py`.
 Long jobs run on worker threads and queue messages through `SessionBase.push()`; the page polls `{name: "poll"}`
 every 500 ms. See [../docs/FLOOR-WORKFLOW.md](../docs/FLOOR-WORKFLOW.md) and the
 [manual](../docs/guide/manual-en.html) for the current boundaries.
@@ -48,7 +51,7 @@ Ctrl/⌘+S does. The backend's confirmed `save` ask (the live flash write) is re
 | TONE3000 key | `src/live.js` | The saved TONE3000 Publishable Key file |
 | Live Workbench over USB | `../backend/src/floor_live.py` | The Helix's own preset in the editor (HX Edit must be closed) |
 | Pages and pictures | `src/renderer/` | `workbench.html`, `focus_view.html`, their JavaScript/styles and `images/`; Electron serves them. Python reads pictures/metadata through `../backend/src/ui_assets.py` |
-| Menus | `src/menu.js` | File (library files, preset JSON, HLS, Reload From Helix Floor), Edit, Workbench (Tuner, TONE3000 key, demo preset), View, Window, Help |
+| Menus | `src/menu.js` | File (library files, preset JSON, Helix .hlx export, Reload From Helix Floor), Edit, Workbench (Tuner, TONE3000 key, demo preset), View, Window, Help |
 | TONE3000 key window | `src/key.html`, `src/key-preload.js` | Save or remove the Publishable Key; a saved key is never shown again |
 | Bundler | `../scripts/bundle-backend.py` | Builds `build/backend`: Python runtime, backend `src`, converter files, optional art |
 | Packager | `../scripts/build-macos.sh`, `../scripts/build-windows.py`, `../scripts/after-pack.js` | electron-builder `.dmg` on macOS and the NSIS `.exe` on Windows (ad-hoc signed on macOS when no Developer ID is set) |

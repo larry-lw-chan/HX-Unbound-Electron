@@ -12,18 +12,25 @@ symbol, and the block's "stereo" says which variant it is.
 from __future__ import annotations
 
 import copy
+import base64
 import json
 import math
+import time
 from pathlib import Path
 
 import floor_firmware
 import floor_usb
+import hlx_convert
+import helix_assign
 import helix_blob
 import helix_catalog
 import library_backend
 import live_assign
+import live_floor
 import live_levels
 import live_slots
+import nam_catalog
+import focus_view
 
 from session_base import SessionBase
 
@@ -138,6 +145,9 @@ class LiveSession(SessionBase):
         self.magic = helix_blob.MAGIC
         self.sections = {}
         self.current_preset = {'setlist': 0, 'preset': 0, 'name': '', 'modified': False}
+        self._preset_rename = None
+        self._setlist_names = None
+        self._looking = None
         self._undo_blobs, self._redo_blobs = [], []
         super().__init__(catalog)
         self.library_backend = library_backend.LibraryBackend(emit=self.push)
@@ -147,6 +157,11 @@ class LiveSession(SessionBase):
         self.levels = live_levels.LiveLevels(self, self.slots)
         self.library_backend.on_status = lambda: self.push(
             {'type': 'session', 'kind': 'status', 'data': self.slots.status()})
+        # The look and Art packs views share the legacy Floor tool's state.  Keep their settings on this PC so a
+        # look survives a new launch; the default is the same empty settings the demo starts with.
+        self.demo_settings = nam_catalog.load_settings()
+        self.look = focus_view.look_view(self.demo_settings)
+        self.floor = live_floor.LiveFloor(self)
         self.reload()
 
     def _sync_selected(self):
@@ -154,6 +169,20 @@ class LiveSession(SessionBase):
         adapter = getattr(self, 'assignments', None)
         if adapter is not None:
             adapter.apply_to_state()
+
+    def _change_look(self, value):
+        answer = super()._change_look(value)
+        if answer and answer[0].get('type') == 'look':
+            try:
+                nam_catalog.write_settings(self.demo_settings)
+            except OSError as error:
+                self.trace(f'floor look: could not keep the look settings ({error})')
+            # The Art packs/Floor chip state depends on the look (pending/count); keep the page current.
+            try:
+                answer = answer + self.floor.messages(fresh=True)
+            except Exception as error:
+                self.trace(f'floor look: could not read the Floor look state ({error})')
+        return answer
 
     # ---- the unit's palette of models ----------------------------------------------------------------------
 
@@ -203,6 +232,7 @@ class LiveSession(SessionBase):
 
     def reload(self):
         """Read the unit's current preset and its edit buffer and build the page's state from them."""
+        self._looking = None
         self.current_preset = self.editor.current()
         self.adopt(self.editor.edit_buffer())
         return self._messages()
@@ -242,9 +272,23 @@ class LiveSession(SessionBase):
             'topology': [self._topology_word(dsp) for dsp in (0, 1)],
             'captures': [], 'irs': [], 'versionCaptures': [],
             'undoAt': len(self._undo_blobs), 'redo': bool(self._redo_blobs),
+            'presetRenameReady': True,
+            'presetRename': dict(self._preset_rename) if self._preset_rename else None,
         }
         if getattr(self, 'slots', None) is not None:
             state.update(self.slots.state_fields())
+        setlists = self._setlist_names
+        if setlists is None:
+            try:
+                setlists = self.editor.setlist_names()
+            except (AttributeError, floor_usb.FloorUsbError):
+                setlists = []
+            self._setlist_names = setlists
+        if setlists:
+            state['setlists'] = {'names': list(setlists),
+                                 'shown': self._looking['setlist'] if self._looking
+                                 else self.current_preset.get('setlist', 0)}
+        state['looking'] = copy.deepcopy(self._looking) if self._looking else None
         return state
 
     def _device_blocks(self):
@@ -393,6 +437,228 @@ class LiveSession(SessionBase):
 
     def export_nam_data(self, identity):
         return self.library_backend.export_nam(identity)
+
+    def preset_document(self):
+        """The Workbench's preset-JSON form of the live preset (the same shape the demo exports).
+
+        HX Edit's native containers are a separate format; this is the app's own JSON, read back by the demo.
+        The document is a snapshot of the edit buffer and does not include the undo history."""
+        with self._lock:
+            blocks = [copy.deepcopy(block) for block in self.state['blocks']
+                      if str(block.get('id', '')).startswith('block')]
+            identities = {self._identity(block) for block in blocks}
+            assignments = {}
+            selected = copy.deepcopy(self.state.get('selected'))
+            for block in blocks:
+                self.state['selected'] = {'dsp': block['dsp'], 'id': block['id']}
+                self._sync_selected()
+                assignments[self._identity(block)] = copy.deepcopy(self.state.get('assign') or {})
+            self.state['selected'] = selected
+            try:
+                self._sync_selected()
+            except Exception:
+                pass
+            settings = copy.deepcopy(self.demo_settings)
+            return {
+                'format': 'hx-edit-unbound-demo',
+                'version': 1,
+                'blob': base64.b64encode(self.blob).decode('ascii'),
+                'preset': {'name': self.state['preset'].get('name', ''),
+                           'tempo': self.state.get('tempo', 120.0)},
+                'blocks': blocks,
+                'snapshots': list(self.state.get('snapshots') or []),
+                'snapshot': self.state.get('snapshot', 0),
+                'snapshotValues': [{key: copy.deepcopy(record) for key, record in records.items()
+                                    if key in identities} for records in self.snapshot_values],
+                'settings': settings,
+                'assignments': assignments,
+            }
+
+    def import_document(self, document):
+        """Load a live preset-JSON export into the edit buffer.
+
+        The document must carry the ``blob`` field that ``preset_document`` writes: the edit-buffer document already
+        encodes every block, parameter, snapshot and assignment exactly, so no lossy JSON-to-blob conversion is
+        involved. Demo-exported JSON (which has no device blob) is still a demo-only import.
+        """
+        if not isinstance(document, dict) or document.get('format') != 'hx-edit-unbound-demo' \
+                or document.get('version') != 1:
+            return self._notice('Unsupported preset JSON.')
+        encoded = document.get('blob')
+        if not isinstance(encoded, str) or len(encoded) > 4 * 1024 * 1024:
+            return self._import_demo_document(document)
+        try:
+            raw = base64.b64decode(encoded, validate=True)
+            magic, sections = helix_blob.decode(raw)
+        except Exception:
+            return self._notice('The live edit-buffer data in that preset JSON could not be read.')
+        for dsp in helix_blob.SECTION_DSP:
+            for entry in helix_blob.grid(sections, dsp):
+                if helix_blob.is_block(entry):
+                    model_id = helix_blob.block_model(entry)
+                    if not 0 <= model_id < len(self.table) or not self.symbol_of(model_id):
+                        return self._notice('That preset JSON uses a model this unit has not declared.')
+        try:
+            self.editor.set_edit_buffer(raw, settle=0.4)
+        except floor_usb.FloorUsbError as error:
+            return self._notice(f'The unit did not take the preset JSON: {error}')
+        self._undo_blobs.clear()
+        self._redo_blobs.clear()
+        self.adopt(raw)
+        self.current_preset['modified'] = True
+        return self._messages()
+
+    def _import_demo_document(self, document):
+        """Import a Workbench demo-format JSON (no live blob) through the same document validator.
+
+        Only models the live session can place are accepted (amp/preamp/delay/reverb).  The demo's snapshot records
+        become source-19 snapshot parameters on the live blob; controller assignments are rebuilt where possible.
+        """
+        import demo_session
+        demo = demo_session.DemoSession(self.catalog)
+        for key in ('captures', 'irs', 'versionCaptures'):
+            demo.state[key] = copy.deepcopy(self.state.get(key, []))
+        answer = demo.import_document(document)
+        if answer and answer[0].get('type') == 'notice':
+            return self._notice(answer[0].get('text'))
+        blocks = [block for block in demo.state['blocks']
+                  if str(block.get('id', '')).startswith('block')]
+        for block in blocks:
+            if self.kind_of(block.get('model', '')) is None \
+                    or self.variant_id(block.get('model', ''), bool(block.get('stereo'))) is None:
+                return self._notice('The live session cannot place every model in that preset JSON.')
+        old_count = len(helix_blob.snapshot_names(self.sections))
+        if len(demo.state.get('snapshots') or []) < 1 or old_count < 1:
+            return self._notice('That preset JSON has no snapshots the live session can use.')
+        if len(demo.state['snapshots']) > old_count:
+            return self._notice('That preset JSON has more snapshots than the live preset.')
+        count = old_count
+        sections = self.sections
+        for dsp in helix_blob.SECTION_DSP:
+            grid = helix_blob.grid(sections, dsp)
+            for index in range(len(grid)):
+                if helix_blob.is_block(grid[index]):
+                    grid[index] = helix_blob.empty_slot()
+            self._lane_b_empty(dsp)
+        sections[4] = [None] * 20
+        added = []
+        for block in blocks:
+            dsp = block['dsp']
+            lane = block.get('path', 0)
+            place = block['position']
+            model_id = self.variant_id(block['model'], bool(block.get('stereo')))
+            names = self.parameters_of(model_id)
+            values = self._new_model_values(model_id, block['model'])
+            record = (demo.snapshot_values[0].get(self._identity(block)) or {})
+            for index, name in enumerate(names):
+                if name in (record.get('values') or {}):
+                    values[index] = record['values'][name]
+            if lane == 1:
+                self._lane_b_ready(dsp, place)
+            grid = helix_blob.grid(sections, dsp)
+            grid[helix_blob.entry_index(lane, place)] = helix_blob.new_block(
+                model_id, self.kind_of(block['model']), values, bool(record.get('enabled', True)))
+            added.append((self._identity(block), block, dsp,
+                          helix_blob.entry_index(lane, place), names))
+        for index in range(count):
+            name = (demo.state['snapshots'][index] if index < len(demo.state['snapshots'])
+                    else 'SNAPSHOT %d' % (index + 1))
+            helix_blob.set_snapshot_name(sections, index, name)
+        helix_blob.set_snapshot_index(sections, min(demo.state.get('snapshot', 0), count - 1))
+        tempo = float(demo.state.get('tempo', 120.0))
+        sections[5][helix_blob.K_TEMPO] = tempo
+        for snapshot in (sections.get(10) or {}).get(helix_blob.K_SNAPSHOTS) or []:
+            if isinstance(snapshot, dict):
+                snapshot[helix_blob.SNAPSHOT_TEMPO] = tempo
+        records = (demo.snapshot_values + [demo.snapshot_values[-1]] * (count - len(demo.snapshot_values)))
+        for index in range(count):
+            for identity, block, dsp, grid, names in added:
+                record = records[index].get(identity) or {}
+                helix_blob.set_snapshot_enabled(sections, index, dsp, grid, bool(record.get('enabled', True)))
+        for identity, block, dsp, grid, names in added:
+            recs = [records[index].get(identity) or {} for index in range(count)]
+            params = (self.catalog.get('models') or {}).get(block['model'], {}).get('params') or []
+            for param_index, name in enumerate(names):
+                values = [(rec.get('values') or {}).get(name) for rec in recs]
+                if all(value == values[0] for value in values):
+                    continue
+                if not helix_assign.set_controller(sections, dsp, grid, param_index, params, 19):
+                    return self._notice('Could not rebuild the preset JSON’s snapshot values on this unit.')
+                record = helix_blob.snapshot_record(sections, dsp, grid, param_index)
+                if record is None:
+                    return self._notice('Could not rebuild the preset JSON’s snapshot values on this unit.')
+                row = record['row']
+                for index, value in enumerate(values):
+                    snapshot = helix_blob._snapshot_entry(sections, index)
+                    rows = snapshot.get(helix_blob.SNAPSHOT_VALUES)
+                    if not isinstance(rows, list):
+                        rows = []
+                        snapshot[helix_blob.SNAPSHOT_VALUES] = rows
+                    if not any(isinstance(row_item, list) and len(row_item) >= 3
+                               and row_item[1] == row for row_item in rows):
+                        rows.append([False, row, value])
+                    helix_blob.set_snapshot_value(sections, index, row, value)
+        for identity, block, dsp, grid, names in added:
+            controls = ((demo.demo_assignments.get(identity) or {}).get('controls') or {})
+            params = (self.catalog.get('models') or {}).get(block['model'], {}).get('params') or []
+            for param_index, name in enumerate(names):
+                control = controls.get(name) or {}
+                source = control.get('controller', 0)
+                if source and source != 19:
+                    helix_assign.set_controller(sections, dsp, grid, param_index, params, source,
+                                                min=control.get('min'), max=control.get('max'),
+                                                cc=control.get('cc') or 0)
+            footswitch = ((demo.demo_assignments.get(identity) or {}).get('footswitch') or {})
+            index = footswitch.get('index')
+            flat = dsp * helix_assign.GRID_SIZE + grid
+            if isinstance(index, int) and 1 <= index <= 11:
+                source = helix_assign.source_for_footswitch(index)
+                if source is not None:
+                    helix_assign.assign_bypass(sections, flat, source, True)
+            if footswitch.get('cc'):
+                self.assignments._set_midi_bypass(flat, footswitch['cc'])
+        blob = helix_blob.encode(self.magic, sections, like=self.blob)
+        try:
+            self.editor.set_edit_buffer(blob, settle=0.4)
+        except floor_usb.FloorUsbError as error:
+            return self._notice(f'The unit did not take the preset JSON: {error}')
+        self._undo_blobs.clear()
+        self._redo_blobs.clear()
+        self._looking = None
+        self.adopt(blob)
+        self.current_preset['modified'] = True
+        return self._messages()
+
+    def import_native_data(self, data, filename):
+        if Path(filename).suffix.lower() != '.hlx':
+            return self._notice('The live session imports .hlx presets; .hls and .hlb containers remain in the demo.')
+        try:
+            blob = hlx_convert.import_hlx(data, self.blob, self.resources)
+            helix_blob.decode(blob)
+        except Exception as error:
+            return self._notice(f'The .hlx file could not be imported: {error}')
+        try:
+            self.editor.set_edit_buffer(blob, settle=0.4)
+        except floor_usb.FloorUsbError as error:
+            return self._notice(f'The unit did not take the .hlx preset: {error}')
+        self._undo_blobs.clear()
+        self._redo_blobs.clear()
+        self._looking = None
+        self.adopt(blob)
+        self.current_preset['modified'] = True
+        return self._messages() + self._notice(
+            'The .hlx chain is in the edit buffer; the preset’s snapshot values, endpoints and assignments stay '
+            'as the live preset had them.')
+
+    def export_native_data(self, suffix='.hls'):
+        try:
+            data = hlx_convert.export_hlx(self.blob, self.state.get('preset', {}).get('name') or '', self.resources)
+        except hlx_convert.HlxConvertError as error:
+            self.native_export_error = f'The .hlx preset could not be exported: {error}'
+            return None
+        self.native_export_error = None
+        name = (self.state.get('preset', {}).get('name') or 'HX Edit Unbound preset')[:40].replace('/', '-')
+        return name + '.hlx', data
 
     def _topology_word(self, dsp):
         """The path's shape word from the unit's own routing flags (the split's and the mixer's body key 18):
@@ -1031,8 +1297,11 @@ class LiveSession(SessionBase):
     def _live_rename(self, value):
         if not isinstance(value, dict):
             return self._notice('Invalid rename.')
-        if value.get('what') != 'snapshot':
-            return self._notice('Only snapshot names can be changed in the live session.')
+        what = value.get('what')
+        if what == 'preset':
+            return self._rename_stored_preset(value)
+        if what != 'snapshot':
+            return self._notice('Unknown rename request.')
         index, name = value.get('index'), value.get('name')
         count = len(self.state.get('snapshots') or [])
         if (isinstance(index, bool) or not isinstance(index, int) or not 0 <= index < count
@@ -1049,6 +1318,51 @@ class LiveSession(SessionBase):
         self.state['snapshots'][index] = name
         self._push(previous)
         self._refresh()
+        return self._messages()
+
+    def _rename_stored_preset(self, value):
+        """Rename the preset's stored copy (after Save), then read the setlist's names back to confirm it."""
+        setlist, number, name = value.get('setlist'), value.get('number'), value.get('name')
+        if (isinstance(setlist, bool) or not isinstance(setlist, int) or not 0 <= setlist < 8
+                or isinstance(number, bool) or not isinstance(number, int) or not 0 <= number < 128
+                or not isinstance(name, str) or not 1 <= len(name) <= 16
+                or not all(0x20 <= ord(char) < 0x7f for char in name)):
+            return self._notice('Invalid preset name.')
+        if len(name) != len(name.rstrip()):
+            return self._notice('Invalid preset name.')
+        attempt = {'setlist': setlist, 'number': number, 'name': name, 'state': 'asked'}
+        self._preset_rename = attempt
+        try:
+            self.editor.rename_preset(setlist, number, name)
+        except floor_usb.FloorUsbError as error:
+            attempt['state'] = 'failed'
+            attempt['error'] = str(error)
+            self.state['presetRename'] = dict(attempt)
+            return self._messages()
+        names, deadline = None, time.monotonic() + 3.0
+        while True:
+            try:
+                names = self.editor.preset_names(setlist)
+            except floor_usb.FloorUsbError as error:
+                attempt['state'] = 'failed'
+                attempt['error'] = str(error)
+                break
+            if number < len(names) and names[number] == name:
+                attempt['state'] = 'ok'
+                break
+            if time.monotonic() >= deadline:
+                attempt['state'] = 'failed'
+                break
+            time.sleep(0.1)
+        if attempt['state'] == 'ok':
+            current_setlist = self.current_preset.get('setlist', 0)
+            current_number = self.current_preset.get('preset', 0)
+            if setlist == current_setlist and number == current_number:
+                self.current_preset['name'] = name
+                self.state['preset']['name'] = name
+            if setlist == current_setlist and isinstance(names, list):
+                self.state['presets'] = list(names)
+        self.state['presetRename'] = dict(attempt)
         return self._messages()
 
     def _live_tempo(self, value):
@@ -1091,7 +1405,39 @@ class LiveSession(SessionBase):
         self._undo_blobs.clear()
         self._redo_blobs.clear()
         self.current_preset = self.editor.load_preset(number, setlist=setlist, settle=0.8)
+        self._looking = None
         self.adopt(self.editor.edit_buffer())
+        return self._messages()
+
+    def _live_setlist(self, value):
+        """Show another setlist's preset names without loading one (the Presets list's setlist tabs)."""
+        index = value.get('setlist') if isinstance(value, dict) else None
+        if isinstance(index, bool) or not isinstance(index, int) or not 0 <= index < 8:
+            return self._notice('Invalid setlist.')
+        names = self._setlist_names
+        if names is None:
+            try:
+                names = self.editor.setlist_names()
+            except (AttributeError, floor_usb.FloorUsbError):
+                names = []
+            self._setlist_names = names
+        if not names:
+            return self._notice('The unit did not send its setlist names.')
+        if not 0 <= index < len(names):
+            return self._notice('That setlist is not on this unit.')
+        loaded = self.current_preset.get('setlist', 0)
+        if index == loaded:
+            self._looking = None
+        else:
+            try:
+                found = self.editor.preset_names(index)
+            except floor_usb.FloorUsbError:
+                self._looking = {'setlist': index, 'state': 'failed', 'names': []}
+            else:
+                self._looking = {'setlist': index, 'state': 'ok', 'names': list(found)}
+        self.state.setdefault('setlists', {'names': list(names), 'shown': loaded})
+        self.state['setlists']['shown'] = index
+        self.state['looking'] = copy.deepcopy(self._looking) if self._looking else None
         return self._messages()
 
     def _live_save(self, value):
@@ -1173,6 +1519,8 @@ class LiveSession(SessionBase):
             return self._live_snap_value(block, value)
         if name == 'rename':
             return self._live_rename(value)
+        if name == 'setlist':
+            return self._live_setlist(value)
         if name == 'preset':
             return self._live_preset(value)
         if name == 'reload':
@@ -1213,8 +1561,9 @@ class LiveSession(SessionBase):
         if name == 'assign':
             return self._live_assign(value)
         if name == 'floor':
-            return [{'type': 'floor', 'floor': {'live': True, 'packs': [], 'choice': None,
-                                                'model': (self.identity or {}).get('model', '')}}]
+            return self.floor.handle(value)
+        if name == 'lookSave':
+            return self.floor.save_look()
         return super()._handle(request)
 
     def _live_library_session(self, value):
@@ -1254,6 +1603,7 @@ class LiveSession(SessionBase):
                 self._undo_blobs.clear()
                 self._redo_blobs.clear()
                 self.current_preset = current
+                self._looking = None
                 self.adopt(self.editor.edit_buffer())
                 return True
             blob = self.editor.edit_buffer()

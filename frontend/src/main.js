@@ -149,6 +149,9 @@ async function startBackend() {
   // On macOS that is Application Support, the same place the TONE3000 key window and the app's own data live.
   const backendEnv = { HX_EDIT_UNBOUND_RENDERER: renderer };
   if (process.platform === 'darwin' && !process.env.LOCALAPPDATA) backendEnv.LOCALAPPDATA = app.getPath('appData');
+  // The optional Floor send window closes HX Edit and reopens this same Electron app when it is done.
+  backendEnv.HX_EDIT_UNBOUND_RELAUNCH = JSON.stringify(app.isPackaged ? [process.execPath]
+    : [process.execPath, app.getAppPath()]);
   backend = new Backend({
     command: runtime.command,
     // --live: the Workbench edits the Helix on USB (floor_live.LiveSession). When no unit answers — or HX Edit holds

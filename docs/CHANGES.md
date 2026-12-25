@@ -29,6 +29,34 @@ script-based macOS/Windows launchers; those are retired and their old manuals ar
 - Packaging adds the audio packages (`numpy`, `sounddevice`, `soundfile`) to the bundled runtime. The demo still
   keeps its in-memory sample library and does not run the live slot scan, Levels or training jobs.
 
+## Live preset naming, JSON export and Floor look / Art packs
+
+- The live session can rename the **stored preset** after a confirmed Save. The page's pending-name flow now sees
+  `presetRenameReady`, and `rename {what: 'preset', …}` uses HX Edit's Librarian operation 3 with a fallback to
+  editor command 6 on units that refuse the first form. The setlist's names are read back before the outcome is
+  reported; the edit buffer and undo history are untouched.
+- The live session exports the Workbench's preset JSON (same shape as the demo's export) plus a `blob` field with
+  the edit-buffer document; the top-bar Save shortcut and File → Export Preset JSON now work in a live session.
+  Importing that live-exported JSON puts the blob back into the edit buffer. A demo-format JSON (without the blob)
+  is also imported through the Workbench validator and rebuilt as snapshot parameters; it supports the model kinds
+  the live session can place. A single `.hlx` preset exports and imports live through the hxconv helper (its chain
+  only on import); `.hls`/`.hlb` containers remain offline-demo commands.
+- The live session reads the unit's setlist names and can show another setlist's preset names (`state.setlists`,
+  `state.looking`) without loading anything; a preset chosen in that list loads through the normal setlist/number
+  path. The FakeEditor and USB fake cover this flow.
+- `live_floor.py` wires the Workbench's Floor look and Art packs views to `floor_send.FloorActions`. The live session
+  loads the look settings from `settings.json`, persists look/gear choices and Save for the Floor writes
+  `floor-send.json`. Art-pack downloads, Show gear as, Send/Apply, Check and Restarted are handled; missing
+  `hx-unbound-floor` tools or the firmware `.live.json` are reported by the existing page state.
+- `frontend/src/main.js` passes the Electron relaunch command to the backend so the separate Floor send window can
+  reopen the app after its work.
+- `helix_native` also reads HX Edit's plain `.hlx` JSON (in addition to the encoded container wrapper).
+- Added `tools/hxconv`, a small Rust helper using hx-catalog. `scripts/build-hxconv.py` builds it; bundle-backend
+  builds and copies it into the bundle's `bin/`. The live session's File → Export Helix File (.hlx) writes a real
+  HX Edit `L6Preset` document, and Open Helix File (.hlx) writes its chain into the live edit buffer through a
+  template. hx-catalog's import handles the chain; snapshot values, endpoints and assignments remain the live
+  template's. `.hls`/`.hlb` container import/export stays in the offline demo.
+
 ## Documentation refresh
 
 - Rewrote the user documentation around the current Electron app: platform guides, the Floor setup and live
@@ -36,8 +64,10 @@ script-based macOS/Windows launchers; those are retired and their old manuals ar
 - The separate macOS manuals were folded into the platform-neutral manuals. The manuals no longer describe the
   retired `setup-macos.sh`, `setup.ps1`, `start.ps1` or HX Edit-injection workflow.
 - Documented the wired live library/slot/assignment/Levels/optimization/TONE3000 tools and the remaining boundary:
-  the offline demo keeps its in-memory sample library, and the live session still does not save Floor looks/art
-  packs, rename a preset, or import/export Helix containers or preset JSON.
+  the offline demo keeps its in-memory sample library; live preset JSON export, stored-preset rename and Floor
+  look/Art packs are now documented as wired. Live preset-JSON export and import (live and demo formats) and
+  setlist browsing/loading work; a single `.hlx` preset works live through hxconv, while `.hls`/`.hlb` containers
+  remain offline-demo commands.
 - Documented current data locations (the app's `desktop.json` and log, and the TONE3000 key). Demo library and demo
   edits are session-only.
 - Documented the Electron preload's override of the top-bar Save button: it, and the Ctrl/⌘+S shortcut, run preset-JSON

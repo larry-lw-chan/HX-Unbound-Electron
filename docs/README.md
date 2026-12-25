@@ -36,11 +36,19 @@ HX Edit injection tools are retired.
   are downloaded.
 - TONE3000 selection: opens TONE3000's own choose-tone page in the default browser, downloads the first compatible
   A2 model and adds it to the NAM library. It is not a built-in TONE3000 catalogue or preview.
+- Renames a saved live preset from the top bar and exports the live preset as preset JSON (with its edit-buffer blob,
+  which can be imported back live). Demo-format preset JSON also imports live for the model kinds it can place;
+  `.hlx` export/import uses the bundled `hxconv` helper and hx-catalog. `.hls`/`.hlb` containers remain an
+  offline-demo command.
+- Browses the unit's setlists (`state.setlists` / `looking`) and loads a preset from another setlist.
+- Keeps Floor look choices and saves `floor-send.json` for the Floor. The Art packs downloader and Send/Apply paths
+  use the external HX Unbound Floor tools and firmware developer file, and report what is missing when they are not
+  installed.
 - Stores the TONE3000 Publishable Key and exposes it from the Workbench menu.
 
 The offline demo session keeps its in-memory sample preset/library, controller assignments, and Helix/preset-JSON
 import/export. It does not run the live IR slot scanner, Levels or the training/optimizer jobs; a TONE3000 selection
-is still mirrored into the demo library. Sending art packs or saving looks to the Floor is still not wired. The
+is still mirrored into the demo library. The
 [manual](guide/manual-en.html#limitations) and [live workflow](FLOOR-WORKFLOW.md#what-the-live-session-still-does-not-do)
 spell these out.
 

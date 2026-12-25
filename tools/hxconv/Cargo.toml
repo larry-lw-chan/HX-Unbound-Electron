@@ -1,0 +1,11 @@
+[package]
+name = "hxconv"
+version = "0.1.0"
+edition = "2021"
+description = "HX Edit .hlx <-> l6-helix edit-buffer conversion for HX Edit Unbound"
+license = "MIT"
+
+[dependencies]
+hx-catalog = "0.12.1"
+hx-proto = "0.12.1"
+serde_json = "1"

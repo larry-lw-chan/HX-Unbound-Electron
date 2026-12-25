@@ -1,9 +1,10 @@
 # Screenshots archive
 
 The pictures in this folder were taken from earlier builds of HX Edit Unbound. Several show the retired
-HX Edit-injection application and its layout. Levels, NAM/IR slot management, optimization and TONE3000 selection are
-now wired into the Electron app, but their pages look different from these pictures; Floor art-pack sending is still
-not available. The pictures are kept as design/reference material and are not used by the current manual.
+HX Edit-injection application and its layout. Levels, NAM/IR slot management, optimization, TONE3000 selection and the
+Floor look/Art packs path are now wired into the Electron app, but their pages look different from these pictures.
+Floor Art packs need the external HX Unbound Floor tools and firmware developer file. The pictures are kept as
+design/reference material and are not used by the current manual.
 
 The current user manual is text-only so that a picture cannot imply a feature the build does not have:
 

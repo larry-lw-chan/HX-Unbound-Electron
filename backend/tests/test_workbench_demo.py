@@ -208,6 +208,26 @@ class DemoStateTests(unittest.TestCase):
         self.assertEqual(found["picture"], "/assets/models/amp.png")
         self.assertEqual(found["other"], "https://example.com/image.png")
 
+    def test_a_plain_hx_edit_hlx_is_read_as_a_preset(self):
+        import tempfile
+        import helix_native
+
+        document = {"schema": "L6Preset", "version": 6, "meta": {"name": "Demo Preset"},
+                    "data": {"meta": {"name": "Demo Preset", "application": "HX Edit"}, "device": 1,
+                             "tone": {"dsp0": {}, "global": {"@tempo": 120}}}}
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "plain.hlx"
+            path.write_text(json.dumps(document), encoding="utf-8")
+            decoded = helix_native.decode_container(path)
+            prior = helix_native.first_preset(decoded["payload"])
+            self.assertEqual(prior["meta"]["name"], "Demo Preset")
+            self.assertEqual(helix_native.preset_names(decoded["payload"]), ["Demo Preset"])
+            data = path.read_bytes()
+        session = workbench_demo.DemoSession(catalog())
+        answer = session.import_native_data(data, "plain.hlx")
+        self.assertEqual(answer[0]["type"], "state")
+        self.assertEqual(session.state["preset"]["name"], "Demo Preset")
+
     def test_real_hls_hlb_containers_round_trip_when_available(self):
         import tempfile
         import helix_native

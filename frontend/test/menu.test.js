@@ -32,7 +32,7 @@ test('the menus offer the library files, the Tuner and the TONE3000 key, wired t
   const template = buildTemplate({ actions: actionRecorder(seen), isMac: true, devTools: false, appName: 'HX Edit Unbound' });
   const names = labels(template);
   for (const wanted of ['Import NAM Captures…', 'Import a Folder of NAM Captures…', 'Open Helix File (HLX, HLS, HLB)…',
-    'Import Preset JSON…', 'Export Preset JSON…', 'Export HX Unbound HLS…', 'Tuner', 'TONE3000 Publishable Key…',
+    'Import Preset JSON…', 'Export Preset JSON…', 'Export Helix File (.hlx)…', 'Tuner', 'TONE3000 Publishable Key…',
     'Reveal Data Folder', 'Switch Demo Preset']) {
     assert.ok(names.includes(wanted), wanted);
   }

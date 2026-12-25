@@ -23,7 +23,7 @@ page in the system browser. HX Edit 3.82 is still needed as the source of Line 6
 
 - **Live Workbench over USB** — with a Helix Floor connected and HX Edit closed, opens the preset on the unit and
   edits its edit buffer: block parameters, bypass, mono/stereo versions, models, add/remove/move, tempo, snapshots,
-  routing, preset loading and undo/redo. The **Presets view's Save** is a separately confirmed flash write. A
+  routing, setlist browsing, preset loading and undo/redo. The **Presets view's Save** is a separately confirmed flash write. A
   five-second check follows preset switches and knob moves made on the Floor itself.
 - **Offline demo** — with no unit, or while HX Edit holds the USB interface, opens an in-memory preset and states why
   in the banner. The demo also carries a temporary NAM capture library, NAM import and Helix/preset-JSON file tools.
@@ -38,6 +38,17 @@ page in the system browser. HX Edit 3.82 is still needed as the source of Line 6
   and plays a loudness-matched original/version pair on the PC.
 - **TONE3000** — opens TONE3000's own choose-tone page in the system browser, then downloads the first compatible A2
   model into the NAM library.
+- **Preset name and session files** — after a live Save, the stored preset can be renamed from the top bar; the
+  top-bar Save shortcut exports the live preset (with its edit-buffer blob) as preset JSON and that export can be
+  loaded back into the live edit buffer. Demo-format preset JSON also loads live (for the model kinds the live
+  session can place).
+- **Helix `.hlx` files** — File → Export Helix File (.hlx) writes a real HX Edit preset document from the live
+  preset, and importing a `.hlx` writes its chain into the edit buffer. This uses the bundled `hxconv` helper
+  (hx-catalog). Snapshot values, endpoints and assignments stay as the live preset had them on import; `.hls` and
+  `.hlb` containers remain offline-demo commands.
+- **Floor look and Art packs** — look choices persist on this PC and Save for the Floor writes `floor-send.json`.
+  Art-pack downloads and Send/Apply use the HX Unbound Floor tools and the firmware's developer file; when those are
+  not installed the page reports exactly what is missing.
 - **Workbench editing** — three layouts (**Workbench**, **Classic+**, **Rig on stage**), the block picker, block
   controls, snapshots, tempo, routing, undo/redo and a DSP display.
 - **Focus view** — a larger view of the selected block in the same session, with an **Editor** button back.
@@ -47,12 +58,13 @@ page in the system browser. HX Edit 3.82 is still needed as the source of Line 6
 
 ### Current limits
 
-Still not wired into the live session: saving a look or sending Floor art packs, renaming a preset (snapshot names
-are supported), and importing/exporting Helix `.hlx`/`.hls`/`.hlb` or preset JSON. The TONE3000 flow uses TONE3000's
-page in the system browser rather than an embedded catalogue or audition. The offline demo keeps its in-memory
-library and preset; it does not run the live IR slot scan, Levels or the optimizer/training jobs (a TONE3000
-selection is mirrored into the demo library). The live session's add/replace supports amp, preamp, delay and reverb
-model kinds; other block kinds already in the preset can still be edited, moved or removed.
+Still not wired into the live session: importing or exporting Helix `.hls`/`.hlb` containers. Live JSON
+export/import (both live and demo formats), `.hlx` export/import, preset rename and setlist browsing/loading work.
+Floor Art packs need the external HX Unbound Floor tools and firmware developer file. The TONE3000 flow uses
+TONE3000's page in the system browser rather than an embedded catalogue or audition. The offline demo keeps its
+in-memory library and preset; it does not run the live IR slot scan, Levels or the optimizer/training jobs (a
+TONE3000 selection is mirrored into the demo library). The live session's add/replace supports amp, preamp, delay and
+reverb model kinds; other block kinds already in the preset can still be edited, moved or removed.
 
 See the [user manual](docs/guide/manual-en.html#limitations) for the full list and the
 [live workflow](docs/FLOOR-WORKFLOW.md#what-the-live-session-still-does-not-do) for exactly what the USB session does.
@@ -130,7 +142,7 @@ Tests:
 
 ```bash
 npm test                                # frontend node --test (53 tests)
-.venv/bin/python -m pytest -q           # backend pytest (501 passed, 23 skipped at this checkout)
+.venv/bin/python -m pytest -q           # backend pytest (513 passed, 23 skipped at this checkout)
 ```
 
 On Windows the interpreter is `.venv\Scripts\python.exe`.
@@ -138,7 +150,9 @@ On Windows the interpreter is `.venv\Scripts\python.exe`.
 ## Build the desktop app with npm
 
 Both build commands bundle the Python backend, its dependencies and a standalone Python runtime. The result does not
-need Python or Node.js on the player's machine.
+need Python or Node.js on the player's machine. Building the native `.hlx` converter needs Rust/cargo on the build
+machine (`bundle-backend.py` runs `scripts/build-hxconv.py`); a checkout can run that script once to put `hxconv`
+under `backend/bin/`.
 
 ### macOS
 

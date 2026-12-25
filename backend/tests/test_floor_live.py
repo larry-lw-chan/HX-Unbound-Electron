@@ -131,8 +131,11 @@ class FakeEditor:
         self.blob = blob if blob is not None else edit_buffer()
         self.name, self.number, self.setlist, self.modified = name, 0, 0, False
         self.presets = presets if presets is not None else ['Test Preset', 'Second Preset']
+        self.setlist_names_list = ['PRESETS', 'USER 1', 'USER 2']
+        self.other_presets = list(self.presets)
         self.link = type('Link', (), {'product': product})()
         self.writes, self.loads, self.saves, self.closed = [], [], [], False
+        self.renames = []
 
     def info(self):
         return {'fmt': 1, 'blocks': [[380, 3250], [768, 750]], 'feat': [], 'ver': 1}
@@ -151,14 +154,26 @@ class FakeEditor:
         self.saves.append((setlist, preset, name))
         self.modified = False
 
+    def rename_preset(self, setlist, preset, name, settle=0.0):
+        self.renames.append((setlist, preset, name))
+        names = self.presets if setlist == 0 else self.other_presets
+        if preset < len(names):
+            names[preset] = name
+            if setlist == self.setlist and preset == self.number:
+                self.name = name
+
     def load_preset(self, number, setlist=0, settle=0.0):
         self.loads.append((setlist, number))
         self.setlist, self.number, self.modified = setlist, number, False
-        self.name = self.presets[number] if number < len(self.presets) else ''
+        names = self.presets if setlist == 0 else self.other_presets
+        self.name = names[number] if number < len(names) else ''
         return self.current()
 
     def preset_names(self, setlist=0):
-        return list(self.presets)
+        return list(self.presets if setlist == 0 else self.other_presets)
+
+    def setlist_names(self):
+        return list(self.setlist_names_list)
 
     def close(self):
         self.closed = True
@@ -539,6 +554,121 @@ def test_a_snapshot_is_renamed_in_the_blob(live):
         assert answer[0]['type'] == 'notice'
     assert len(live.editor.writes) == writes
     assert live.handle({'name': 'rename', 'value': {'what': 'snapshot', 'index': 1, 'name': 'Lead'}})[0]['type'] in ('state', 'notice')
+
+
+def test_the_stored_preset_is_renamed_after_a_save(live):
+    assert live.state['presetRenameReady'] is True
+    assert live.state['presetRename'] is None
+    answer = live.handle({'name': 'rename', 'value': {'what': 'preset', 'setlist': 0, 'number': 0,
+                                                       'name': 'Renamed Lead'}})
+    assert answer[0]['type'] == 'state'
+    assert live.editor.renames == [(0, 0, 'Renamed Lead')]
+    assert live.state['preset']['name'] == 'Renamed Lead'
+    assert live.state['presets'][0] == 'Renamed Lead'
+    assert live.state['presetRename']['state'] == 'ok'
+    assert live.current_preset['name'] == 'Renamed Lead'
+    # the edit buffer is not touched by a stored-name change
+    assert not live.editor.writes
+    refused = live.handle({'name': 'rename', 'value': {'what': 'preset', 'setlist': 0, 'number': 1,
+                                                        'name': 'Too long for the unit'}})
+    assert refused[0]['type'] == 'notice'
+
+
+def test_floor_look_saves_the_floor_tool_store(live):
+    import json
+
+    store_path = live.library_backend.library.folder / 'floor-send.json'
+    old = store_path.read_bytes() if store_path.is_file() else None
+    try:
+        refreshed = live.handle({'name': 'floor', 'value': {'do': 'refresh'}})
+        assert refreshed[0]['type'] == 'floor'
+        assert 'rows' in refreshed[0]['floor'] and 'headline' in refreshed[0]['floor']
+        changed = live.handle({'name': 'look', 'value': {'scope': 'default', 'category': 'default', 'scene': 'stage'}})
+        assert [message['type'] for message in changed] == ['look', 'floor']
+        saved = live.handle({'name': 'lookSave'})
+        assert any(message['type'] == 'notice' and 'floor-send.json' in message['text'] for message in saved)
+        store = json.loads(store_path.read_text(encoding='utf-8'))
+        assert store['backgrounds']['assign']['default'] == 'stage'
+    finally:
+        if old is None:
+            store_path.unlink(missing_ok=True)
+        else:
+            store_path.write_bytes(old)
+
+
+def test_live_preset_json_round_trips_through_the_workbench_demo(live):
+    import demo_session
+
+    selected = dict(live.state['selected'])
+    document = live.preset_document()
+    assert document['format'] == 'hx-edit-unbound-demo'
+    assert isinstance(document['blob'], str) and document['blob']
+    assert document['preset']['name'] == 'Test Preset'
+    assert {block['model'] for block in document['blocks']} == {'HD2_AmpTest', 'HD2_DelayTransistorTape'}
+    assert '0:block0' in document['assignments'] and 'footswitch' in document['assignments']['0:block0']
+    assert live.state['selected'] == selected
+    original = live.state['values']['Drive']
+    live.handle({'name': 'set', 'value': {'dsp': 0, 'id': 'block0', 'key': 'Drive', 'value': 0.9}})
+    assert live.import_document(document)[0]['type'] == 'state'
+    assert live.state['values']['Drive'] == original
+    restored = demo_session.DemoSession(live.catalog)
+    restored.state['captures'] = live.state.get('captures', [])
+    restored.state['irs'] = live.state.get('irs', [])
+    answer = restored.import_document(document)
+    assert answer[0]['type'] == 'state'
+    assert restored.state['values']['Drive'] == live.state['values']['Drive']
+
+
+def test_setlist_names_can_be_looked_at_without_loading_and_a_preset_can_be_loaded(live):
+    assert live.state['setlists'] == {'names': ['PRESETS', 'USER 1', 'USER 2'], 'shown': 0}
+    assert live.state['looking'] is None
+    live.editor.other_presets = ['User 1 A', 'User 1 B']
+    answer = live.handle({'name': 'setlist', 'value': {'setlist': 1}})
+    assert answer[0]['type'] == 'state'
+    assert live.state['looking'] == {'setlist': 1, 'state': 'ok', 'names': ['User 1 A', 'User 1 B']}
+    assert live.state['setlists']['shown'] == 1
+    assert live.current_preset['setlist'] == 0
+    live.handle({'name': 'preset', 'value': {'setlist': 1, 'number': 0}})
+    assert live.current_preset['setlist'] == 1 and live.current_preset['name'] == 'User 1 A'
+    assert live.state['setlists']['shown'] == 1
+    assert live.state['looking'] is None
+    live.handle({'name': 'setlist', 'value': {'setlist': 0}})
+    assert live.state['looking']['names'] == ['Test Preset', 'Second Preset']
+    live.handle({'name': 'setlist', 'value': {'setlist': 1}})
+    assert live.state['looking'] is None and live.state['setlists']['shown'] == 1
+
+
+def test_a_demo_format_preset_json_can_be_loaded_live(live):
+    document = live.preset_document()
+    document.pop('blob')
+    document['preset']['tempo'] = 132.0
+    document['snapshots'][0] = 'Clean'
+    for snapshot in document['snapshotValues']:
+        snapshot['0:block0']['values']['Drive'] = 0.7
+    answer = live.import_document(document)
+    assert answer[0]['type'] == 'state'
+    assert live.state['values']['Drive'] == pytest.approx(0.7)
+    assert live.state['tempo'] == 132.0
+    assert live.state['snapshots'][0] == 'Clean'
+    assert live.state['snapshots'] == ['Clean'] + ['SNAPSHOT 1'] * 7
+
+
+def test_live_hlx_export_and_import_use_the_converter(live, monkeypatch):
+    import hlx_convert
+
+    calls = []
+    monkeypatch.setattr(hlx_convert, 'export_hlx',
+                        lambda blob, name, resources: calls.append((len(blob), name, resources)) or b'{"data":{}}')
+    name, data = live.export_native_data('.hls')
+    assert name.endswith('.hlx') and data == b'{"data":{}}'
+    assert calls and calls[0][1] == 'Test Preset'
+    assert live.import_native_data(b'not a real hlx', 'preset.hls')[0]['type'] == 'notice'
+    original = live.blob
+    monkeypatch.setattr(hlx_convert, 'import_hlx', lambda document, template, resources: original)
+    answer = live.import_native_data(b'{"data":{}}', 'preset.hlx')
+    assert answer[0]['type'] == 'state'
+    assert any(message.get('type') == 'notice' and '.hlx chain' in message.get('text', '')
+               for message in answer)
 
 
 def test_capture_ir_and_assignment_requests_reach_the_live_adapters(live):

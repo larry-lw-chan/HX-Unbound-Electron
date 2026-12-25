@@ -16,6 +16,7 @@ class FakeUnit:
     def __init__(self, blob=b'', presets=None, mtu=512, refuse=None, pending=None, notify_on_current=None):
         self.blob = blob
         self.presets = presets if presets is not None else [b'US Double Nrm\0', b'Brit J-45\0']
+        self.setlists = [b'PRESETS\0', b'USER 1\0']
         self.mtu = mtu
         self.refuse, self.pending = refuse or {}, pending or set()
         self.notify_on_current = notify_on_current or b''
@@ -98,6 +99,12 @@ class FakeUnit:
                 self.written_blobs.append(params[usb.K_PBLOB])
             elif command == usb.CMD_LIB_PRESET_LIST:
                 result = [{index: name} for index, name in enumerate(self.presets)]
+            elif command == usb.OP_LIST_SETLISTS:
+                result = [{index: name} for index, name in enumerate(self.setlists)]
+            elif command in (usb.CMD_LIB_RENAME_PRESET, usb.CMD_RENAME_PRESET):
+                index = params.get(usb.K_PRESET)
+                if isinstance(index, int) and 0 <= index < len(self.presets):
+                    self.presets[index] = params.get(usb.K_NAME) or b''
             reply = {usb.K_SEQ: sequence, usb.K_STATUS: 0, usb.K_RESULT: result}
         payload = msgpack.packb(reply)
         self._send(stream, usb.F_DATA, struct.pack('<HHI', 1, SELECTED.get(stream['local'], 6), len(payload)) + payload)
@@ -171,6 +178,12 @@ def test_the_stored_presets_names_are_read():
         assert editor.preset_names(0) == ['US Double Nrm', 'Brit J-45']
 
 
+def test_the_setlist_names_are_read():
+    unit = FakeUnit()
+    with usb.Editor(link=unit, trace=lambda *_: None) as editor:
+        assert editor.setlist_names() == ['PRESETS', 'USER 1']
+
+
 def test_save_preset_sends_the_save_command_and_waits_for_the_flash_commit():
     unit = FakeUnit()
     with usb.Editor(link=unit, trace=lambda *_: None) as editor:
@@ -180,6 +193,28 @@ def test_save_preset_sends_the_save_command_and_waits_for_the_flash_commit():
     saved = [params for command, params in unit.commands if command == usb.CMD_SAVE_PRESET]
     assert saved == [{usb.K_SETLIST: 2, usb.K_PRESET: 5, usb.K_NAME: b'My Preset\0'}]
     assert waits == [0.75]
+
+
+def test_rename_preset_uses_the_control_operation_and_sends_the_stored_name():
+    unit = FakeUnit()
+    with usb.Editor(link=unit, trace=lambda *_: None) as editor:
+        waits = []
+        editor._settle = waits.append
+        editor.rename_preset(2, 1, 'Renamed')
+        assert editor.preset_names(2) == ['US Double Nrm', 'Renamed']
+    sent = [(command, params) for command, params in unit.commands
+            if command == usb.CMD_LIB_RENAME_PRESET]
+    assert sent == [(usb.CMD_LIB_RENAME_PRESET,
+                     {usb.K_SETLIST: 2, usb.K_PRESET: 1, usb.K_NAME: b'Renamed'})]
+    assert waits == [0.75]
+
+
+def test_rename_preset_falls_back_to_the_editor_command_when_the_control_form_is_refused():
+    unit = FakeUnit(refuse={usb.CMD_LIB_RENAME_PRESET: -3})
+    with usb.Editor(link=unit, trace=lambda *_: None) as editor:
+        editor._settle = lambda _seconds: None
+        editor.rename_preset(0, 1, 'Other name')
+    assert any(command == usb.CMD_RENAME_PRESET for command, _params in unit.commands)
 
 
 def test_a_notification_on_the_notify_port_does_not_lose_the_editors_reply():

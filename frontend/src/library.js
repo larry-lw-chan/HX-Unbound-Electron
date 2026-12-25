@@ -187,7 +187,7 @@ function createLibrary({ dialog, nativeImage, baseUrl, window = null, fetchImpl 
     }
     const messages = await postJson('/api/preset', document);
     if (messages.some(message => message && message.type === 'notice')) return messages;
-    return [...messages, ...notice('Preset JSON loaded into the demo memory.')];
+    return [...messages, ...notice('Preset JSON loaded into the current preset.')];
   };
 
   const exportPreset = async () => {
@@ -209,9 +209,9 @@ function createLibrary({ dialog, nativeImage, baseUrl, window = null, fetchImpl 
     if (!response.ok) return messagesFrom(await response.json().catch(() => null));
     const data = Buffer.from(await response.arrayBuffer());
     const target = await save({
-      title: 'Export HX Unbound HLS',
+      title: 'Export Helix preset (.hlx)',
       defaultPath: attachmentName(response.headers && response.headers.get('content-disposition')) || 'hx-edit-unbound-demo.hls',
-      filters: [{ name: 'Helix setlist or bundle', extensions: ['hls', 'hlb'] }],
+      filters: [{ name: 'Helix preset', extensions: ['hlx', 'hls', 'hlb'] }],
     });
     if (!target) return [];
     await fsp.writeFile(target, data);

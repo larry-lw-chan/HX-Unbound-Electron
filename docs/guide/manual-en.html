@@ -220,9 +220,12 @@ snapshots. A snapshot can carry its own tempo value where the unit keeps one.</p
 
 <p>Open <strong>Presets</strong> to see the presets the session offers. The live session lists the setlist reported by
 the unit and can load one; the top bar's arrows load the previous/next preset. The demo has two sample presets. Loading
-a preset reads a new edit buffer and ends the previous preset's undo history. Switching the displayed setlist itself,
-and renaming a preset on a live unit, are not supported by the current live session. A preset name typed in the page
-is an in-page rename and may not reach the Floor; use snapshot names, which are supported.</p>
+a preset reads a new edit buffer and ends the previous preset's undo history. The Presets view lists the unit's
+setlists; choosing another setlist shows its preset names without loading, and choosing a preset there loads it and
+makes that setlist the loaded one. A preset name typed in the page stays pending until that preset is
+saved. After the confirmed Save, the app renames the preset's stored copy on the Floor and reads the setlist's names
+back; the new name then shows. The stored rename is not an Undo step. Snapshot names are edited separately in the
+edit buffer.</p>
 
 <h2 id="save">9. Undo, Save and Reload</h2>
 <h3>Undo and Redo</h3>
@@ -237,8 +240,8 @@ it back.</p>
 
 <p><strong>The top-bar Save button in this Electron build is not the flash save.</strong> The app's preload intercepts
 that button and runs <strong>Export Preset JSON</strong>, the same action as <strong>File → Export Preset JSON…</strong>
-and its Ctrl/⌘+S shortcut. In a live session the export endpoint currently reports that the preset could not be
-exported. To save the preset to the Floor, open the <strong>Presets</strong> view, use its own <strong>Save</strong>
+and its Ctrl/⌘+S shortcut. In a live session it exports the loaded preset's JSON. To save the preset to the Floor,
+open the <strong>Presets</strong> view, use its own <strong>Save</strong>
 control there and confirm. The <strong>Save, then load</strong> action in the preset list uses the same confirmed
 save. The demo always refuses Save.</p>
 
@@ -254,8 +257,10 @@ block, edits and undo history are shared with the Workbench. Its <strong>Editor<
 Workbench. Choosing another block there changes what Focus view shows and what the Workbench has selected.</p>
 
 <p>Focus view also has a look/background area and a Floor preview pane. Scene choices that the current session
-supports can be previewed there, but saving a look file for the Floor and applying art packs are not implemented. The
-floor preview is a display of the current state, not a second editor.</p>
+supports can be previewed there and are kept in the Floor look settings. <strong>Save for the Floor</strong> writes the
+look file. The Floor look's Art packs tab downloads, checks and sends with the HX Unbound Floor tools; without those
+tools and the firmware developer file, the page says what is missing. The floor preview is a display of the current
+state, not a second editor.</p>
 
 <h2 id="tuner">11. Tuner and DSP display</h2>
 <p>The <strong>Tuner</strong> button, or <strong>Workbench → Tuner</strong> (Ctrl+T on Windows, ⌘T on macOS), opens a
@@ -306,9 +311,14 @@ that the loaded preset still uses is refused. A cleared slot is not in Undo, but
 can be put back. The tab also lists the plain IRs and the versions whose slots no opened preset is known to use. The
 app remembers what it has read on this connection; a name is never treated as proof of the slot's content.</p>
 
-<p>The <strong>File</strong> menu's Helix container (<code>.hlx</code>, <code>.hls</code>, <code>.hlb</code>) and
-preset-JSON import/export remain in the offline demo. The live session does not currently import or export those
-files, or rename a preset.</p>
+<p>The <strong>File</strong> menu's setlist/bundle containers (<code>.hls</code>, <code>.hlb</code>) and their export
+remain in the offline demo. A single <code>.hlx</code> preset works live: <strong>Export Helix File (.hlx)…</strong>
+writes an HX Edit preset document, and <strong>Open Helix File (.hlx)…</strong> writes its chain into the live edit
+buffer with the bundled <code>hxconv</code> helper. The import covers the chain; the live preset's snapshot values,
+endpoints and assignments stay as they were. The live session also exports the preset as the app's preset JSON with
+an extra <code>blob</code> field holding the edit buffer; that file can be imported back. A demo-format preset JSON
+also imports live: it is rebuilt from its blocks and snapshot values when every block model is one the live session
+can place (amp, preamp, delay, reverb or a NAM capture).</p>
 
 <h2 id="assignments">13. Controller and footswitch assignments</h2>
 <p>Select a chain block and open <strong>Bypass and controllers</strong>. The page reads the preset's assignment
@@ -356,18 +366,21 @@ does not preview the site's audio.</p>
 <tr><td>Persistent NAM library (live session)</td><td><code>~/Library/Application Support/HX Edit NAM/NAM Library/</code></td><td><code>%LOCALAPPDATA%\HX Edit NAM\NAM Library\</code></td></tr>
 <tr><td>Optional optimizer Python environment</td><td><code>~/Library/Application Support/HX Edit NAM/train-venv/</code></td><td><code>%LOCALAPPDATA%\HX Edit NAM\train-venv\</code></td></tr>
 <tr><td>Converted payloads, A/B renders and work files</td><td><code>~/Library/Application Support/HX Edit NAM/workbench/</code></td><td><code>%LOCALAPPDATA%\HX Edit NAM\workbench\</code></td></tr>
+<tr><td>Floor look and Show gear as settings</td><td><code>~/Library/Application Support/HX Edit NAM/settings.json</code></td><td><code>%LOCALAPPDATA%\HX Edit NAM\settings.json</code></td></tr>
+<tr><td>Levels preferences</td><td><code>~/Library/Application Support/HX Edit NAM/workbench-prefs.json</code></td><td><code>%LOCALAPPDATA%\HX Edit NAM\workbench-prefs.json</code></td></tr>
 </table>
 
 <p>The live NAM library is persistent, as are the optional training Python and the converted-payload cache. The
 offline demo's seeded library, preset and edits are in memory for that run; a TONE3000 download is written to the
-persistent library and mirrored into the demo copy. The app does not currently write a general
-<code>settings.json</code>; Workbench choices such as the Levels preferences and the layout are session settings.</p>
+persistent library and mirrored into the demo copy. The live session writes its Floor look and Show gear as choices to
+<code>settings.json</code>; the Levels preferences are in <code>workbench-prefs.json</code>. The layout is a session
+setting.</p>
 
 <h2 id="menus">18. Menus, shortcuts and environment variables</h2>
 <table>
 <tr><th>Menu</th><th>Items</th></tr>
 <tr><td>File</td><td>Import NAM Captures…, Import a Folder of NAM Captures…, Open Helix File (HLX, HLS, HLB)…, Import
-Preset JSON…, Export Preset JSON… (Ctrl/⌘+S), Export HX Unbound HLS…, Reload From Helix Floor, Close/Quit</td></tr>
+Preset JSON…, Export Preset JSON… (Ctrl/⌘+S), Export Helix File (.hlx)…, Reload From Helix Floor, Close/Quit</td></tr>
 <tr><td>Edit</td><td>Undo, Redo, Cut, Copy, Paste, Select All (ordinary text-editing roles)</td></tr>
 <tr><td>Workbench</td><td>Tuner (Ctrl/⌘+T), TONE3000 Publishable Key…, Reveal Data Folder, Switch Demo Preset</td></tr>
 <tr><td>View</td><td>Zoom controls and Toggle Full Screen; Developer Tools/Reload only in a development or
@@ -430,11 +443,11 @@ library on this PC is shown as a plain IR.</p>
 <h2 id="limitations">20. Current limitations</h2>
 <p>The following are still not available from the current Electron session:</p>
 <ul>
-  <li>Sending Floor look/art packs to the device or saving a look file for the Floor.</li>
-  <li>Renaming a preset on a live unit, switching the live preset list to another setlist, and exporting a preset from
-      a live session.</li>
-  <li>Importing a Helix <code>.hlx</code>/<code>.hls</code>/<code>.hlb</code> container or preset JSON, and exporting
-      native/JSON presets, in the live session. Those commands remain in the offline demo.</li>
+  <li>Sending Floor Art packs without the external HX Unbound Floor tools and the firmware builder's developer file;
+      when those are missing, the Art packs page says what it needs.</li>
+  <li>Importing or exporting Helix <code>.hls</code>/<code>.hlb</code> setlist/bundle containers. A single
+      <code>.hlx</code> preset works live (its chain only on import); preset JSON in both formats and the stored-preset
+      rename work.</li>
   <li>An embedded TONE3000 catalogue or audio preview. The TONE3000 view opens the site's choose-tone page in the
       system browser and downloads the first compatible A2 model.</li>
   <li>The live IR scan, Levels and the optimizer/training jobs in the offline demo. The demo's slots are simulated
@@ -459,7 +472,7 @@ python scripts/build-windows.py      # on Windows x64</pre>
 <p>The build bundles the Python runtime and backend, then electron-builder writes the installer. Pushing a
 <code>v*</code> tag runs the macOS and Windows workflows and publishes the <code>.dmg</code> and <code>.exe</code> on the
 GitHub Release. The Python suite is configured for <code>backend/tests</code>; the frontend uses <code>node --test</code>.
-At this checkout the suites report 501 passed / 23 skipped (Python) and 53 passed (frontend) on the development Mac.</p>
+At this checkout the suites report 513 passed / 23 skipped (Python) and 53 passed (frontend) on the development Mac.</p>
 
 <h2 id="credits">22. Credits and legal notices</h2>
 <p>HX Edit Unbound builds on the work of the HX Unbound community, Suddl3's HX Edit Unbound and HX Unbound Floor

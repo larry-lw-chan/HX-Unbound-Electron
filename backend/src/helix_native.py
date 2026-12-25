@@ -20,9 +20,15 @@ def decode_container(path: str | Path) -> dict[str, Any]:
     if path.suffix.lower() not in SCHEMAS:
         raise HelixFormatError("Expected .hlx, .hls or .hlb")
     try:
-        wrapper = json.loads(path.read_bytes().decode("utf-8-sig"))
+        raw = json.loads(path.read_bytes().decode("utf-8-sig"))
     except (OSError, UnicodeDecodeError, json.JSONDecodeError) as error:
         raise HelixFormatError("This is not a readable Helix container") from error
+    # HX Edit's direct .hlx export is the preset JSON itself: {schema, version, meta, data: {meta, device, tone, …}}.
+    if isinstance(raw, dict) and "encoded_data" not in raw and raw.get("schema") == "L6Preset" \
+            and isinstance(raw.get("data"), dict) and isinstance(raw["data"].get("tone"), dict):
+        wrapper = {key: value for key, value in raw.items() if key != "data"}
+        return {"wrapper": wrapper, "payload": raw["data"]}
+    wrapper = raw
     if not isinstance(wrapper, dict) or "encoded_data" not in wrapper:
         raise HelixFormatError("The Helix container has no encoded_data field")
     if wrapper.get("encoding") not in (None, "Base64", "base64"):
@@ -67,6 +73,8 @@ def encode_container(path: str | Path, payload: dict[str, Any], wrapper: dict[st
 
 
 def preset_names(document: dict[str, Any]) -> list[str]:
+    if isinstance(document.get("tone"), dict) and isinstance(document.get("meta"), dict):
+        return [str(document["meta"].get("name") or "")]
     if "presets" in document:
         return [str((preset or {}).get("meta", {}).get("name") or "")
                 for preset in document.get("presets", [])]
@@ -82,6 +90,8 @@ def preset_names(document: dict[str, Any]) -> list[str]:
 
 
 def first_preset(document: dict[str, Any]) -> dict[str, Any] | None:
+    if isinstance(document.get("tone"), dict) and isinstance(document.get("meta"), dict):
+        return document
     if "presets" in document:
         for preset in document.get("presets", []):
             if isinstance(preset, dict) and preset:

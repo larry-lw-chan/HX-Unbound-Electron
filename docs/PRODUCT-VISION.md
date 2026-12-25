@@ -31,15 +31,18 @@ of HX Edit and all injection/native-platform code are retired. HX Edit 3.82 supp
 |---|---|
 | Workbench editing | Three layouts (Workbench, Classic+, Rig on stage); block selection, model picker, add/remove/move, parameters, bypass, Mono/Stereo, a catalog-based DSP display (not the Floor's live meter), tempo, snapshots and routing |
 | Live USB | Helix Floor over USB; MessagePort/editor protocol without HX Edit; edit-buffer read/write; confirmed preset Save; unit-change polling; reload from the Floor; undo/redo |
+| Setlists | Read the unit's setlist names; show another setlist's preset names without loading; load a preset from any setlist |
 | Offline demo | In-memory preset, seeded demo captures/IRs, NAM import and A2 Lite conversion when possible, Helix-container and preset-JSON import/export |
 | NAM library and User IR slots | Persistent library; content-id slot verification; list/read/upload/clear; slot-128 preview; Pedal/Light 16/Light 14 version slots |
 | Assignments | Controller, travel, MIDI CC, bypass footswitch, label, colour and momentary mode read/edited live |
 | Levels | Recorded-guitar or NAM-input scan through USB audio, per-snapshot output-level trims, Apply and Undo |
 | Optimization and A/B | Pedal/Light 16/Light 14 jobs after an optional training-tools download; loudness-matched Hear on the PC |
 | TONE3000 | Choose-tone page in the system browser; the first compatible A2 model is added to the library |
+| Preset name and files | Stored-preset rename after Save; live preset-JSON export/re-import, demo-format live import and `.hlx` export/import via hxconv; `.hls`/`.hlb` containers stay demo-only |
+| Floor look and Art packs | Persistent look settings and `floor-send.json`; Art packs/actions use the external HX Unbound Floor tools, firmware developer file and send window |
 | Focus view | A second page for the selected block; same session, selection and undo as the Workbench; Editor returns |
 | Tuner | Microphone or a PC-visible Helix USB audio input; note/cents display |
-| Data | Electron `desktop.json` for the catalog folder, logs, and the saved TONE3000 Publishable Key |
+| Data | Electron `desktop.json` for the catalog folder, logs, the persistent NAM library, Floor look settings, Levels preferences and the saved TONE3000 Publishable Key |
 | Packaging | Bundled Python runtime; macOS `.dmg`; Windows NSIS `.exe`; tag-triggered GitHub Release |
 
 The source of truth for behaviour is the code and its tests. The user-facing summary is in the
@@ -47,10 +50,11 @@ The source of truth for behaviour is the code and its tests. The user-facing sum
 
 ## What is still not wired
 
-- **Floor look/art-pack save, apply and send.** Look changes can be previewed in the session; applying files to the
-  Floor is still not implemented.
-- **Preset rename on a live unit.** Snapshot names are editable; preset names are not written live.
-- **Helix container and preset-JSON file commands in the live session.** They remain available in the offline demo.
+- **Helix `.hls`/`.hlb` containers in the live session.** A single `.hlx` preset converts through hxconv (chains;
+  snapshot values, endpoints and assignments come from the live template), but setlist/bundle containers remain
+  offline-demo commands.
+- **A working Art packs send without the external tools.** The path is wired to the HX Unbound Floor tool interface
+  and reports missing requirements; it is not bundled or validated here.
 - **An embedded TONE3000 catalogue/audio preview.** Selection uses TONE3000's own page in the system browser, then
   downloads the first compatible A2 model. There is no in-app tone browser or audition.
 - **The full live-session feature set in the offline demo.** The demo still simulates captures/IR slots in memory
@@ -67,7 +71,8 @@ evidence and polish:
    firmware, and record the unit/firmware/app versions with the result.
 2. Broaden live model placement and routing coverage. NAM engine add/replace still uses the catalog's parameter
    names; a firmware whose declaration differs needs its own check.
-3. Bring Floor look/art-pack sending and live preset naming into the same session path.
+3. Validate the Floor look/art-pack path with the external HX Unbound Floor tools, preserve snapshot/assignment
+   detail in `.hlx` import, and finish `.hls`/`.hlb` containers.
 4. Make the TONE3000 flow offer a model choice and an audition, if the site's selection page supports them; keep the
    download explicit.
 5. Keep the demo, the live session, the tests and the manual in step; every new command needs a defined behaviour for
@@ -79,7 +84,7 @@ evidence and polish:
   recognises a Helix LT; it is not part of the validated pairing.
 - Firmware is a separate community project and is not distributed here. Flashing modified firmware can void a
   warranty.
-- Offline tests (501 passed, 23 skipped on the development Mac at this checkout; 53 frontend tests) and a fake USB
+- Offline tests (513 passed, 23 skipped on the development Mac at this checkout; 53 frontend tests) and a fake USB
   editor are not a substitute for listening tests on a real unit. Hardware evidence should be recorded with the unit,
   firmware, app version and exact steps.
 - The product does not promise simultaneous HX Edit use: HX Edit holds the USB interface and the app intentionally

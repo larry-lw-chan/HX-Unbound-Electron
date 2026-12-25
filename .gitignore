@@ -14,6 +14,8 @@
 /frontend/build/backend/
 /frontend/.cache/
 /frontend/build/icon.icns
+/backend/bin/
+/tools/hxconv/target/
 
 # Large compiled installers (upload these to GitHub Releases instead of Git commits; GitHub blocks files > 100 MB)
 *.dmg

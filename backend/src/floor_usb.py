@@ -33,7 +33,9 @@ K_SEQ, K_CMD, K_PARAMS, K_STATUS, K_RESULT, K_ERR = 0x66, 0x64, 0x65, 0x67, 0x68
 K_SETLIST, K_PRESET, K_NAME, K_PBLOB = 0x6B, 0x6C, 0x6D, 0x6E
 CMD_LOAD_PRESET, CMD_SET_EDITBUF, CMD_GET_EDITBUF, CMD_GET_CURRENT = 0x14, 0x15, 0x16, 0x17
 CMD_SAVE_PRESET = 0x47        # HX Edit's File > Save Preset: stores the edit buffer in the preset's slot (flash)
+CMD_RENAME_PRESET = 0x06      # the stored preset's label (editor/data stream; name is plain text, not NUL ended)
 CMD_LIB_PRESET_LIST = 0x01
+CMD_LIB_RENAME_PRESET = 0x03  # the same rename on the librarian/control stream, as HX Edit 3.82's Floor flow sends it
 INFO_COMMAND = 0x4F          # HX Unbound Floor's identify query (hx-unbound-floor #18): its NAM blocks and costs
 
 # Impulse-response opcodes on the control stream (Editor.librarian, service 2). Slots are zero-based on this
@@ -667,6 +669,22 @@ class Editor:
             self.trace('floor usb: save preset answered %r' % (reply,))
         self._settle(settle)
 
+    def rename_preset(self, setlist: int, preset: int, name: str, settle: float = 0.75) -> None:
+        """Rename the copy stored in a preset slot (flash write; no edit-buffer change).
+
+        Helix Floor's HX Edit uses the Librarian operation 3 (setlist, index, name); newer captures of other
+        HX-family units use command 6 on the editor/data stream.  Send Librarian 3 first on the Floor path, fall
+        back to the other form only when the unit refuses the first.
+        """
+        args = {K_SETLIST: setlist, K_PRESET: preset, K_NAME: name}
+        try:
+            reply = self.librarian.request(CMD_LIB_RENAME_PRESET, args)
+        except FloorUsbError:
+            reply = self.editor.request(CMD_RENAME_PRESET, args)
+        if reply is not PENDING and reply is not None:
+            self.trace('floor usb: preset rename answered %r' % (reply,))
+        self._settle(settle)
+
     def load_preset(self, preset: int, setlist: int = 0, settle: float = 0.6) -> dict:
         """Switch the unit to a stored preset (command 0x14); no flash write."""
         self.editor.request(CMD_LOAD_PRESET, {K_SETLIST: setlist, K_PRESET: preset}, timeout=max(self.timeout, 10))
@@ -686,6 +704,18 @@ class Editor:
                 if isinstance(number, int) and not isinstance(number, bool):
                     numbered[number] = _name(name)
         return [numbered[number] for number in sorted(numbered)]
+
+    def setlist_names(self) -> list[str]:
+        """The unit's setlist names (librarian command 0): one {index: name} map per setlist."""
+        reply = self.librarian.request(OP_LIST_SETLISTS, None, timeout=max(self.timeout, 5))
+        names = []
+        for entry in reply if isinstance(reply, list) else []:
+            if isinstance(entry, dict):
+                name = next(iter(entry.values()), '')
+                names.append(_name(name))
+            elif isinstance(entry, (str, bytes, bytearray)):
+                names.append(_name(entry))
+        return names
 
     # -- impulse responses (also on the librarian/control channel; slots are zero-based) --------------------------
     def _ir_bootstrap(self) -> list[tuple[int, str]]:

@@ -52,7 +52,7 @@ CONVERTER_FILES = (
     "LICENSE", "nam2ir.py", "hx_ctl.py", "hx_dfu_reboot.py",
     "nam_lite.py", "nam_pack.py", "sasm.py", "ssim.py", "recips_table.json",
 )
-MANAGED = ("src", "ui", "platform", "lib", "runtime", "art")   # ui: clean an older bundle's page copy
+MANAGED = ("src", "ui", "platform", "lib", "runtime", "art", "bin")   # ui: clean an older bundle's page copy
 IGNORE = shutil.ignore_patterns("build", "legacy", "__pycache__", "*.pyc", "*.pyo", "*.exe", "*.dll", "*.pdb", ".DS_Store")
 
 
@@ -103,6 +103,23 @@ def copy_converter(output: Path) -> list[str]:
         shutil.copy2(source / name, target / name)
     say(f"converter: {len(CONVERTER_FILES)} files from {source}")
     return list(CONVERTER_FILES)
+
+
+def copy_hxconv(output: Path) -> bool:
+    """Build the optional HX Edit .hlx converter beside the backend (cargo is needed on the build machine)."""
+    if not shutil.which("cargo"):
+        warn("cargo was not found: the native .hlx converter is not included")
+        return False
+    run(sys.executable, str(REPO / "scripts" / "build-hxconv.py"))
+    source = BACKEND / "bin" / ("hxconv.exe" if sys.platform == "win32" else "hxconv")
+    if not source.is_file():
+        warn("hxconv was built but the binary was not found; the native .hlx converter is not included")
+        return False
+    target = output / "bin" / source.name
+    target.parent.mkdir(parents=True, exist_ok=True)
+    shutil.copy2(source, target)
+    say(f"hxconv: {target}")
+    return True
 
 def install_runtime(output: Path, arch: str) -> Path:
     uv = shutil.which("uv")
@@ -196,6 +213,7 @@ def main(argv: list[str] | None = None) -> int:
     clean(output)
     copy_app(output)
     converter = copy_converter(output)
+    hxconv = copy_hxconv(output)
     runtime = None if args.skip_runtime else install_runtime(output, args.arch)
     art = copy_art(output) if args.with_art else False
     manifest = {
@@ -206,6 +224,7 @@ def main(argv: list[str] | None = None) -> int:
         "runtime": str(runtime.relative_to(output)) if runtime else None,
         "python": PYTHON_VERSION if runtime else None,
         "converter": converter,
+        "hxconv": hxconv,
         "art": art,
     }
     (output / "manifest.json").write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")

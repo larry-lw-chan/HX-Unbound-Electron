@@ -63,7 +63,9 @@ class DemoHandler(BaseHTTPRequestHandler):
         elif path == "/api/native/export.hls":
             found = self.server.session.export_native_data(".hls")
             if found is None:
-                self._json(409, DemoSession._notice("Import a native HLS, HLB or HLX file first, before the conservative export."))
+                message = getattr(self.server.session, "native_export_error", None) or (
+                    "Import a native HLS, HLB or HLX file first, before the conservative export.")
+                self._json(409, DemoSession._notice(message))
             else:
                 filename, data = found
                 self._send(200, data, "application/octet-stream", attachment=filename)

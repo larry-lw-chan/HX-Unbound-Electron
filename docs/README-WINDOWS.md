@@ -47,6 +47,15 @@ you to select the folder (you may select `HX Edit`, its folder, or `res`). The a
   download; **Hear** then plays a loudness-matched original/version pair on this PC.
 - **TONE3000** (the rail button) opens TONE3000's choose-tone page in your browser. After you select a tone, its
   first compatible A2 model is added to the NAM library. This build does not embed a TONE3000 catalogue or preview.
+- After a confirmed live **Save**, the preset name in the top bar can be changed; the stored name is written back
+  and read again. The top-bar Save shortcut exports the live preset as preset JSON, and a JSON exported live can be
+  imported back. Demo-format preset JSON also imports live for the model kinds the session can place. **File → Export
+  Helix File (.hlx)…** writes an HX Edit preset and **Open Helix File (.hlx)…** imports its chain with the bundled
+  `hxconv` helper; `.hls`/`.hlb` containers remain a demo command. The Presets view can look at another setlist's
+  names and load a preset there.
+- **Floor look → Save for the Floor** keeps your look choices and writes `floor-send.json`. **Art packs** downloads
+  and Send/Apply need the external HX Unbound Floor tools (`hx-unbound-floor`, with `HX_UNBOUND_FLOOR` if it is not
+  beside the app) and the firmware builder's `.live.json` developer file; the page says what is missing.
 
 The full controls, current limitations and data locations are in the [English manual](guide/manual-en.html) or
 [French manual](guide/manual-fr.html). The live-session boundary is in [FLOOR-WORKFLOW.md](FLOOR-WORKFLOW.md).
@@ -71,6 +80,9 @@ steps with extra arguments passed to the backend bundler. `--skip-runtime` keeps
 already on the machine; rebuilding the bundle first deletes managed files in `frontend\build\backend`, so
 `--skip-runtime` also removes a runtime from an earlier build.
 
+The native `.hlx` converter is built from `tools/hxconv` by `bundle-backend.py` and needs Rust/cargo on the build
+machine. In a checkout, `python scripts\build-hxconv.py` builds it into `backend\bin\` without making a bundle.
+
 Developer-only environment variables:
 
 | Variable | Effect |
@@ -91,6 +103,8 @@ Developer-only environment variables:
 | `%LOCALAPPDATA%\HX Edit NAM\NAM Library\` | The live session's persistent NAM library (`catalog.json` and the capture files) |
 | `%LOCALAPPDATA%\HX Edit NAM\train-venv\` | The optional Python environment for optimization and A/B |
 | `%LOCALAPPDATA%\HX Edit NAM\workbench\` | Converted payloads, A/B renders and work files |
+| `%LOCALAPPDATA%\HX Edit NAM\settings.json` | Floor look and Show gear as choices |
+| `%LOCALAPPDATA%\HX Edit NAM\workbench-prefs.json` | Levels preferences |
 
 The live NAM library is persistent. The demo's seeded capture library, preset and edits live in memory for the run
 and are not written to disk. A TONE3000 selection is downloaded into the persistent library and mirrored into the
