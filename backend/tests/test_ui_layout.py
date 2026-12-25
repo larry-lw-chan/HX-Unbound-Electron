@@ -16,7 +16,7 @@ def test_gui_pages_scripts_and_pictures_live_in_frontend_ui():
     for name in ('tone_card.html', 'tone_side.html', 'focus_view.js', 'tone_view.js', 'nam_view.js'):
         assert (UI / 'legacy' / name).is_file(), name
     for folder in ('helix_model_icons', 'focus_backgrounds', 'nam_capture_icons', 'nam_category_icons', 'nav_images'):
-        assert (UI / folder).is_dir(), folder
+        assert (UI / 'images' / folder).is_dir(), folder
 
 
 def test_backend_src_is_python_only():

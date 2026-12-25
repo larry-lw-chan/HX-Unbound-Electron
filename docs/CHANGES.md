@@ -1,3 +1,13 @@
+# Modifications — UI images under images/ and static page host assets
+
+- Moved all UI image asset folders — `helix_model_icons`, `nam_capture_icons`, `nam_category_icons`, `nav_images` and
+  `focus_backgrounds` — under `frontend/ui/images/`. Updated every backend lookup, test path, tooling script and doc
+  reference; the asset folders themselves keep their internal relative references.
+- Moved the inline browser/live host scripts, the bundled demo helper script, and their injected styles out of
+  `workbench_page.py` into static files under `frontend/ui/` (`offline-host.js`, `embedded-host.js`,
+  `demo-helpers.js`, `live-banner.js`, `demo-tone.css`, `offline-banner.css`, `live-banner.css`). The page assembler
+  reads them once through a small cache, with identical generated page text.
+
 # Modifications — backend module split and static page styles
 
 - Split the 2,000-line `workbench_demo.py` by responsibility while keeping its public names as re-exports for existing
@@ -120,7 +130,7 @@
 # Modifications — the GUI lives in frontend
 
 - All GUI files moved from `backend/src` to `frontend/ui`: the five HTML pages, the 18 page JS files, their images
-  (`helix_model_icons/`, `focus_backgrounds/`, `nam_capture_icons/`, `nam_category_icons/`, `nav_images/`) and
+  (`images/helix_model_icons/`, `images/focus_backgrounds/`, `images/nam_capture_icons/`, `images/nam_category_icons/`, `images/nav_images/`) and
   `real_names.csv`. The native GUI helpers moved from `backend/platform` to `frontend/platform`. `backend/src` now
   holds Python only.
 - `backend/src/ui_assets.py` (new) is the one place Python finds them: `UI` is `frontend/ui` in a checkout and `ui/`

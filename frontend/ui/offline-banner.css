@@ -1,0 +1,27 @@
+
+<style>
+    .app { height: calc(100% - 36px); margin-top: 36px; }
+    .demo-banner { position: fixed; z-index: 10000; inset: 0 0 auto; height: 36px; display: flex; align-items: center;
+                justify-content: space-between; gap: 12px; padding: 0 12px; background: #17191e; color: #e8eaee;
+                border-bottom: 1px solid #343946; box-shadow: 0 2px 8px rgb(0 0 0 / .24); font: 600 11px/1.2 'Segoe UI', sans-serif;
+                letter-spacing: 0; white-space: nowrap; }
+        .demo-label { min-width: 0; overflow: hidden; color: #b7bdc8; text-overflow: ellipsis; }
+        .demo-label::before { content: ''; display: inline-block; width: 6px; height: 6px; margin: 0 8px 1px 0;
+                border-radius: 50%; background: #d7ed65; vertical-align: middle; }
+        .demo-tools { display: flex; flex: 0 0 auto; gap: 5px; }
+        .demo-tools button { padding: 5px 9px; border: 1px solid #343946; border-radius: 4px; background: #20232a;
+                color: #f5f6f7; font: 600 11px/1.2 'Segoe UI', sans-serif; letter-spacing: 0; }
+        .demo-tools button:hover { border-color: #687344; background: #292d35; }
+    @media (max-width: 720px) {
+        .app { height: calc(100% - 68px); margin-top: 68px; }
+        .demo-banner { height: 68px; align-items: flex-start; flex-direction: column; justify-content: center; gap: 5px; padding: 5px 10px; }
+        .demo-tools { max-width: 100%; flex-wrap: wrap; gap: 4px; }
+        .demo-tools button { padding: 4px 7px; }
+    }
+  .tuner-overlay { position: fixed; z-index: 12000; inset: 70px 20px 20px; display: grid; place-items: center;
+    background: rgb(12 13 16 / .96); border: 1px solid #2a2e38; border-radius: 8px; }
+  .tuner-box { width: min(520px, calc(100vw - 40px)); text-align: center; }
+  .tuner-note { min-height: 132px; display: grid; place-items: center; font: 700 96px/1 'Segoe UI Variable',sans-serif; }
+  .tuner-readout { color: #9aa2b4; font: 500 18px/1.4 'Segoe UI',sans-serif; }
+  .tuner-actions { display: flex; justify-content: center; gap: 8px; margin-top: 20px; }
+</style>

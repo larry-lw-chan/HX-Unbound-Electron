@@ -162,9 +162,9 @@ def large_picture(source, target, colour, off=False, glow=True):
 
 def main(argv):
     catalog = catalog_colours(Path(argv[0]) if argv else CATALOG)
-    renders = json.loads((ui_assets.UI / 'helix_model_icons' / 'icons.json').read_text(encoding='utf-8'))['icons']
+    renders = json.loads((ui_assets.UI / 'images' / 'helix_model_icons' / 'icons.json').read_text(encoding='utf-8'))['icons']
     made = 0
-    models, captures = ui_assets.UI / 'helix_model_icons', ui_assets.UI / 'nam_capture_icons'
+    models, captures = ui_assets.UI / 'images' / 'helix_model_icons', ui_assets.UI / 'images' / 'nam_capture_icons'
     sets = (('chain', chain_picture), ('chain_large', large_picture))
     for folder, _ in sets:
         for root in (models, captures):

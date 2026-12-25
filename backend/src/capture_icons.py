@@ -18,7 +18,7 @@ import re
 
 import ui_assets
 
-FOLDER = ui_assets.UI / 'nam_capture_icons'
+FOLDER = ui_assets.UI / 'images' / 'nam_capture_icons'
 # Library gear names -> icon groups. None: unknown, so every kind of icon may match.
 GEAR_GROUPS = {'amp': 'amp', 'preamp': 'amp', 'amp-cab': 'rig', 'amp-pedal-cab': 'rig',
                'pedal': 'pedal', 'pedal-amp': 'pedal', 'cab': 'other', 'studio': 'other',

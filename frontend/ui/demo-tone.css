@@ -1,0 +1,13 @@
+<style>
+    .demo-tone { padding: 22px; color: #eceef2; height: 100%; overflow: auto; }
+    .demo-tone h2 { margin: 0 0 6px; font-size: 22px; }
+    .demo-tone p { color: #9aa2b4; margin: 0 0 18px; }
+    .demo-tones { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 10px; }
+    .demo-tone-card { padding: 14px; border: 1px solid #2a2e38; border-radius: 8px; background: #14161b; }
+    .demo-tone-card b { display: block; margin-bottom: 5px; }
+    .demo-tone-card small { display: block; min-height: 34px; color: #8d93a0; }
+    .demo-tone-card button { margin: 10px 6px 0 0; padding: 6px 10px; border: 1px solid #343946; border-radius: 5px; }
+    .demo-tone-card button:hover { background: #252933; }
+    .demo-tone-status { margin-top: 16px; color: #d7ed65; }
+    .t3v > .tray { display: none !important; }
+</style>
