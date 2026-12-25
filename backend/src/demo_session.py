@@ -1,4 +1,4 @@
-"""Serve the Workbench in a browser with a local, in-memory demo preset."""
+"""The in-memory Workbench session behind the Electron app's offline demo and the test suite."""
 from __future__ import annotations
 
 import base64

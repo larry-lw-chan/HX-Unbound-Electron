@@ -17,8 +17,7 @@ import ui_assets
 import workbench
 
 from demo_session import DemoSession, localize_asset_urls
-from workbench_page import (embedded_focus_page, embedded_page, live_focus_page, live_page,
-                            offline_focus_page, offline_page)
+from workbench_page import embedded_focus_page, embedded_page, live_focus_page, live_page
 
 ROOT = Path(__file__).resolve().parent
 UI = ui_assets.UI                              # the pages, their scripts and pictures (frontend/ui; ui/ in the bundle)
@@ -28,12 +27,10 @@ class DemoServer(ThreadingHTTPServer):
     daemon_threads = True
     allow_reuse_address = True
 
-    def __init__(self, address, session: DemoSession, asset_folders: dict[str, Path], embedded: bool = False,
+    def __init__(self, address, session: DemoSession, asset_folders: dict[str, Path],
                  live: bool = False, live_error: str = ""):
         self.session = session
         self.asset_folders = asset_folders
-        # (embedded: the desktop app serves the page: its preload script is the page's host, with no browser banner)
-        self.embedded = embedded
         # (live: the session is a Helix on USB, floor_live.LiveSession; the page shows the unit's own words and a banner)
         self.live = live
         self.live_error = live_error
@@ -50,7 +47,7 @@ class DemoServer(ThreadingHTTPServer):
     def boot_config(self) -> dict:
         """How the page should present its session. The Workbench reads this before its own script starts instead of
         the server rewriting the page's words to match the mode."""
-        return {"demo": not self.live, "live": self.live, "embedded": self.embedded}
+        return {"demo": not self.live, "live": self.live}
 
 
 class DemoHandler(BaseHTTPRequestHandler):
@@ -61,16 +58,16 @@ class DemoHandler(BaseHTTPRequestHandler):
         if path in ("/", "/workbench.html"):
             source = (UI / "workbench.html").read_text(encoding="utf-8")
             if self.server.live:
-                page = live_page(source, self.server.embedded)
+                page = live_page(source)
             else:
-                page = embedded_page(source) if self.server.embedded else offline_page(source)
+                page = embedded_page(source)
             self._send(200, page.encode("utf-8"), "text/html; charset=utf-8")
         elif path in ("/focus", "/focus_view.html"):
             source = (UI / "focus_view.html").read_text(encoding="utf-8")
             if self.server.live:
-                page = live_focus_page(source, self.server.embedded)
+                page = live_focus_page(source)
             else:
-                page = embedded_focus_page(source) if self.server.embedded else offline_focus_page(source)
+                page = embedded_focus_page(source)
             self._send(200, page.encode("utf-8"), "text/html; charset=utf-8")
         elif path == "/api/boot":
             self._json(200, self.server.session.boot_messages())
@@ -206,4 +203,3 @@ def make_catalog(resources: Path) -> tuple[dict, dict[str, Path]]:
     found.update(workbench.extras(resources))
     folders = focus_view.art_folders(resources, {})
     return localize_asset_urls(found), folders
-

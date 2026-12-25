@@ -1,3 +1,13 @@
+# Modifications — Electron is the only page host
+
+- Removed the plain-browser Workbench host: the browser-only `offline-host.js`, its banner stylesheet and the
+  offline page assembly paths are gone, along with the `--no-browser` and `--electron` CLI switches. The Python
+  server now always serves the Electron page and prints the ready line; `window.hxWebview` from the preload is the
+  only page host. The page no longer accepts the old `window.chrome.webview` fallback, and the demo helper script
+  posts through the preload host too.
+- The boot config no longer carries the now-constant `embedded` flag. Removed the browser-mode tests and updated the
+  page guards and documentation to describe Electron as the only supported host.
+
 # Modifications — boot-config page modes
 
 - Extracted the shared page-state and request plumbing (`boot_messages`, block lookup, snapshot records, DSP/messages,

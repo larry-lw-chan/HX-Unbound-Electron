@@ -1,7 +1,7 @@
 'use strict';
 
 // HX Edit Unbound's desktop app (Electron): one window showing the Workbench, the app's own menus and dialogs for the
-// library's files. The Python backend (backend/src/workbench_demo.py --electron) is a child process of this one: it
+// library's files. The Python backend (backend/src/workbench_demo.py) is a child process of this one: it
 // serves the page and its API on 127.0.0.1 and stops when this app does.
 
 const fs = require('node:fs');
@@ -75,7 +75,7 @@ function log(line) {
   }
 }
 
-// ---- the Workbench backend (workbench_demo.py --electron) ------------------------------------------------------
+// ---- the Workbench backend (workbench_demo.py) ----------------------------------------------------------------
 
 function ensureResources(config) {
   const found = paths.findResources({ override: process.env.HX_EDIT_UNBOUND_RESOURCES || config.resources || null });
@@ -141,7 +141,7 @@ async function startBackend() {
     command: runtime.command,
     // --live: the Workbench edits the Helix on USB (floor_live.LiveSession). When no unit answers — or HX Edit holds
     // its USB interface — workbench_demo.py keeps the demo session and the page's banner says why.
-    args: ['-E', '-s', '-B', '-u', script, '--electron', '--live', '--port', '0', '--resources', resources],
+    args: ['-E', '-s', '-B', '-u', script, '--live', '--port', '0', '--resources', resources],
     cwd: root,
   });
   backend.on('log', line => log(line));

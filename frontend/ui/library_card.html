@@ -529,7 +529,7 @@ $floorPacks
   const icons = $icons;   // gear picture id -> data: URI (capture_icons.py)
   const iconGroups = $iconGroups;   // [{label, ids}] for the picture picker
   const initialView = $view;
-  const host = window.chrome?.webview;
+  const host = window.hxWebview;
   const q = selector => document.querySelector(selector);
   const body = q('tbody'), search = q('#search'), filter = q('#filter'), instrument = q('#instrument');
   const layout = q('#layout'), tiles = q('#tiles'), table = q('table');

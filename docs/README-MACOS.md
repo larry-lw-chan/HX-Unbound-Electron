@@ -33,8 +33,8 @@ HX Edit.
 * **The Workbench** (Intel &amp; Apple Silicon): the editor in its own window, offline, over HX Edit 3.82's catalog —
   the four layouts, the block picker, the NAM library and captures, Focus Mode (the **Editor | Focus** switch opens
   the Focus view and comes back), the DSP meter and the Tuner.
-  The app's menus do what the browser demo's banner did: import NAM captures and folders, Helix HLX/HLS/HLB files,
-  preset JSON import/export, the TONE3000 Publishable Key.
+  The app's menus import NAM captures and folders, Helix HLX/HLS/HLB files, preset JSON import/export, and manage the
+  TONE3000 Publishable Key.
 * **The live Workbench over USB** — **close HX Edit first**: HX Edit holds the Helix's USB interface, and while it
   runs the app keeps its offline demo preset and the banner at the top says why. With HX Edit closed, the app opens
   the unit itself and the Workbench edits **the preset that is on the Floor**: the banner names the unit and the preset

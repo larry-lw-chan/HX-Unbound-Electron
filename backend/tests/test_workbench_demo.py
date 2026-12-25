@@ -166,25 +166,15 @@ class DemoStateTests(unittest.TestCase):
         self.assertEqual(imported[0]["type"], "library")
         self.assertTrue(any(row["name"] == "Temporary capture" for row in session._library_view()["rows"]))
 
-    def test_offline_page_keeps_side_rails_and_uses_a_local_tone_catalog(self):
-        page = workbench_demo.offline_page((workbench_demo.UI / "workbench.html").read_text(encoding="utf-8"))
-        self.assertIn("const OLD_PAGES = new Set(HX_BOOT.demo ? [] : ['tone']);", page)
-        self.assertIn("modeWord('The captures on the Floor: drag one onto the chain', 'Demo NAM captures: drag one onto the chain')", page)
-        self.assertIn("TONE3000 · demo selection", page)
-        self.assertIn("demoTone", page)
-        self.assertIn("Microphone tuner", page)
-        self.assertIn("navigator.mediaDevices.getUserMedia", page)
-        self.assertIn("Download the demo preset as JSON", page)
-        self.assertNotIn("nav[aria-label=\"Library\"] button", page)
-
-    def test_embedded_page_is_the_app_s_page_without_the_browser_banner_or_file_inputs(self):
+    def test_embedded_page_is_the_app_s_page_without_a_browser_host(self):
         page = workbench_demo.embedded_page((workbench_demo.UI / "workbench.html").read_text(encoding="utf-8"))
         self.assertIn("const OLD_PAGES = new Set(HX_BOOT.demo ? [] : ['tone']);", page)
         self.assertIn("TONE3000 · demo selection", page)
         self.assertIn("demoTone", page)
         self.assertNotIn("disableHardwareNavigation", page)       # (Focus Mode's switch leads to the Focus view)
         self.assertNotIn("focusButton.disabled", page)
-        self.assertIn("window.chrome && window.chrome.webview", page)
+        self.assertIn("const host = window.hxWebview;", page)
+        self.assertNotIn("window.chrome", page)
         # the app's preload is the page's host: no banner, no file inputs, no Tuner of its own
         self.assertNotIn("demo-banner", page)
         self.assertNotIn("window.chrome.webview = webview", page)
@@ -201,14 +191,9 @@ class DemoStateTests(unittest.TestCase):
         self.assertEqual(session.handle({"name": "menu", "value": "classic"})[0]["type"], "notice")
         source = (workbench_demo.UI / "focus_view.html").read_text(encoding="utf-8")
         self.assertIn("ask('exit')", source)                       # (its Editor button)
-        # the browser demo's host navigates on that message, and its notices reach either page
-        page = workbench_demo.offline_focus_page(source)
-        self.assertIn("data.type === 'demoNavigate'", page)
-        self.assertIn("window.workbenchReceive || window.focusReceive", page)
-        self.assertIn("window.chrome.webview = webview", page)
-        self.assertIn("pane_controls.js", page)
+        self.assertIn("pane_controls.js", source)
         self.assertIs(workbench_demo.embedded_focus_page(source), source)      # (the app's preload is its host)
-        with running(embedded=True) as url:
+        with running() as url:
             focus = urllib.request.urlopen(url + "focus", timeout=5).read().decode("utf-8")
             self.assertIn("<title>Focus Mode</title>", focus)
             self.assertIn("window.focusReceive = receive;", focus)
@@ -363,9 +348,9 @@ class DemoCatalogTests(unittest.TestCase):
 
 
 @contextlib.contextmanager
-def running(embedded):
+def running():
     """The Workbench's HTTP server on a free port, for the length of a `with` block."""
-    server = workbench_demo.DemoServer(("127.0.0.1", 0), workbench_demo.DemoSession(catalog()), {}, embedded=embedded)
+    server = workbench_demo.DemoServer(("127.0.0.1", 0), workbench_demo.DemoSession(catalog()), {})
     thread = threading.Thread(target=server.serve_forever, daemon=True)
     thread.start()
     try:
@@ -377,15 +362,15 @@ def running(embedded):
 
 
 class EmbeddedServerTests(unittest.TestCase):
-    """The desktop app's backend: workbench_demo --electron (frontend/src/backend.js starts it this way)."""
+    """The desktop app's backend: workbench_demo.py (frontend/src/backend.js starts it this way)."""
 
     def test_serves_the_app_page_and_the_demo_api(self):
-        with running(embedded=True) as url:
+        with running() as url:
             page = urllib.request.urlopen(url, timeout=5).read().decode("utf-8")
             self.assertIn("demoTone", page)
             self.assertNotIn("demo-banner", page)
             config = urllib.request.urlopen(url + "api/boot.js", timeout=5).read().decode("utf-8")
-            self.assertEqual(config, 'window.__HX_BOOT__ = {"demo":true,"live":false,"embedded":true};\n')
+            self.assertEqual(config, 'window.__HX_BOOT__ = {"demo":true,"live":false};\n')
             boot = json.loads(urllib.request.urlopen(url + "api/boot", timeout=5).read())
             self.assertEqual(boot[0]["type"], "catalog")
             request = urllib.request.Request(url + "api/action", data=json.dumps({"name": "tempo", "value": 120}).encode("utf-8"),
@@ -393,14 +378,6 @@ class EmbeddedServerTests(unittest.TestCase):
             messages = json.loads(urllib.request.urlopen(request, timeout=5).read())
             state = next(message for message in messages if message["type"] == "state")
             self.assertEqual(state["state"]["tempo"], 120)
-
-    def test_browser_mode_still_serves_the_offline_page_with_its_own_host(self):
-        with running(embedded=False) as url:
-            page = urllib.request.urlopen(url, timeout=5).read().decode("utf-8")
-            self.assertIn("demo-banner", page)
-            self.assertIn("window.chrome.webview = webview", page)
-            config = urllib.request.urlopen(url + "api/boot.js", timeout=5).read().decode("utf-8")
-            self.assertEqual(config, 'window.__HX_BOOT__ = {"demo":true,"live":false,"embedded":false};\n')
 
     def test_the_ready_line_the_app_reads_is_one_json_line(self):
         line = workbench_demo.READY_PREFIX + json.dumps({"url": "http://127.0.0.1:51035/", "port": 51035})

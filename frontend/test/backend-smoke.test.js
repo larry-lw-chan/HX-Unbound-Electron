@@ -1,6 +1,6 @@
 'use strict';
 
-// The real thing: workbench_demo.py --electron started the way the app starts it, then spoken to over HTTP. Skipped
+// The real thing: workbench_demo.py started the way the app starts it, then spoken to over HTTP. Skipped
 // when this machine has no Python with msgpack and Pillow, or no HX Edit 3.82 resources to build the catalog from
 // (set HX_EDIT_UNBOUND_PYTHON / HX_EDIT_UNBOUND_RESOURCES to point the test at them).
 
@@ -22,7 +22,7 @@ const missing = !resources ? 'no HX Edit 3.82 resources'
 test('the Workbench backend serves the app\'s page and API', { skip: missing || false }, async () => {
   const backend = new Backend({
     command: runtime.command,
-    args: ['-E', '-s', '-B', '-u', script, '--electron', '--port', '0', '--resources', resources],
+    args: ['-E', '-s', '-B', '-u', script, '--port', '0', '--resources', resources],
     cwd: root,
   });
   try {
@@ -32,11 +32,12 @@ test('the Workbench backend serves the app\'s page and API', { skip: missing || 
     const page = await (await fetch(ready.url)).text();
     assert.match(page, /demoTone/);
     assert.match(page, /const OLD_PAGES = new Set\(HX_BOOT\.demo \? \[\] : \['tone'\]\);/);
+    assert.match(page, /const host = window\.hxWebview;/);
+    assert.ok(!page.includes('window.chrome'), 'the page has no browser host');
     assert.ok(!page.includes('demo-banner'), 'the app page has no browser banner');
-    assert.ok(!page.includes('window.chrome.webview = webview'), 'the app preload is the page host, not a page script');
 
     const config = await (await fetch(new URL('/api/boot.js', ready.url))).text();
-    assert.equal(config, 'window.__HX_BOOT__ = {"demo":true,"live":false,"embedded":true};\n');
+    assert.equal(config, 'window.__HX_BOOT__ = {"demo":true,"live":false};\n');
 
     const boot = await (await fetch(new URL('/api/boot', ready.url))).json();
     assert.equal(boot[0].type, 'catalog');

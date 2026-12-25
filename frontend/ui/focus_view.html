@@ -116,7 +116,7 @@
 'use strict';
 const $ = id => document.getElementById(id);
 const app = $('app'), scene = $('scene');
-const host = window.hxWebview || (window.chrome && window.chrome.webview);
+const host = window.hxWebview;
 const plates = [$('plateA'), $('plateB')];
 let catalog = null, state = null, plateOn = 0, shownPicture = '', shownKey = '', visible = !host;
 

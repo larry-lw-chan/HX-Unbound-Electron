@@ -1,7 +1,7 @@
 'use strict';
 
 // The Workbench's files inside the app: the library's NAM captures and pictures, the preset JSON, and Helix HLX/HLS/HLB
-// containers. Electron's dialogs pick the files and this process talks to the backend (workbench_demo.py --electron):
+// containers. Electron's dialogs pick the files and this process talks to the backend (workbench_demo.py):
 // the page never reads a file itself. Free of Electron imports so node --test can drive it with fakes.
 
 const fsp = require('node:fs/promises');

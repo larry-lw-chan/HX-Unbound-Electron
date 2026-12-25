@@ -1,7 +1,7 @@
 """Data helpers behind the Workbench page (frontend/ui/workbench.html).
 
 Builds the library/preset/layout views from settings and HX Edit's catalog: library rows and picture lookups, pinned
-presets, layouts. The browser session (workbench_demo) and the live USB session (floor_live) own the state and write
+presets, layouts. The demo session (demo_session) and the live USB session (floor_live) own the state and write
 the page's asks; this module has no native pane.
 """
 import json

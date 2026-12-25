@@ -1,8 +1,7 @@
 'use strict';
 
-// The Workbench page's host inside the desktop app: the same window.chrome.webview the page gets from HX Edit's pane
-// on Windows and from workbench_demo.py's own script in a browser (offline_page). Here it is wired to the local
-// backend's HTTP API (workbench_demo.py --electron) and to the app's native dialogs (hx:choose -> frontend/src/main.js).
+// The Workbench page's host inside the desktop app: window.hxWebview, wired to the local backend's HTTP API and to
+// the app's native dialogs (hx:choose -> frontend/src/main.js).
 
 /**
  * @param {{baseUrl: string, invoke: (channel: string, payload: unknown) => Promise<unknown>, fetchImpl?: Function}} options
@@ -56,7 +55,7 @@ function createBridge({ baseUrl, invoke, fetchImpl = (...args) => fetch(...args)
     return deliver(await readJson(response));
   };
 
-  // One request at a time, in order, as the browser demo's bridge did: a drag's begin/move/end must not overtake.
+  // One request at a time, in order: a drag's begin/move/end must not overtake.
   const action = request => {
     actionQueue = actionQueue
       .catch(() => {})

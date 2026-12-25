@@ -1,6 +1,6 @@
 'use strict';
 
-// The Workbench's Python backend (workbench_demo.py --electron) as a child process: it prints one ready line on
+// The Workbench's Python backend (workbench_demo.py) as a child process: it prints one ready line on
 // stdout with the address it listens on, serves the page and its API there, and stops when its stdin closes.
 
 const { spawn } = require('node:child_process');

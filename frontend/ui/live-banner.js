@@ -1,8 +1,7 @@
 
     const liveBanner = () => {
-        // (a plain browser already has the offline script's own banner: only its label changes; the desktop app's page
-        // has none, so the live banner is made here)
-        let label = document.querySelector('.live-banner .live-label') || document.querySelector('.demo-banner .demo-label');
+        // The Electron page has no live banner until this one is made here.
+        let label = document.querySelector('.live-banner .live-label');
         if (!label) {
             const banner = document.createElement('div');
             banner.className = 'live-banner';

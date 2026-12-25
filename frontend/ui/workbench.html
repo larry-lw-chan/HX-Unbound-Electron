@@ -75,8 +75,8 @@
 <script>
 'use strict';
 const $ = id => document.getElementById(id);
-const host = window.hxWebview || (window.chrome && window.chrome.webview);
-const HX_BOOT = window.__HX_BOOT__ || {demo: false, live: false, embedded: true};
+const host = window.hxWebview;
+const HX_BOOT = window.__HX_BOOT__ || {demo: false, live: false};
 const modeWord = (floor, demo) => (HX_BOOT.demo ? demo : floor);
 let catalog = null, state = null, dsp = null, options = {}, visible = !host;
 let costs = {};          // each model's DSP as the Floor's meter measured it ({type: "dspCosts"}, workbench.py)

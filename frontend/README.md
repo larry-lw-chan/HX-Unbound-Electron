@@ -17,9 +17,9 @@ backend keeps the offline demo session and the page's banner says why.
 | Part | Where | What it does |
 |---|---|---|
 | Electron main process | `src/main.js` | the window, the menus, the backend child process and the TONE3000 key window |
-| Preload | `src/preload.js`, `src/bridge.js` | is the page's host: `window.chrome.webview` over the backend's HTTP API, `choose` requests to the app's dialogs |
+| Preload | `src/preload.js`, `src/bridge.js` | is the page's only host: `window.hxWebview` over the backend's HTTP API, `choose` requests to the app's dialogs |
 | Library and files | `src/library.js` | the app's dialogs and uploads/downloads: NAM captures and folders, pictures (resized to 256 px), preset JSON, HLX/HLS/HLB, captures |
-| Backend supervisor | `src/backend.js` | starts `workbench_demo.py --electron`, reads its ready line, stops it cleanly |
+| Backend supervisor | `src/backend.js` | starts `workbench_demo.py`, reads its ready line, stops it cleanly |
 | Paths and runtimes | `src/paths.js` | finds the backend, the Python runtime and HX Edit 3.82's `res` folder (checkout and packaged) |
 | TONE3000 key | `src/live.js` | the saved TONE3000 Publishable Key file |
 | Live Workbench over USB | `../backend/src/floor_live.py` | `workbench_demo.py --live`: the Helix's own preset in the editor (HX Edit must be closed) |
@@ -94,7 +94,7 @@ cd frontend  && npm test                    # node:test: paths, backend, bridge,
 cd ../backend && python3 -m pytest tests    # the backend's own tests, embedded page + server included
 ```
 
-The smoke test starts `workbench_demo.py --electron` and speaks to it over HTTP; it is skipped when this machine has no
+The smoke test starts `workbench_demo.py` and speaks to it over HTTP; it is skipped when this machine has no
 Python with `msgpack`/`Pillow` or no HX Edit 3.82 `res` folder.
 
 Pushing a `v*` tag (for example `v1.2.0`) runs `.github/workflows/release.yml`, which calls the macOS and Windows
@@ -169,21 +169,20 @@ in `%ProgramFiles%\Line6\HX Edit\res` or `%LOCALAPPDATA%\HX Edit NAM`; the live 
 
 ## How it talks to the page
 
-`workbench.html` was written for HX Edit's WebView2 pane: it posts `{name, value}` messages to `window.chrome.webview`
-and receives `{type, …}` messages back. In the browser demo (`workbench_demo.py` without `--electron`) a script
-injected into the page plays that host; in the app it is `src/preload.js`:
+`workbench.html` posts `{name, value}` messages to `window.hxWebview` and receives `{type, …}` messages back. The
+Electron preload exposes that host; no browser-side host is supported:
 
 ```
-workbench.html  ⇄  window.chrome.webview (preload / bridge.js)  ⇄  http://127.0.0.1:<port>/api/*  (workbench_demo.py --electron)
-                          │
-                          └── hx:choose (IPC) ──▶ src/main.js: file dialogs, picture resize, upload/download
+workbench.html  ⇄  window.hxWebview (preload / bridge.js)  ⇄  http://127.0.0.1:<port>/api/*  (workbench_demo.py)
+                        │
+                        └── hx:choose (IPC) ──▶ src/main.js: file dialogs, picture resize, upload/download
 ```
 
 The backend prints one ready line on stdout (`HX_EDIT_UNBOUND_READY {"url": …, "port": …}`), and stops by itself when
-its stdin closes — so it cannot outlive the app. `--electron` serves `workbench_demo.embedded_page()`: the same offline
-Workbench page without the browser's banner and file inputs.
+its stdin closes — so it cannot outlive the app. It serves the Workbench page through `workbench_demo.embedded_page()`:
+the Electron preload is the host.
 
 **Editor | Focus** in the Workbench's top bar opens the **Focus view** (`/focus`): Focus Mode's own page
 (`focus_view.html`) in the same window and the same session — the preset, the block you picked and the undo history are
 the same, and its **Editor** button comes back. The backend answers those two asks (`menu` `focus`, `exit`) with
-`{type: "demoNavigate", href}` and the bridge moves the window there; the browser demo's host does the same.
+`{type: "demoNavigate", href}` and the bridge moves the window there.

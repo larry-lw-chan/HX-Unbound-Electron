@@ -25,10 +25,10 @@ def catalog():
 
 
 @contextlib.contextmanager
-def running(live=True, embedded=True, session=None):
+def running(live=True, session=None):
     """The Workbench's HTTP server on a free port, for the length of a `with` block."""
     server = workbench_demo.DemoServer(("127.0.0.1", 0), session or workbench_demo.DemoSession(catalog()), {},
-                                       embedded=embedded, live=live)
+                                       live=live)
     server.live_error = ""
     thread = threading.Thread(target=server.serve_forever, daemon=True)
     thread.start()
@@ -73,34 +73,29 @@ class LivePageTests(unittest.TestCase):
 
     def test_the_app_s_live_page_leaves_the_host_to_the_preload(self):
         source = workbench_demo.UI.joinpath("workbench.html").read_text(encoding="utf-8")
-        page_text = workbench_demo.live_page(source, embedded=True)
+        page_text = workbench_demo.live_page(source)
         self.assertTrue("live-banner" in page_text, "no live banner")
         self.assertTrue("banner.className = 'demo-banner'" not in page_text, "the browser banner is in the app's page")
         self.assertTrue("banner.className = 'live-banner'" in page_text, "the app's page never makes the live banner")
         self.assertTrue("window.chrome.webview = webview" not in page_text, "the app's preload is not the host")
-
-    def test_the_browser_s_live_page_has_its_own_host(self):
-        source = workbench_demo.UI.joinpath("workbench.html").read_text(encoding="utf-8")
-        page_text = workbench_demo.live_page(source, embedded=False)
-        self.assertTrue("live-banner" in page_text, "no live banner")
-        self.assertTrue("window.chrome.webview = webview" in page_text, "a browser page has no host of its own")
+        self.assertIn("const host = window.hxWebview;", page_text)
 
 
 class LiveServerTests(unittest.TestCase):
     def test_a_live_server_serves_the_live_page_and_asks_for_the_status(self):
-        with running(live=True, embedded=True) as url:
+        with running(live=True) as url:
             served = page(url)
             self.assertTrue("live-banner" in served, "the live banner is missing")
             self.assertTrue("banner.className = 'demo-banner'" not in served, "the demo banner is in a live page")
             config = urllib.request.urlopen(url + "api/boot.js", timeout=5).read().decode("utf-8")
-            self.assertEqual(config, 'window.__HX_BOOT__ = {"demo":false,"live":true,"embedded":true};\n')
+            self.assertEqual(config, 'window.__HX_BOOT__ = {"demo":false,"live":true};\n')
             self.assertEqual(status(url), {"live": False, "error": "no Helix answered on USB"})
 
     def test_a_demo_server_keeps_the_demo_page_and_says_it_is_not_live(self):
-        with running(live=False, embedded=False) as url:
+        with running(live=False) as url:
             served = page(url)
-            self.assertTrue("banner.className = 'demo-banner'" in served, "the demo banner is missing")
             self.assertTrue("live-banner" not in served, "a live banner is in a demo page")
+            self.assertNotIn("demo-banner", served)
             self.assertEqual(status(url), {"live": False, "error": "no Helix answered on USB"})
 
     def test_the_status_comes_from_the_live_session(self):
@@ -115,7 +110,7 @@ class LiveServerTests(unittest.TestCase):
             self.assertTrue(status(url)["changed"])
 
     def test_focus_view_is_served_live_as_well(self):
-        with running(live=True, embedded=True) as url:
+        with running(live=True) as url:
             focus = page(url + "focus")
             self.assertTrue("live-banner" in focus, "the live banner is missing from Focus view")
             self.assertTrue("OFFLINE DEMO" not in focus, "the offline demo's words are in the live Focus view")

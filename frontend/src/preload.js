@@ -1,7 +1,6 @@
 'use strict';
 
-// The Workbench window's preload: it is the page's host (workbench.html reads window.chrome.webview when its script
-// runs, as it does in HX Edit's pane on Windows and in workbench_demo.py's browser page).
+// The Workbench window's preload: it is the page's host, exposed to the page as window.hxWebview.
 
 const { contextBridge, ipcRenderer } = require('electron');
 const { createBridge } = require('./bridge');
@@ -36,7 +35,7 @@ contextBridge.exposeInMainWorld('hxWebview', {
 });
 
 // The page's Save button (top bar) writes nothing to the Floor offline: in the app it exports the preset as JSON, as
-// the browser demo's banner did and as File > Export Preset JSON... does (the same key, Cmd/Ctrl+S, is the menu's).
+// File > Export Preset JSON... does (the same key, Cmd/Ctrl+S, is the menu's).
 document.addEventListener('click', event => {
   const target = event.target;
   const button = target && typeof target.closest === 'function' ? target.closest('#save') : null;

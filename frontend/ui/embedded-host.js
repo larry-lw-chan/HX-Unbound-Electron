@@ -1,6 +1,6 @@
 
 (() => {
-  const host = window.chrome && window.chrome.webview;
+  const host = window.hxWebview;
 
 __DEMO_HELPERS__
 
