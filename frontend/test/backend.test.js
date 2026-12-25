@@ -4,7 +4,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const os = require('node:os');
 
-const { Backend, parseReadyLine } = require('../src/backend');
+const { Backend, HANDOVER_LINE, parseReadyLine } = require('../src/backend');
 
 const FAKE_SERVER = `
 process.stdout.write('HX_EDIT_UNBOUND_READY {"url":"http://127.0.0.1:65535/","port":65535}\\n');
@@ -25,6 +25,22 @@ test('parseReadyLine reads the backend ready line and nothing else', () => {
   assert.equal(parseReadyLine('HX_EDIT_UNBOUND_READY {oops'), null);
   assert.equal(parseReadyLine('HX_EDIT_UNBOUND_READY {"url":"x"}'), null);
   assert.equal(parseReadyLine(undefined), null);
+});
+
+test('Backend reports the Floor handover line so the app can quit', async () => {
+  const script = `
+process.stdout.write('HX_EDIT_UNBOUND_READY {"url":"http://127.0.0.1:65535/","port":65535}\\n');
+setTimeout(() => process.stdout.write(${JSON.stringify(HANDOVER_LINE)} + '\\n'), 50);
+process.stdin.resume();
+process.stdin.on('end', () => process.exit(0));
+`;
+  const backend = new Backend({ command: process.execPath, args: ['-e', script], cwd: os.tmpdir() });
+  let handed;
+  const handover = new Promise(resolve => { handed = resolve; });
+  backend.once('handover', handed);
+  await backend.start({ timeoutMs: 15000 });
+  await Promise.race([handover, new Promise((_, reject) => setTimeout(() => reject(new Error('no handover line')), 5000))]);
+  await backend.stop({ graceMs: 1000 });
 });
 
 test('Backend starts, reports its url, and stops when its stdin closes', async () => {

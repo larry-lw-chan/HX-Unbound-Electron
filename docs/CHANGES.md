@@ -3,6 +3,21 @@
 This changelog describes the behaviour of the Electron desktop app in this repository. Earlier releases were
 script-based macOS/Windows launchers; those are retired and their old manuals are no longer shipped.
 
+## Floor Check without a restart
+
+- “Check the Floor now” opened the separate send window, but the live Electron app kept the Floor’s USB interface.
+  The old close routine only looked for HX Edit’s Windows window, so on macOS the window kept retrying a busy
+  interface and stayed on “Waiting for HX Edit to let go of the Floor”. The Windows title match also missed the
+  Electron app’s current title.
+- Check now runs inside the live session: `LiveSession.check_floor_status` closes that session’s USB editor just for
+  the status tool (`floor_send.read_floor`), then opens a fresh Editor and reloads the edit buffer. The Electron app,
+  its window and its undo history stay in place; there is no quit/relaunch for a check. On the connected Floor the
+  request completed in about two seconds and the session was still live afterwards.
+- Send to Floor and Apply now still use the separate send window. They ask Electron to quit through the
+  `HX_EDIT_UNBOUND_FLOOR_HANDOVER` stdout line; the main process handles it with `app.quit()`, whose normal shutdown
+  stops the backend and releases USB, and the window reopens the app through the existing relaunch command. This works
+  on macOS and Windows without platform window enumeration. Added backend and Node tests for that handover line.
+
 ## Focus View block picture
 
 - Focus View's large block canvas was blank after the move to Electron's `hxapp://` renderer, while the chain-strip

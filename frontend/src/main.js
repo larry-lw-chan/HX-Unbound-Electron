@@ -161,6 +161,13 @@ async function startBackend() {
     env: backendEnv,
   });
   backend.on('log', line => log(line));
+  // The Floor send window owns the USB link while it runs. Ask this Electron app to quit as usual (its backend is
+  // stopped and its USB session closed), then the window reopens the app with HX_EDIT_UNBOUND_RELAUNCH when done.
+  backend.on('handover', () => {
+    if (quitting) return;
+    log('Floor handover: closing HX Edit Unbound to release the USB link');
+    app.quit();
+  });
   const ready = await backend.start({ timeoutMs: 120000 });
   backendUrl = ready.url;
   log(`backend ready: ${ready.url}`);

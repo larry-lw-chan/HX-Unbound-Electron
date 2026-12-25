@@ -106,7 +106,14 @@ class LiveFloor:
         if doing == 'restarted':
             self.actions.restarted()
             return self.messages(fresh=True)
-        if doing in ('send', 'apply', 'check'):
+        if doing == 'check':
+            try:
+                seen = self.session.check_floor_status()
+            except Exception as error:                 # (a closed link or an editor that could not be opened again)
+                self.session.trace(f'floor check: {error}')
+                return self.notice(f'The Floor could not be read: {error}')
+            return self.messages(fresh=True) + ([] if seen is not None else self.notice('The Floor did not answer in time.'))
+        if doing in ('send', 'apply'):
             started = self.actions.hand_over(doing)
             return self.messages(fresh=True) + ([] if started else self.notice('The send window could not start.'))
         return self.messages(fresh=True)

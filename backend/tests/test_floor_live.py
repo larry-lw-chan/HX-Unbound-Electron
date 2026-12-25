@@ -628,6 +628,36 @@ def test_floor_look_saves_the_floor_tool_store(live):
             store_path.write_bytes(old)
 
 
+def test_check_the_floor_lends_the_usb_link_and_reopens_without_quitting_the_app(live, monkeypatch):
+    import floor_send
+    import floor_usb
+
+    old = live.editor
+    opened = []
+
+    def reopens(**_kwargs):
+        opened.append(FakeEditor())
+        return opened[-1]
+
+    calls = []
+
+    def reads(folder, settings, timeout):
+        calls.append((folder, old.closed, timeout))
+        return {'ok': True}
+
+    monkeypatch.setattr(floor_usb, 'Editor', reopens)
+    monkeypatch.setattr(floor_send, 'read_floor', reads)
+    monkeypatch.setattr(live.floor.actions, 'hand_over', lambda kind: pytest.fail('a check must not start the send window'))
+    monkeypatch.setattr(live.floor.actions, 'state', lambda fresh=True: {})
+
+    answer = live.floor.handle({'do': 'check'})
+    assert answer == [{'type': 'floor', 'floor': {}}]
+    assert old.closed
+    assert opened and live.editor is opened[-1]
+    assert calls == [(live.library_backend.library.folder, True, 20)]
+    assert live.state['preset']['name'] == 'Test Preset'
+
+
 def test_live_preset_json_round_trips_through_the_workbench_demo(live):
     import demo_session
 

@@ -7,6 +7,8 @@ const { spawn } = require('node:child_process');
 const { EventEmitter } = require('node:events');
 
 const READY_PREFIX = 'HX_EDIT_UNBOUND_READY ';
+// Floor look/send hands the USB link to its own window: the editor must quit first. The backend says so on stdout.
+const HANDOVER_LINE = 'HX_EDIT_UNBOUND_FLOOR_HANDOVER';
 const LOG_TAIL = 40;
 
 /** workbench_demo.py's ready line as {url, port, boot?}, or null for any other line. */
@@ -83,6 +85,8 @@ class Backend extends EventEmitter {
           this.url = ready.url;
           this.port = ready.port;
           finish(null, ready);
+        } else if (line === HANDOVER_LINE) {
+          this.emit('handover');
         } else {
           keep(line);
         }
@@ -173,4 +177,4 @@ class Backend extends EventEmitter {
   }
 }
 
-module.exports = { Backend, READY_PREFIX, parseReadyLine };
+module.exports = { Backend, HANDOVER_LINE, READY_PREFIX, parseReadyLine };

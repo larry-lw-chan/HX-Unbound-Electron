@@ -193,6 +193,13 @@ class FloorSendTests(unittest.TestCase):
             last = floor_send.run_tool('look', 'a', 'b', settings={})
         self.assertEqual(last['event'], 'error')
 
+    def test_a_floor_handover_tells_electron_to_quit_through_its_stdout(self):
+        # (the Electron backend reads its stdout: this is how the main process quits and lets the send window own USB)
+        with mock.patch.dict('os.environ', {'HX_EDIT_UNBOUND_RELAUNCH': '[]'}):
+            with mock.patch('builtins.print') as printed:
+                self.assertTrue(floor_send.release_for_floor())
+        printed.assert_called_once_with(floor_send.HANDOVER_LINE, flush=True)
+
     def test_the_tools_are_found_next_to_the_editor_or_where_settings_say(self):
         tools = self.root / 'hx-unbound-floor'
         (tools / 'helix-floor' / 'floor' / 'auto').mkdir(parents=True)

@@ -1382,6 +1382,21 @@ def start_window(kind, library, memory, relaunch, settings=None):
                             cwd=str(HERE), creationflags=flags, close_fds=True)
 
 
+HANDOVER_LINE = 'HX_EDIT_UNBOUND_FLOOR_HANDOVER'   # stdout line: Electron main quits so the send window owns USB
+
+
+def release_for_floor():
+    """Let the Floor send window have the USB link: tell the Electron main process to quit, or close HX Edit directly.
+
+    The backend runs as Electron's child. Appending one control line to its stdout (backend.js reads the ready line
+    there too) is the cross-platform way to ask the parent app for its own quit: app.quit() stops this backend and
+    releases the USB interface. Outside Electron (the launcher's old path), on Windows, close the HX Edit window."""
+    if os.environ.get('HX_EDIT_UNBOUND_RELAUNCH') is not None:
+        print(HANDOVER_LINE, flush=True)
+        return True
+    return close_hx_edit()
+
+
 def close_hx_edit():
     """Ask HX Edit's main window to close, as its own close button does (it asks about unsaved changes itself)."""
     if os.name != 'nt':
@@ -1396,7 +1411,8 @@ def close_hx_edit():
     def visit(hwnd, _):
         if user32.IsWindowVisible(hwnd) and not user32.GetWindow(hwnd, 4):       # GW_OWNER: top level
             user32.GetWindowTextW(hwnd, buffer, 256)
-            if buffer.value.startswith(('HX Edit - ', 'HX Edit Unbound - ')) or buffer.value in ('HX Edit', 'HX Edit Unbound'):
+            if buffer.value.startswith(('HX Edit - ', 'HX Edit Unbound - ', 'HX Edit Unbound — ')) or \
+                    buffer.value in ('HX Edit', 'HX Edit Unbound'):
                 found.append(hwnd)
         return True
     user32.EnumWindows(visit, 0)
@@ -1477,7 +1493,7 @@ class FloorActions:
                   'apply': 'Putting the look on the Floor. HX Edit closes now and opens again in a moment.',
                   'check': 'Reading your Floor. HX Edit closes now and opens again in a moment.'}[kind])
         if self.close_after is not None:
-            threading.Timer(self.close_after, close_hx_edit).start()
+            threading.Timer(self.close_after, release_for_floor).start()
         return True
 
     def restarted(self):

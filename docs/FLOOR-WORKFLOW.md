@@ -142,8 +142,10 @@ not embed the TONE3000 catalogue or preview the site's audio.
 The **Floor look** view writes its scene and background choices to `settings.json` and keeps them across launches.
 **Save for the Floor** writes `floor-send.json` in the NAM library folder for the Floor look tool. The **Art packs**
 tab reads the same state as the former Workbench; its download, Send to Floor, Apply now, Check the Floor and gear
-choice actions are wired to the HX Unbound Floor tool integration. A send or check opens the separate send window,
-waits for HX Edit to release USB, and can reopen this Electron app (the main process passes the relaunch command).
+choice actions are wired to the HX Unbound Floor tool integration. **Check the Floor now** stays in the running app:
+the live session lends its USB link to the status tool for a moment, then reopens the editor. **Send to Floor** and
+**Apply now** close this Electron app first so its USB session lets go of the Floor, open the separate send window,
+and reopen the app afterwards (the main process passes the relaunch command).
 
 This path uses the `backend/lib/hx-unbound-floor` submodule's `helix-floor/floor/auto/floor_look.py` (set
 `HX_UNBOUND_FLOOR` to use another checkout), the firmware builder's `.live.json` developer file, HX Edit's catalog and

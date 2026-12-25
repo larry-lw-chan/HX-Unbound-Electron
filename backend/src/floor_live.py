@@ -19,6 +19,7 @@ import time
 from pathlib import Path
 
 import floor_firmware
+import floor_send
 import floor_usb
 import hlx_convert
 import helix_assign
@@ -236,6 +237,27 @@ class LiveSession(SessionBase):
         self.current_preset = self.editor.current()
         self.adopt(self.editor.edit_buffer())
         return self._messages()
+
+    def check_floor_status(self, timeout=20):
+        """Read the Floor's status with its tool, lending the tool this session's USB link for the read.
+
+        The editor service and the HX Unbound Floor tool cannot both claim the Floor's USB interface. Close this
+        session's editor for the read, reopen it and reload the edit buffer afterwards; the app stays open, so the
+        Check the Floor action does not look like a crash and does not need its slow quit/relaunch cycle.
+        """
+        with self._lock:
+            self.editor.close()
+            try:
+                seen = floor_send.read_floor(self.library_backend.library.folder, self.demo_settings, timeout=timeout)
+            finally:
+                # (a fresh Editor opens the interface again; the same session keeps its library and undo history)
+                self.editor = floor_usb.Editor(resources=self.resources, trace=self.trace)
+                port = getattr(self.editor, 'port', None)
+                if port is not None and hasattr(port, 'start_heartbeat'):
+                    port.start_heartbeat()
+                self._setlist_names = None
+                self.reload()
+            return seen
 
     def adopt(self, blob):
         """Take a blob as the preset the state shows (the unit's own read, or our last write)."""
