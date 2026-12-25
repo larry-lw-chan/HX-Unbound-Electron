@@ -52,10 +52,16 @@ def export_hlx(blob: bytes, name: str, resources: Path) -> bytes:
 
 
 def import_hlx(document: bytes, template_blob: bytes, resources: Path) -> bytes:
-    """Write an .hlx chain into a copy of the live edit-buffer template (snapshots and endpoints stay from it)."""
+    """Write an .hlx chain into a copy of the live edit-buffer template (snapshots and endpoints stay from it).
+
+    hxconv reports blocks or fields it could not import on stderr while still exiting successfully.  Refuse such a
+    file here rather than put a silently incomplete chain into the edit buffer.
+    """
     with tempfile.TemporaryDirectory(prefix='hxconv-') as folder:
         source, template, target = Path(folder) / 'preset.hlx', Path(folder) / 'template.blob', Path(folder) / 'out.blob'
         source.write_bytes(document)
         template.write_bytes(template_blob)
-        _run(['import', str(source), str(template), str(target), str(resources)])
+        notes = _run(['import', str(source), str(template), str(target), str(resources)])
+        if notes:
+            raise HlxConvertError(f'the .hlx has content hxconv could not import: {notes[:600]}')
         return target.read_bytes()

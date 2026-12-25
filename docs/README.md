@@ -38,8 +38,8 @@ HX Edit injection tools are retired.
   A2 model and adds it to the NAM library. It is not a built-in TONE3000 catalogue or preview.
 - Renames a saved live preset from the top bar and exports the live preset as preset JSON (with its edit-buffer blob,
   which can be imported back live). Demo-format preset JSON also imports live for the model kinds it can place;
-  `.hlx` export/import uses the bundled `hxconv` helper and hx-catalog. `.hls`/`.hlb` containers remain an
-  offline-demo command.
+  `.hlx` export/import uses the bundled `hxconv` helper and hx-catalog; an import clears the old chain and refuses
+  content hxconv reports as skipped. `.hls`/`.hlb` containers remain an offline-demo command.
 - Browses the unit's setlists (`state.setlists` / `looking`) and loads a preset from another setlist.
 - Keeps Floor look choices and saves `floor-send.json` for the Floor. The Art packs downloader and Send/Apply paths
   use the external HX Unbound Floor tools and firmware developer file, and report what is missing when they are not

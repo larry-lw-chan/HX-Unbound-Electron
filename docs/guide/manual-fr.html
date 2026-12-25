@@ -333,10 +333,12 @@ les versions dont aucun preset ouvert n'utilise l'emplacement. L'application ret
 connexion ; un nom n'est jamais considéré comme une preuve du contenu de l'emplacement.</p>
 
 <p>Les conteneurs de setlist/bundle (<code>.hls</code>, <code>.hlb</code>) et leur export restent dans la démo hors
-ligne. Un preset <code>.hlx</code> unique fonctionne en direct : <strong>Export Helix File (.hlx)…</strong> écrit un
+ligne. Un preset <code>.hlx</code> unique fonctionne en direct : <strong>Export Helix File…</strong> écrit un
 document de preset HX Edit, et <strong>Open Helix File (.hlx)…</strong> écrit sa chaîne dans le tampon d'édition
-direct avec l'outil embarqué <code>hxconv</code>. L'import couvre la chaîne ; les valeurs de snapshots, les extrémités
-et les affectations du preset direct restent celles du preset direct. La session directe exporte aussi le preset au
+direct avec l'outil embarqué <code>hxconv</code>. Il vide d'abord l'ancienne chaîne et refuse un fichier dont hxconv
+signale du contenu qu'il n'a pas pu convertir. L'import couvre la chaîne ; les valeurs de snapshots, les extrémités et
+les affectations du preset direct restent celles du preset direct et peuvent encore agir sur les nouveaux blocs ;
+vérifiez-les avant d'enregistrer. La session directe exporte aussi le preset au
 format JSON de l'application avec un champ <code>blob</code> qui contient le tampon d'édition ; ce fichier peut être
 réimporté. Un JSON de preset de la démo s'importe aussi en direct : il est reconstruit à partir de ses blocs et de ses
 valeurs de snapshots quand chaque modèle est de ceux que la session directe peut placer (ampli, préampli, délai,
@@ -406,7 +408,7 @@ préférences de Levels sont dans <code>workbench-prefs.json</code>. La disposit
 <table>
 <tr><th>Menu</th><th>Entrées</th></tr>
 <tr><td>File</td><td>Import NAM Captures…, Import a Folder of NAM Captures…, Open Helix File (HLX, HLS, HLB)…, Import
-Preset JSON…, Export Preset JSON… (Ctrl/⌘+S), Export Helix File (.hlx)…, Reload From Helix Floor, Close/Quit</td></tr>
+Preset JSON…, Export Preset JSON… (Ctrl/⌘+S), Export Helix File…, Reload From Helix Floor, Close/Quit</td></tr>
 <tr><td>Edit</td><td>Undo, Redo, Cut, Copy, Paste, Select All (rôles ordinaires d'édition de texte)</td></tr>
 <tr><td>Workbench</td><td>Tuner (Ctrl/⌘+T), TONE3000 Publishable Key…, Reveal Data Folder, Switch Demo Preset</td></tr>
 <tr><td>View</td><td>Zoom et Toggle Full Screen ; Developer Tools/Reload uniquement en développement ou avec

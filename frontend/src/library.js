@@ -208,10 +208,14 @@ function createLibrary({ dialog, nativeImage, baseUrl, window = null, fetchImpl 
     const response = await fetchImpl(url('/api/native/export.hls'));
     if (!response.ok) return messagesFrom(await response.json().catch(() => null));
     const data = Buffer.from(await response.arrayBuffer());
+    const suggested = attachmentName(response.headers && response.headers.get('content-disposition'))
+      || 'hx-edit-unbound-demo.hlx';
+    const extension = path.extname(suggested).toLowerCase();
+    const kind = { '.hlx': 'Helix preset', '.hls': 'Helix setlist', '.hlb': 'Helix bundle' }[extension];
     const target = await save({
-      title: 'Export Helix preset (.hlx)',
-      defaultPath: attachmentName(response.headers && response.headers.get('content-disposition')) || 'hx-edit-unbound-demo.hls',
-      filters: [{ name: 'Helix preset', extensions: ['hlx', 'hls', 'hlb'] }],
+      title: kind ? `Export ${kind} (${extension})` : 'Export Helix file',
+      defaultPath: suggested,
+      filters: kind ? [{ name: kind, extensions: [extension.slice(1)] }] : [{ name: 'Helix files', extensions: ['hlx', 'hls', 'hlb'] }],
     });
     if (!target) return [];
     await fsp.writeFile(target, data);

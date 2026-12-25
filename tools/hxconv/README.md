@@ -12,4 +12,7 @@ hxconv import <in.hlx> <template-blob> <out.blob> <HX Edit resources dir>
 build does the same through `backend`'s `bundle-backend.py`, which requires Rust/cargo on the build machine.
 
 hx-catalog's importer converts the **chain**. Snapshot values, endpoints and controller assignments come from the live
-template; the Workbench says so after an `.hlx` import. `.hls`/`.hlb` containers are not handled by this helper.
+template; the Workbench says so after an `.hlx` import. The import clears every block slot in the template before
+writing the file's blocks. `hlx_convert.import_hlx` refuses a result when hxconv reports skipped fields, so a partial
+chain never reaches the edit buffer. Export adds the `L6Preset` envelope and Helix Floor device fields. `.hls`/`.hlb`
+containers are not handled by this helper.

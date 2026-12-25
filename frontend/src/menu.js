@@ -36,7 +36,7 @@ function buildTemplate({ actions, isMac, devTools, appName }) {
       item('Open Helix File (HLX, HLS, HLB)…', 'openNative'),
       item('Import Preset JSON…', 'importJson'),
       item('Export Preset JSON…', 'exportPreset', { accelerator: 'CmdOrCtrl+S' }),
-      item('Export Helix File (.hlx)…', 'exportHls'),
+      item('Export Helix File…', 'exportHls'),
       { type: 'separator' },
       item('Reload From Helix Floor', 'reloadFloor'),
       { type: 'separator' },

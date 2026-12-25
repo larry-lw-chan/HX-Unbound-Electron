@@ -647,8 +647,8 @@ class LiveSession(SessionBase):
         self.adopt(blob)
         self.current_preset['modified'] = True
         return self._messages() + self._notice(
-            'The .hlx chain is in the edit buffer; the preset’s snapshot values, endpoints and assignments stay '
-            'as the live preset had them.')
+            'The .hlx chain replaced the edit buffer’s chain. The preset’s old snapshot values, endpoints and '
+            'assignments stayed; those recordings can still affect the new blocks, so review them before saving.')
 
     def export_native_data(self, suffix='.hls'):
         try:

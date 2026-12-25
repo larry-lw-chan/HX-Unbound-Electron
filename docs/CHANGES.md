@@ -52,10 +52,15 @@ script-based macOS/Windows launchers; those are retired and their old manuals ar
   reopen the app after its work.
 - `helix_native` also reads HX Edit's plain `.hlx` JSON (in addition to the encoded container wrapper).
 - Added `tools/hxconv`, a small Rust helper using hx-catalog. `scripts/build-hxconv.py` builds it; bundle-backend
-  builds and copies it into the bundle's `bin/`. The live session's File → Export Helix File (.hlx) writes a real
+  builds and copies it into the bundle's `bin/`. The live session's File → Export Helix File writes a real `.hlx`
   HX Edit `L6Preset` document, and Open Helix File (.hlx) writes its chain into the live edit buffer through a
   template. hx-catalog's import handles the chain; snapshot values, endpoints and assignments remain the live
   template's. `.hls`/`.hlb` container import/export stays in the offline demo.
+- The `.hlx` import now clears the template's old chain before writing the file (an empty preset no longer leaves
+  the previous blocks in place), and `hlx_convert.import_hlx` refuses a file when hxconv reports skipped content
+  instead of loading a partial chain. Export includes the Helix Floor `device`/`device_version` fields the HX Edit
+  envelope uses. The export dialog follows the backend's filename extension: `.hlx` for the live session, `.hls` for
+  the demo's conservative export.
 
 ## Documentation refresh
 

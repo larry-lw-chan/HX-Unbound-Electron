@@ -3,6 +3,7 @@
 The fixture is hx-proto 0.12.1's `tests/preset.bin` (MIT, crmne/tonepush).  Tests skip where the helper has not been
 built or HX Edit's catalog is not installed; the helper is built by scripts/build-hxconv.py.
 """
+import json
 from pathlib import Path
 
 import pytest
@@ -35,8 +36,19 @@ def test_hxconv_round_trips_a_real_capture_when_it_is_built():
     original = FIXTURE.read_bytes()
     document = hlx_convert.export_hlx(original, 'Fixture', resources)
     assert document.startswith(b'{\n  "data"') and b'"schema": "L6Preset"' in document
+    envelope = json.loads(document)
+    assert 'meta' not in envelope
+    assert envelope['data']['device'] == 0x210001
+    assert envelope['data']['device_version'] == 0
     restored = hlx_convert.import_hlx(document, original, resources)
     assert blocks(restored) == blocks(original)
+    # a shorter document must replace the whole chain, not leave the template's blocks in its gaps
+    empty = (Path(resources) / 'empty_preset.hlx').read_bytes()
+    assert blocks(hlx_convert.import_hlx(empty, original, resources)) == []
+    broken = json.loads(document)
+    broken['data']['tone']['dsp0']['block0']['@model'] = 'NoSuchModel'
+    with pytest.raises(hlx_convert.HlxConvertError, match='could not import'):
+        hlx_convert.import_hlx(json.dumps(broken).encode(), original, resources)
 
 
 def test_hxconv_refuses_cleanly_when_the_helper_is_missing(monkeypatch):

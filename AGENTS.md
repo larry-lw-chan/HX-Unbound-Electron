@@ -96,7 +96,8 @@ as `lib/` beside `src/`. Keep that shape when you package.
   (the last needs the HX Unbound Floor tools and the firmware `.live.json`; when absent the Art packs page reports
   that). It also browses setlists (state.setlists/looking) without loading, can load a preset from another setlist,
   imports demo-format preset JSON for placeable model kinds, and uses `hlx_convert.py` + `hxconv` for `.hlx`
-  export/import (hx-catalog converts chains; live snapshot values, endpoints and assignments are the template's).
+  export/import. An import clears the template's old chain and refuses content hxconv reports as skipped; live
+  snapshot values, endpoints and assignments are still the template's.
   Its model add/replace is still limited to
   amp/preamp/delay/reverb model kinds (`PLACEABLE_KEYS`).
 - Still not wired in the live session: importing/exporting Helix `.hls`/`.hlb` containers (`.hlx` works). TONE3000

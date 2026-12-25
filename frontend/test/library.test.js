@@ -186,27 +186,44 @@ test('an imported preset JSON is sent to the backend and acknowledged', async ()
   assert.equal(invalid[0].type, 'notice');
 });
 
-test('the preset and the HLS export are written where the player chose', async () => {
+test('the preset and the HLX export are written where the player chose', async () => {
   const folder = tempDir();
   const jsonTarget = path.join(folder, 'preset.json');
-  const hlsTarget = path.join(folder, 'setlist.hls');
+  const hlxTarget = path.join(folder, 'setlist.hlx');
   const dialog = fakeDialog({
-    save: [{ canceled: false, filePath: jsonTarget }, { canceled: false, filePath: hlsTarget }],
+    save: [{ canceled: false, filePath: jsonTarget }, { canceled: false, filePath: hlxTarget }],
   });
   const { calls, fetchImpl } = fakeFetch([
     ['/api/preset.json', binaryReply(Buffer.from('{"blocks":[]}'), { filename: 'hx-edit-unbound-demo.json' })],
-    ['/api/native/export.hls', binaryReply(Buffer.from('hls-bytes'), { filename: 'hx-edit-unbound-demo.hls' })],
+    ['/api/native/export.hls', binaryReply(Buffer.from('hlx-bytes'), { filename: 'hx-edit-unbound-demo.hlx' })],
   ]);
   const library = createLibrary({ dialog, nativeImage: {}, baseUrl: 'http://127.0.0.1:9999/', fetchImpl });
 
   await library.exportPreset();
   assert.equal(fs.readFileSync(jsonTarget, 'utf8'), '{"blocks":[]}');
   await library.exportHls();
-  assert.equal(fs.readFileSync(hlsTarget, 'utf8'), 'hls-bytes');
+  assert.equal(fs.readFileSync(hlxTarget, 'utf8'), 'hlx-bytes');
   assert.equal(calls.length, 2);
+  const save = dialog.calls.at(-1).options;
+  assert.match(save.defaultPath, /hx-edit-unbound-demo\.hlx$/);
+  assert.deepEqual(save.filters, [{ name: 'Helix preset', extensions: ['hlx'] }]);
+
+  // the offline demo's export is still a setlist, whatever the last import was
+  const demoHls = path.join(folder, 'demo-setlist.hls');
+  const demoDialog = fakeDialog({ save: [{ canceled: false, filePath: demoHls }] });
+  const demoFetch = fakeFetch([[
+    '/api/native/export.hls',
+    binaryReply(Buffer.from('hls-bytes'), { filename: 'hx-edit-unbound-demo.hls' }),
+  ]]);
+  const demoLibrary = createLibrary({
+    dialog: demoDialog, nativeImage: {}, baseUrl: 'http://127.0.0.1:9999/', fetchImpl: demoFetch.fetchImpl,
+  });
+  await demoLibrary.exportHls();
+  assert.equal(fs.readFileSync(demoHls, 'utf8'), 'hls-bytes');
+  assert.deepEqual(demoDialog.calls.at(-1).options.filters, [{ name: 'Helix setlist', extensions: ['hls'] }]);
 });
 
-test('an HLS export with nothing native loaded shows the backend\'s notice instead of a dialog', async () => {
+test('an HLX export with nothing native loaded shows the backend\'s notice instead of a dialog', async () => {
   const dialog = fakeDialog({});
   const { fetchImpl } = fakeFetch([['/api/native/export.hls', jsonReply([{ type: 'notice', text: 'Import a HLS first' }], { ok: false })]]);
   const library = createLibrary({ dialog, nativeImage: {}, baseUrl: 'http://127.0.0.1:9999/', fetchImpl });

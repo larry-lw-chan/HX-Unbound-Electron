@@ -49,7 +49,7 @@ its `Contents`, or its `Resources`/`res` folder). The answer is remembered in th
 - After a confirmed live **Save**, the preset name in the top bar can be changed; the stored name is written back
   and read again. The top-bar Save shortcut exports the live preset as preset JSON, and a JSON exported live can be
   imported back. Demo-format preset JSON also imports live for the model kinds the session can place. **File → Export
-  Helix File (.hlx)…** writes an HX Edit preset and **Open Helix File (.hlx)…** imports its chain with the bundled
+  Helix File…** writes an HX Edit `.hlx` preset and **Open Helix File (.hlx)…** imports its chain with the bundled
   `hxconv` helper; `.hls`/`.hlb` containers remain a demo command. The Presets view can look at another setlist's
   names and load a preset there.
 - **Floor look → Save for the Floor** keeps your look choices and writes `floor-send.json`. **Art packs** downloads

@@ -312,10 +312,12 @@ can be put back. The tab also lists the plain IRs and the versions whose slots n
 app remembers what it has read on this connection; a name is never treated as proof of the slot's content.</p>
 
 <p>The <strong>File</strong> menu's setlist/bundle containers (<code>.hls</code>, <code>.hlb</code>) and their export
-remain in the offline demo. A single <code>.hlx</code> preset works live: <strong>Export Helix File (.hlx)…</strong>
+remain in the offline demo. A single <code>.hlx</code> preset works live: <strong>Export Helix File…</strong>
 writes an HX Edit preset document, and <strong>Open Helix File (.hlx)…</strong> writes its chain into the live edit
-buffer with the bundled <code>hxconv</code> helper. The import covers the chain; the live preset's snapshot values,
-endpoints and assignments stay as they were. The live session also exports the preset as the app's preset JSON with
+buffer with the bundled <code>hxconv</code> helper. It clears the old chain first and refuses a file if hxconv reports
+content it could not convert. The import covers the chain; the live preset's snapshot values, endpoints and
+assignments stay as they were and can still affect the new blocks, so review them before saving. The live session
+also exports the preset as the app's preset JSON with
 an extra <code>blob</code> field holding the edit buffer; that file can be imported back. A demo-format preset JSON
 also imports live: it is rebuilt from its blocks and snapshot values when every block model is one the live session
 can place (amp, preamp, delay, reverb or a NAM capture).</p>
@@ -380,7 +382,7 @@ setting.</p>
 <table>
 <tr><th>Menu</th><th>Items</th></tr>
 <tr><td>File</td><td>Import NAM Captures…, Import a Folder of NAM Captures…, Open Helix File (HLX, HLS, HLB)…, Import
-Preset JSON…, Export Preset JSON… (Ctrl/⌘+S), Export Helix File (.hlx)…, Reload From Helix Floor, Close/Quit</td></tr>
+Preset JSON…, Export Preset JSON… (Ctrl/⌘+S), Export Helix File…, Reload From Helix Floor, Close/Quit</td></tr>
 <tr><td>Edit</td><td>Undo, Redo, Cut, Copy, Paste, Select All (ordinary text-editing roles)</td></tr>
 <tr><td>Workbench</td><td>Tuner (Ctrl/⌘+T), TONE3000 Publishable Key…, Reveal Data Folder, Switch Demo Preset</td></tr>
 <tr><td>View</td><td>Zoom controls and Toggle Full Screen; Developer Tools/Reload only in a development or

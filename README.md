@@ -42,10 +42,12 @@ page in the system browser. HX Edit 3.82 is still needed as the source of Line 6
   top-bar Save shortcut exports the live preset (with its edit-buffer blob) as preset JSON and that export can be
   loaded back into the live edit buffer. Demo-format preset JSON also loads live (for the model kinds the live
   session can place).
-- **Helix `.hlx` files** — File → Export Helix File (.hlx) writes a real HX Edit preset document from the live
-  preset, and importing a `.hlx` writes its chain into the edit buffer. This uses the bundled `hxconv` helper
-  (hx-catalog). Snapshot values, endpoints and assignments stay as the live preset had them on import; `.hls` and
-  `.hlb` containers remain offline-demo commands.
+- **Helix `.hlx` files** — File → Export Helix File writes a real HX Edit `.hlx` preset document from the live
+  preset, and importing a `.hlx` replaces the edit buffer's chain. This uses the bundled `hxconv` helper
+  (hx-catalog). The import clears the old chain first and refuses a file when hxconv reports content it could not
+  convert, rather than loading a partial chain. The live preset's snapshot values, endpoints and assignments are
+  kept, so old snapshot and controller recordings can still affect the new blocks; review them before saving.
+  `.hls` and `.hlb` containers remain offline-demo commands.
 - **Floor look and Art packs** — look choices persist on this PC and Save for the Floor writes `floor-send.json`.
   Art-pack downloads and Send/Apply use the HX Unbound Floor tools and the firmware's developer file; when those are
   not installed the page reports exactly what is missing.

@@ -664,6 +664,14 @@ def test_live_hlx_export_and_import_use_the_converter(live, monkeypatch):
     assert calls and calls[0][1] == 'Test Preset'
     assert live.import_native_data(b'not a real hlx', 'preset.hls')[0]['type'] == 'notice'
     original = live.blob
+
+    def refuse(document, template, resources):
+        raise hlx_convert.HlxConvertError('the .hlx has content hxconv could not import: skipped')
+
+    monkeypatch.setattr(hlx_convert, 'import_hlx', refuse)
+    refused = live.import_native_data(b'{"data":{}}', 'preset.hlx')
+    assert refused[0]['type'] == 'notice' and 'could not be imported' in refused[0]['text']
+    assert live.blob == original
     monkeypatch.setattr(hlx_convert, 'import_hlx', lambda document, template, resources: original)
     answer = live.import_native_data(b'{"data":{}}', 'preset.hlx')
     assert answer[0]['type'] == 'state'

@@ -490,31 +490,6 @@ def note_look(event, folder=None):
         save_seen(dict(seen, manifest=event['manifest']), folder)
 
 
-def unsent(sent, store, settings=None):
-    """What the look chosen here needs that the last send did not put on the Floor, in words ([] for nothing): a capture
-    slot's picture (floor_look.py's record keeps each slot's picture: "nam"), the gear pictures (real gear or 3D: the
-    record's "models_dir"), a background this editor has that was not sent. Only Send to Floor puts pictures there."""
-    settings = _settings() if settings is None else settings
-    out = []
-    if isinstance(sent.get('nam'), dict):
-        slots = (store.get('nam') or {}).get('slots') or {}
-        now = {str(k): v.get('picture') for k, v in slots.items() if isinstance(v, dict) and v.get('picture')}
-        changed = sorted((k for k, picture in now.items() if sent['nam'].get(k) != picture), key=lambda k: int(k) if k.isdigit() else 0)
-        if changed:
-            out.append(('the capture picture for slot ' if len(changed) == 1 else 'the capture pictures for slots ') + ', '.join(changed))
-    if sent.get('models_dir'):
-        real = gear_folder(settings)
-        want = 'models-' + (real.name if real else '3d')
-        if Path(str(sent['models_dir'])).name != want:
-            out.append({'named': 'the real-gear pictures with brand names', 'plain': 'the plain real-gear pictures'}.get(
-                real.name, 'the real-gear pictures') if real else 'the 3D gear pictures')
-    if isinstance(sent.get('scenes'), list) and sent['scenes']:
-        new = [scene['id'] for scene in floor_store.scenes() if scene['id'] not in sent['scenes']]
-        if new:
-            out.append(f'{len(new)} new background' + ('s' if len(new) != 1 else ''))
-    return out
-
-
 def floor_state(library=None, memory=None, settings=None):
     """What the page shows under "On your Floor": {sent: {...} or None, partial, pending, stale: [what the chosen look
     needs that was not sent, in words], ready, missing, gear}."""
