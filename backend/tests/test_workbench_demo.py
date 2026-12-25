@@ -387,7 +387,7 @@ def running():
 
 
 class EmbeddedServerTests(unittest.TestCase):
-    """The desktop app's backend: workbench_demo.py (frontend/src/backend.js starts it this way)."""
+    """The desktop app's backend: workbench_demo.py (frontend/src/main/backend.js starts it this way)."""
 
     def test_serves_the_demo_api_and_boot_config(self):
         with running() as url:

@@ -5,7 +5,7 @@
   "description": "HX Edit Unbound desktop: the standalone Workbench editor in one self-contained Electron app.",
   "author": "HX Edit Unbound",
   "private": true,
-  "main": "src/main.js",
+  "main": "src/main/main.js",
   "scripts": {
     "build": "vite build",
     "start": "npm run build && electron .",

@@ -3,13 +3,29 @@
 This changelog describes the behaviour of the Electron desktop app in this repository. Earlier releases were
 script-based macOS/Windows launchers; those are retired and their old manuals are no longer shipped.
 
+## Electron process layout
+
+- The Electron frontend's source is now split by process in the conventional layout: `frontend/src/main/` for the
+  main process (`main.js`, `app-protocol.js`, `backend.js`, `desktop-log.js`, `library.js`, `live.js`, `menu.js`,
+  `paths.js`), `frontend/src/preload/` for both preloads and their page-host bridge, `frontend/src/renderer/` for
+  both React pages, their assets and the TONE3000 key window page, and `frontend/src/shared/` for code both sides
+  import. `frontend/package.json` now points its Electron `main` at `src/main/main.js`.
+- IPC channel names (`hx:messages`, `hx:choose`, the key window's `hx:key-*` calls, …) are declared once in
+  `src/shared/ipc.js` and used by both the main process and the preload scripts instead of being repeated as string
+  literals on each side.
+- The app icons moved from `frontend/build/` to `frontend/resources/`; electron-builder now uses `resources` as its
+  build-resources folder (macOS generates `resources/icon.icns` from `resources/icon.png`). The generated icon is
+  still gitignored.
+- The layout is covered by tests: source is restricted to those four folders, the Electron entry and preload paths are
+  checked, and the shared IPC contract must remain unique and wired on both sides. The frontend suite is now 65 tests.
+
 ## Desktop log survives a closed terminal
 
 - The desktop logger mirrored each line to the terminal with `console.log` before writing `logs/desktop.log`. If the
   terminal or script that launched Electron had gone away, its stdout pipe was closed; the next log line threw an
   unhandled `EPIPE` and Electron showed an Uncaught Exception dialog. Because the terminal write came first, that
   line was also missing from the file. This could surface around the Floor Send handover and relaunch.
-- `src/desktop-log.js` now writes the file record first and mirrors it to stdout only as a best-effort extra. A
+- `src/main/desktop-log.js` now writes the file record first and mirrors it to stdout only as a best-effort extra. A
   terminal stream error stops mirroring without throwing, and later log lines still reach the file.
 - Node tests cover a healthy terminal stream, a pipe that fails with EPIPE, a synchronous stream error, and a child
   process whose stdout pipe is closed by its parent. The frontend suite is now 62 tests.
@@ -97,7 +113,7 @@ script-based macOS/Windows launchers; those are retired and their old manuals ar
   library. The Workbench's TONE3000 view is now this flow, not the retired embedded browser.
 - Background work queues messages through `SessionBase.push()`, and the Workbench polls `{name: "poll"}` every 500 ms.
   This is how Levels, optimizer, TONE3000 and library conversion progress reach the page.
-- On macOS `frontend/src/main.js` passes Application Support as `LOCALAPPDATA` to the backend so the Python library,
+- On macOS `frontend/src/main/main.js` passes Application Support as `LOCALAPPDATA` to the backend so the Python library,
   training tools, Level data and the TONE3000 key share the documented folder.
 - Packaging adds the audio packages (`numpy`, `sounddevice`, `soundfile`) to the bundled runtime. The demo still
   keeps its in-memory sample library and does not run the live slot scan, Levels or training jobs.
@@ -121,7 +137,7 @@ script-based macOS/Windows launchers; those are retired and their old manuals ar
   loads the look settings from `settings.json`, persists look/gear choices and Save for the Floor writes
   `floor-send.json`. Art-pack downloads, Show gear as, Send/Apply, Check and Restarted are handled; missing
   `hx-unbound-floor` tools or the firmware `.live.json` are reported by the existing page state.
-- `frontend/src/main.js` passes the Electron relaunch command to the backend so the separate Floor send window can
+- `frontend/src/main/main.js` passes the Electron relaunch command to the backend so the separate Floor send window can
   reopen the app after its work.
 - `helix_native` also reads HX Edit's plain `.hlx` JSON (in addition to the encoded container wrapper).
 - Added `tools/hxconv`, a small Rust helper using hx-catalog. `scripts/build-hxconv.py` builds it; bundle-backend

@@ -3,7 +3,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 
-const { createBridge } = require('../src/bridge');
+const { createBridge } = require('../src/preload/bridge');
 
 function recorder(responses = {}) {
   const calls = [];

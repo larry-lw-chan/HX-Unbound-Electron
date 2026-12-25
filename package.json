@@ -21,7 +21,7 @@
     "artifactName": "HX-Edit-Unbound-${version}-${os}-${arch}.${ext}",
     "directories": {
       "output": "dist",
-      "buildResources": "build"
+      "buildResources": "resources"
     },
     "files": [
       "src/**/*",
@@ -48,7 +48,7 @@
         "dmg",
         "zip"
       ],
-      "icon": "build/icon.icns",
+      "icon": "resources/icon.icns",
       "extendInfo": {
         "LSMinimumSystemVersion": "11.0",
         "NSHighResolutionCapable": true,
@@ -59,7 +59,7 @@
       "target": [
         "nsis"
       ],
-      "icon": "build/icon.ico"
+      "icon": "resources/icon.ico"
     },
     "nsis": {
       "oneClick": false,

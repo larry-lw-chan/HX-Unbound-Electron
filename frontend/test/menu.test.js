@@ -3,7 +3,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 
-const { buildTemplate } = require('../src/menu');
+const { buildTemplate } = require('../src/main/menu');
 
 function actionRecorder(seen) {
   return new Proxy({}, {

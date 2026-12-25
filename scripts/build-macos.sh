@@ -26,15 +26,15 @@ esac
 # 1. The backend bundle: backend/src, the converter and its own Python runtime (the renderer is packaged by Electron).
 python3 "$HERE/bundle-backend.py" --arch "$ARCH" "$@"
 
-# 2. The app icon (electron-builder reads build/icon.icns; build/icon.png is the source).
-ICON="$FRONTEND/build/icon.icns"
-if [ ! -f "$ICON" ] && [ -f "$FRONTEND/build/icon.png" ]; then
+# 2. The app icon (electron-builder reads resources/icon.icns; resources/icon.png is the source).
+ICON="$FRONTEND/resources/icon.icns"
+if [ ! -f "$ICON" ] && [ -f "$FRONTEND/resources/icon.png" ]; then
   WORK="$(mktemp -d)"
   SET="$WORK/AppIcon.iconset"
   mkdir -p "$SET"
   for size in 16 32 128 256 512; do
-    sips -z "$size" "$size" "$FRONTEND/build/icon.png" --out "$SET/icon_${size}x${size}.png" >/dev/null
-    sips -z $((size * 2)) $((size * 2)) "$FRONTEND/build/icon.png" --out "$SET/icon_${size}x${size}@2x.png" >/dev/null
+    sips -z "$size" "$size" "$FRONTEND/resources/icon.png" --out "$SET/icon_${size}x${size}.png" >/dev/null
+    sips -z $((size * 2)) $((size * 2)) "$FRONTEND/resources/icon.png" --out "$SET/icon_${size}x${size}@2x.png" >/dev/null
   done
   iconutil -c icns "$SET" -o "$ICON"
   rm -rf "$WORK"

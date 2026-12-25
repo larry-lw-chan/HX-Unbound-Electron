@@ -52,10 +52,10 @@ def main(argv: list[str] | None = None) -> int:
     #    (msgpack, Pillow, pyusb and libusb-package for the live Workbench over USB).
     run(sys.executable, str(HERE / "bundle-backend.py"), "--arch", "x64", *args)
 
-    # 2. The app icon (electron-builder reads build/icon.ico; both icons are checked in).
-    icon = FRONTEND / "build" / "icon.ico"
+    # 2. The app icon (electron-builder reads resources/icon.ico; both icons are checked in).
+    icon = FRONTEND / "resources" / "icon.ico"
     if not icon.is_file():
-        print(f"The app icon {icon} is missing; Windows needs build/icon.ico.", file=sys.stderr)
+        print(f"The app icon {icon} is missing; Windows needs resources/icon.ico.", file=sys.stderr)
         return 1
 
     # 3. electron-builder: the NSIS installer in frontend/dist (HX-Edit-Unbound-<version>-win-x64.exe).

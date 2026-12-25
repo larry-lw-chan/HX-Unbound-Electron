@@ -4,7 +4,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const os = require('node:os');
 
-const { Backend, HANDOVER_LINE, parseReadyLine } = require('../src/backend');
+const { Backend, HANDOVER_LINE, parseReadyLine } = require('../src/main/backend');
 
 const FAKE_SERVER = `
 process.stdout.write('HX_EDIT_UNBOUND_READY {"url":"http://127.0.0.1:65535/","port":65535}\\n');

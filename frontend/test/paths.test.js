@@ -6,7 +6,7 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 
-const paths = require('../src/paths');
+const paths = require('../src/main/paths');
 
 function tempDir(prefix = 'hx-paths-') {
   return fs.mkdtempSync(path.join(os.tmpdir(), prefix));

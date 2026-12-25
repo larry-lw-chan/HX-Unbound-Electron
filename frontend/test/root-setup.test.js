@@ -61,5 +61,8 @@ test('the build scripts and build config live at the repository root', () => {
   assert.deepEqual(builderConfig.extraResources, [{ from: 'build/backend', to: 'backend' }, { from: 'build/renderer', to: 'renderer' }]);
   assert.deepEqual(builderConfig.asarUnpack, ['src/renderer/**/*']);
   assert.ok(builderConfig.files.includes('!src/renderer/legacy/**/*'));
+  assert.equal(builderConfig.directories.buildResources, 'resources');
+  assert.equal(builderConfig.mac.icon, 'resources/icon.icns');
+  assert.equal(builderConfig.win.icon, 'resources/icon.ico');
   assert.equal(manifest.build.appId, builderConfig.appId);
 });

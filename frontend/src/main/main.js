@@ -15,6 +15,7 @@ const { createLibrary, notice } = require('./library');
 const live = require('./live');
 const { buildTemplate } = require('./menu');
 const paths = require('./paths');
+const { IPC_CHANNELS } = require('../shared/ipc');
 
 const APP_NAME = 'HX Edit Unbound - Electron';
 const WINDOW_TITLE = 'HX Edit Unbound — Workbench';
@@ -239,7 +240,7 @@ function createWindow() {
     backgroundColor: '#0c0d10',
     show: false,
     webPreferences: {
-      preload: path.join(__dirname, 'preload.js'),
+      preload: path.join(__dirname, '..', 'preload', 'preload.js'),
       contextIsolation: true,
       nodeIntegration: false,
       sandbox: false,
@@ -285,7 +286,7 @@ function openToneKeyWindow() {
     backgroundColor: '#14161b',
     show: false,
     webPreferences: {
-      preload: path.join(__dirname, 'key-preload.js'),
+      preload: path.join(__dirname, '..', 'preload', 'key-preload.js'),
       contextIsolation: true,
       nodeIntegration: false,
       sandbox: false,
@@ -293,7 +294,8 @@ function openToneKeyWindow() {
   });
   keyWindow.once('ready-to-show', () => keyWindow.show());
   keyWindow.on('closed', () => { keyWindow = null; });
-  keyWindow.loadFile(path.join(__dirname, 'key.html')).catch(error => log(`key window failed: ${error.message}`));
+  keyWindow.loadFile(path.join(__dirname, '..', 'renderer', 'key.html'))
+    .catch(error => log(`key window failed: ${error.message}`));
 }
 
 // ---- menus and IPC ----------------------------------------------------------------------------------------------
@@ -304,7 +306,7 @@ function fromWorkbench(event) {
 
 function send(messages) {
   if (mainWindow && !mainWindow.isDestroyed() && Array.isArray(messages) && messages.length) {
-    mainWindow.webContents.send('hx:messages', messages);
+    mainWindow.webContents.send(IPC_CHANNELS.messages, messages);
   }
   return messages;
 }
@@ -318,7 +320,7 @@ function tool(work) {
 
 function pageAction(name) {
   if (!mainWindow || mainWindow.isDestroyed()) return Promise.resolve();
-  mainWindow.webContents.send('hx:action', name);
+  mainWindow.webContents.send(IPC_CHANNELS.action, name);
   return Promise.resolve();
 }
 
@@ -343,16 +345,16 @@ const actions = {
 };
 
 function registerIpc() {
-  ipcMain.handle('hx:choose', (event, choice) => {
+  ipcMain.handle(IPC_CHANNELS.choose, (event, choice) => {
     if (!fromWorkbench(event)) return [];
     return library.choose(choice).catch(error => notice(error.message));
   });
-  ipcMain.handle('hx:save-preset', event => {
+  ipcMain.handle(IPC_CHANNELS.savePreset, event => {
     if (!fromWorkbench(event)) return [];
     return library.exportPreset().catch(error => notice(error.message));
   });
-  ipcMain.handle('hx:key-status', event => (keyGuard(event) ? { file: live.keyFile(), saved: live.keySaved() } : null));
-  ipcMain.handle('hx:key-save', (event, value) => {
+  ipcMain.handle(IPC_CHANNELS.keyStatus, event => (keyGuard(event) ? { file: live.keyFile(), saved: live.keySaved() } : null));
+  ipcMain.handle(IPC_CHANNELS.keySave, (event, value) => {
     if (!keyGuard(event)) return { ok: false, error: 'Not allowed.' };
     const text = typeof value === 'string' ? value.trim() : '';
     if (!live.validKey(text)) {
@@ -365,12 +367,12 @@ function registerIpc() {
       return { ok: false, error: error.message };
     }
   });
-  ipcMain.handle('hx:key-remove', event => {
+  ipcMain.handle(IPC_CHANNELS.keyRemove, event => {
     if (!keyGuard(event)) return { ok: false, error: 'Not allowed.' };
     live.removeKey();
     return { ok: true };
   });
-  ipcMain.handle('hx:key-close', event => {
+  ipcMain.handle(IPC_CHANNELS.keyClose, event => {
     if (keyGuard(event)) keyWindow.close();
     return true;
   });

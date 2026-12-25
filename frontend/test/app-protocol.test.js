@@ -6,7 +6,7 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 
-const { APP_ORIGIN, createAppProtocol } = require('../src/app-protocol');
+const { APP_ORIGIN, createAppProtocol } = require('../src/main/app-protocol');
 
 function renderer(files) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'hx-app-protocol-'));

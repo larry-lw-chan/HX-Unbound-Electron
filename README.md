@@ -131,6 +131,11 @@ and Vite builds it into `frontend/build/renderer/`; `npm start` and the desktop 
 serves that built renderer on its `hxapp://app/` protocol and forwards its API calls to the Python backend. It looks
 for a Python with `msgpack` and `Pillow`, preferring the project `.venv` created by `npm install`.
 
+Electron's own code is split by process: `frontend/src/main/` (main process), `frontend/src/preload/` (preloads and
+their page host), `frontend/src/renderer/` (the pages and their assets) and `frontend/src/shared/` (the IPC contract
+both sides import). The app icons live in `frontend/resources/`; `frontend/package.json` starts
+`src/main/main.js`.
+
 - With **no Helix** connected, the app opens its in-memory demo preset.
 - With a **Helix Floor on USB**, close HX Edit first, then start the app. The banner should name the unit and the
   loaded preset; ordinary edits go to the edit buffer, and the Presets view's save is a separate confirmed flash
@@ -146,7 +151,7 @@ is a Floor with HX Unbound Floor firmware.
 Tests:
 
 ```bash
-npm test                                # frontend node --test (62 tests)
+npm test                                # frontend node --test (65 tests)
 .venv/bin/python -m pytest -q           # backend pytest (522 passed, 23 skipped at this checkout)
 ```
 

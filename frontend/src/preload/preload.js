@@ -4,6 +4,7 @@
 
 const { contextBridge, ipcRenderer } = require('electron');
 const { createBridge } = require('./bridge');
+const { IPC_CHANNELS } = require('../shared/ipc');
 
 const bridge = createBridge({
   baseUrl: window.location.origin,
@@ -12,11 +13,11 @@ const bridge = createBridge({
 
 // Results of the app's own menus and dialogs (File > Import NAM Captures..., Workbench > Tuner, ...) go to the page
 // as if its host had sent them.
-ipcRenderer.on('hx:messages', (_event, messages) => bridge.deliver(messages));
+ipcRenderer.on(IPC_CHANNELS.messages, (_event, messages) => bridge.deliver(messages));
 
 // Menu actions that belong to the page (Workbench > Tuner, Next Preset, Reload From Helix Floor) stay in the page's
 // own host protocol instead of main-process script injection.
-ipcRenderer.on('hx:action', (_event, action) => {
+ipcRenderer.on(IPC_CHANNELS.action, (_event, action) => {
   if (action === 'tuner') {
     const button = document.getElementById('tuner');
     if (button) button.click();
@@ -42,7 +43,7 @@ document.addEventListener('click', event => {
   if (!button) return;
   event.preventDefault();
   event.stopImmediatePropagation();
-  ipcRenderer.invoke('hx:save-preset')
+  ipcRenderer.invoke(IPC_CHANNELS.savePreset)
     .then(messages => { if (messages) bridge.deliver(messages); })
     .catch(error => bridge.deliver([{ type: 'notice', text: `The preset could not be exported: ${error.message}` }]));
 }, true);
