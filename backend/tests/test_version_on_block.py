@@ -36,7 +36,7 @@ class VersionOnBlockTests(unittest.TestCase):
 
     @unittest.skipUnless(shutil.which('node'), 'Node runs the page code')
     def test_the_panel_marks_the_version_the_block_plays(self):
-        page = text('workbench.html')
+        page = (UI / 'workbench' / 'workbench-controller.js').read_text(encoding='utf-8')
         start = page.index('  const onBlock = (() => {')
         snippet = page[start:page.index('  })();', start) + len('  })();')]
         cases = [  # (block model, block slot, expected)
@@ -56,7 +56,8 @@ class VersionOnBlockTests(unittest.TestCase):
         self.assertIn("'\\u25cf On the block'", page)
 
     def test_a_block_on_a_version_slot_is_named_after_its_capture(self):
-        view, focus, page = text('nam_view.js'), text('focus_view.js'), text('workbench.html')
+        view, focus = text('nam_view.js'), text('focus_view.js')
+        page = (UI / 'workbench' / 'workbench-controller.js').read_text(encoding='utf-8')
         self.assertIn('versionCaptures() {', view)
         self.assertIn("if (!capture || slot === AUDITION_SLOT || !capture.version) continue;", view)
         self.assertIn('state.versionCaptures = versionCaptures;', focus)

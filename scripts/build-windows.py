@@ -61,6 +61,7 @@ def main(argv: list[str] | None = None) -> int:
     # 3. electron-builder: the NSIS installer in frontend/dist (HX-Edit-Unbound-<version>-win-x64.exe).
     if not (FRONTEND / "node_modules" / "electron-builder").is_dir():
         npm_command("install")
+    npm_command("run", "build")       # Vite: frontend/build/renderer, packaged as Resources/renderer
     cli = FRONTEND / "node_modules" / "electron-builder" / "out" / "cli" / "cli.js"
     if not cli.is_file():
         print("electron-builder is not installed: run npm install in frontend first.", file=sys.stderr)

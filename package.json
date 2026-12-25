@@ -12,7 +12,8 @@
     "start": "npm --prefix frontend start",
     "bundle:backend": "python3 scripts/bundle-backend.py",
     "dist:mac": "bash scripts/build-macos.sh",
-    "dist:win": "python scripts/build-windows.py"
+    "dist:win": "python scripts/build-windows.py",
+    "build:renderer": "npm --prefix frontend run build"
   },
   "build": {
     "appId": "com.hxeditunbound.desktop",
@@ -35,6 +36,10 @@
       {
         "from": "build/backend",
         "to": "backend"
+      },
+      {
+        "from": "build/renderer",
+        "to": "renderer"
       }
     ],
     "mac": {

@@ -57,6 +57,15 @@ function rendererRoot({ packaged = false, resourcesPath = process.resourcesPath,
   return path.join(root, 'frontend', 'src', 'renderer');
 }
 
+/**
+ * The built React renderer: unlike rendererRoot (the source assets Python reads), this is the Vite output whose
+ * workbench.html and focus_view.html Electron serves. In a checkout it is frontend/build/renderer; the packaged app
+ * carries the same folder as the Resources/renderer extra resource.
+ */
+function rendererPageRoot({ packaged = false, resourcesPath = process.resourcesPath, root = repoRoot() } = {}) {
+  return packaged ? path.join(resourcesPath, 'renderer') : path.join(root, 'frontend', 'build', 'renderer');
+}
+
 /** A command on the PATH (or a path of its own) as an absolute path, or null when it is not there. */
 function locate(command, { env = process.env, platform = process.platform } = {}) {
   if (!command) return null;
@@ -203,6 +212,7 @@ module.exports = {
   normalizeResources,
   pythonCandidates,
   pythonWorks,
+  rendererPageRoot,
   rendererRoot,
   repoRoot,
   resolvePython,

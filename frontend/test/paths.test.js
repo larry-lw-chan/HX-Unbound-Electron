@@ -37,6 +37,15 @@ test('rendererRoot is src/renderer in a checkout and the unpacked app files when
   );
 });
 
+test('rendererPageRoot is the Vite build in a checkout and Resources/renderer when packaged', () => {
+  const root = '/checkout';
+  assert.equal(paths.rendererPageRoot({ packaged: false, root }), path.join(root, 'frontend', 'build', 'renderer'));
+  assert.equal(
+    paths.rendererPageRoot({ packaged: true, resourcesPath: '/Applications/HX Edit Unbound.app/Contents/Resources', root }),
+    '/Applications/HX Edit Unbound.app/Contents/Resources/renderer',
+  );
+});
+
 test('a checkout runs the backend/ sources even when a build bundle exists, unless HX_EDIT_UNBOUND_BACKEND says otherwise', () => {
   const root = tempDir();
   const src = path.join(root, 'frontend', 'build', 'backend', 'src');

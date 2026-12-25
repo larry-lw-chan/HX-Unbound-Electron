@@ -126,9 +126,10 @@ development artefacts and are not committed.
 npm start
 ```
 
-The app uses the backend sources in `backend/src` and the renderer in `frontend/src/renderer`. Electron serves the
-renderer on its `hxapp://app/` protocol and forwards its API calls to the Python backend. It looks for a Python with
-`msgpack` and `Pillow`, preferring the project `.venv` created by `npm install`.
+The app uses the backend sources in `backend/src`. The renderer is React 19: its source is in `frontend/src/renderer/`
+and Vite builds it into `frontend/build/renderer/`; `npm start` and the desktop build scripts build it first. Electron
+serves that built renderer on its `hxapp://app/` protocol and forwards its API calls to the Python backend. It looks
+for a Python with `msgpack` and `Pillow`, preferring the project `.venv` created by `npm install`.
 
 - With **no Helix** connected, the app opens its in-memory demo preset.
 - With a **Helix Floor on USB**, close HX Edit first, then start the app. The banner should name the unit and the
@@ -145,7 +146,7 @@ is a Floor with HX Unbound Floor firmware.
 Tests:
 
 ```bash
-npm test                                # frontend node --test (54 tests)
+npm test                                # frontend node --test (58 tests)
 .venv/bin/python -m pytest -q           # backend pytest (522 passed, 23 skipped at this checkout)
 ```
 
@@ -208,14 +209,14 @@ See [frontend/README.md](frontend/README.md) for checkout layout, build details 
 
 | Path | What it contains |
 |---|---|
-| [`frontend/`](frontend/) | The Electron app: main process, preload/bridge, menus, app protocol and API proxy, renderer pages/assets, and Node tests |
+| [`frontend/`](frontend/) | The Electron app: main process, preload/bridge, menus, app protocol and API proxy, the React 19 renderer sources, and Node tests |
 | [`backend/`](backend/) | The Python backend: catalog, demo and live sessions, USB/editor protocol, HTTP API, NAM tools and the pytest suite |
 | [`scripts/`](scripts/) | Root setup and build tooling: `setup-dependencies.mjs`, `bundle-backend.py`, macOS/Windows packagers, `after-pack.js` |
 | [`package.json`](package.json), [`electron-builder.config.cjs`](electron-builder.config.cjs) | Root npm commands, build metadata and electron-builder settings |
 | [`docs/`](docs/) | Player guides, manuals (HTML/PDF), live-Floor docs, change history, product notes and an archive of older screenshots |
 | [`.github/workflows/`](.github/workflows/) | Reusable macOS and Windows build workflows, tests and tagged release publishing |
 
-`frontend/build/backend/` is generated and gitignored. The NAM converter files are in `backend/lib/nam/`; the HX Unbound
+`frontend/build/backend/` and `frontend/build/renderer/` are generated and gitignored. The NAM converter files are in `backend/lib/nam/`; the HX Unbound
 Floor tool is the `backend/lib/hx-unbound-floor/` git submodule (fetch it with `git submodule update --init --recursive`
 or `npm run setup`).
 

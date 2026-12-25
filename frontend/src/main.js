@@ -424,7 +424,7 @@ async function onReady() {
     return;
   }
   protocol.handle(APP_SCHEME, createAppProtocol({
-    rendererRoot: paths.rendererRoot({ packaged: app.isPackaged }),
+    rendererRoot: paths.rendererPageRoot({ packaged: app.isPackaged }),
     backendUrl,
     bootConfig,
     fetchImpl: (url, init) => net.fetch(url, init),

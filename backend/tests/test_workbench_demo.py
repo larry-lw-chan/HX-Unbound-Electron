@@ -169,7 +169,7 @@ class DemoStateTests(unittest.TestCase):
         self.assertTrue(any(row["name"] == "Temporary capture" for row in session._library_view()["rows"]))
 
     def test_static_page_uses_the_preload_host(self):
-        page = (UI / "workbench.html").read_text(encoding="utf-8")
+        page = (UI / "workbench" / "workbench-controller.js").read_text(encoding="utf-8")
         self.assertIn("const OLD_PAGES = new Set();", page)
         self.assertIn("function drawTone()", page)
         helpers = (UI / "demo-helpers.js").read_text(encoding="utf-8")
@@ -193,9 +193,9 @@ class DemoStateTests(unittest.TestCase):
         self.assertEqual(session.handle({"name": "menu", "value": "focus"}), [{"type": "demoNavigate", "href": "/focus"}])
         self.assertEqual(session.handle({"name": "exit"}), [{"type": "demoNavigate", "href": "/"}])
         self.assertEqual(session.handle({"name": "menu", "value": "classic"})[0]["type"], "notice")
-        source = (UI / "focus_view.html").read_text(encoding="utf-8")
+        source = (UI / "focus" / "focus-controller.js").read_text(encoding="utf-8")
         self.assertIn("ask('exit')", source)                       # (its Editor button)
-        self.assertIn("pane_controls.js", source)
+        self.assertIn("pane_controls.js", (UI / "focus_view.html").read_text(encoding="utf-8"))
         with running() as url:
             request = urllib.request.Request(url + "api/action", data=json.dumps({"name": "menu", "value": "focus"}).encode("utf-8"),
                                              headers={"Content-Type": "application/json"})
@@ -205,7 +205,7 @@ class DemoStateTests(unittest.TestCase):
     def test_focus_view_loads_its_same_origin_block_pictures_without_cors_mode(self):
         # (Electron serves /assets/ from hxapp://app itself. A crossOrigin image asks the custom protocol for a CORS
         # response, which it does not give: the large block canvas then stays blank and has no geometry to place.)
-        source = (UI / "focus_view.html").read_text(encoding="utf-8")
+        source = (UI / "focus" / "focus-controller.js").read_text(encoding="utf-8")
         self.assertIn("function picture(url)", source)
         self.assertNotIn("img.crossOrigin", source)
 

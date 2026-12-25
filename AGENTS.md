@@ -16,11 +16,11 @@ The Floor is optional to work here: the in-memory demo and the test suite run wi
 
 | Path | What it is |
 |---|---|
-| `frontend/` | the Electron app: `src/` (main process, `app-protocol.js` = the reader of renderer files and the API proxy, preload, `bridge.js` = the page's `window.hxWebview` host, `backend.js` = the Python child-process supervisor, `library.js`, `paths.js`, `menu.js`, `live.js`, the TONE3000 key window) and `test/` (node tests). Its npm packages install into `frontend/node_modules/`. |
+| `frontend/` | the Electron app: `src/` (main process, `app-protocol.js` = the reader of renderer files and the API proxy, preload, `bridge.js` = the page's `window.hxWebview` host, `backend.js` = the Python child-process supervisor, `library.js`, `paths.js`, `menu.js`, `live.js`, the TONE3000 key window) and `test/` (node tests). The renderer source is React 19 components in `src/renderer/`, built by Vite into `build/renderer/`. Its npm packages install into `frontend/node_modules/`. |
 | `scripts/` | root build/setup tooling: `setup-dependencies.mjs` (one-command dependency setup), `bundle-backend.py`, `build-macos.sh`, `build-windows.py`, `after-pack.js`. |
 | `tools/hxconv/` | small Rust helper using `hx-catalog` to export an HX Edit `.hlx` from a live blob and to turn an `.hlx` into a live edit plan. `scripts/build-hxconv.py` puts it in `backend/bin/`; `bundle-backend.py` builds and copies it into the bundle's `bin/`. |
-| `package.json`, `electron-builder.config.cjs` | root npm scripts and electron-builder build settings. The frontend manifest has no `build` field or build scripts; only its Electron `start`/`devtools`/`test` scripts remain. |
-| `frontend/src/renderer/` | the Electron renderer: `workbench.html`, `focus_view.html`, their JavaScript/styles and the `images/`, `real_names.csv` data. Electron's main process serves it at `hxapp://app/` (`src/app-protocol.js`) and proxies `/api/` and `/assets/` to Python. The pages statically load `demo-helpers.js`, `live-banner.js` and their styles, and read `/api/boot.js` for the demo/live mode; `window.hxWebview` from the preload is the only page host. `window.chrome.webview` is not supported. Old HX Edit-injected views (`tone_card.html`, `tone_side.html`, `focus_view.js`, `nam_view.js`, `tone_view.js`, `target_binding.js`, …) stay in `renderer/legacy/`; the app does not load them and Electron packaging excludes that folder. `library_card.html` stays because `nam_library.render_library` uses it as its template. Python reads pictures and metadata through `ui_assets.UI` (the app passes its unpacked renderer path in `HX_EDIT_UNBOUND_RENDERER`). |
+| `package.json`, `electron-builder.config.cjs` | root npm scripts and electron-builder build settings. The frontend manifest has the Vite `build` script and the Electron `start`/`devtools`/`test` scripts: `start` builds the renderer before launching. The packaged app carries `build/renderer` as `Resources/renderer`. |
+| `frontend/src/renderer/` | the React 19 renderer source: `workbench.html`/`focus_view.html` mount `workbench/main.jsx` and `focus/main.jsx`; `workbench/WorkbenchPage.jsx` and `focus/FocusPage.jsx` with their `components/` split the page into React components, and `workbench-controller.js`/`focus-controller.js` hold the existing imperative controller logic initialised after React mounts. CSS lives in separate `*.css` files. `images/`, `real_names.csv` and `library_card.html` stay source assets Python reads through `ui_assets.UI` (the app passes its unpacked renderer path in `HX_EDIT_UNBOUND_RENDERER`). Vite builds the pages to `frontend/build/renderer/`. Pages still load `pane_controls.js`, `workbench_layout.js`, `floor_packs.js`, `/api/boot.js` (`demo-helpers.js`, `live-banner.js` where used) before their module. Old HX Edit-injected views (`tone_card.html`, `tone_side.html`, `focus_view.js`, `nam_view.js`, `tone_view.js`, `target_binding.js`, …) stay in `renderer/legacy/`; the app does not load them and Electron packaging excludes that folder. |
 | `backend/src/` | the Python backend only: every `.py`/`.pyw` module (`workbench_demo.py` is the CLI and compatibility re-exports; `session_base.py` holds the state/request plumbing shared by `demo_session.DemoSession` and `floor_live.LiveSession`, `http_server.py` the HTTP API and HX Edit/art asset server; `floor_*.py`, `nam_*.py`, …). It does not serve the renderer's HTML, scripts or styles. |
 | `backend/tests/` | the one pytest suite (545 tests collected; 522 pass, 23 skip on this Mac, plus 50 subtests) + node probes (`*_probe.cjs`), so Node must be on PATH (pytest is configured in the root `pyproject.toml`). `conftest.py` isolates every run from the player's data. |
 | `backend/requirements-dev.txt`, `backend/requirements-train.txt` | the dev packages (`msgpack`, `numpy`, `sounddevice`, `soundfile`, `pytest`, `pillow`, `pyusb`, `libusb-package`) and the NAM training tools. |
@@ -32,9 +32,11 @@ The Floor is optional to work here: the in-memory demo and the test suite run wi
 `Resources/app.asar.unpacked/src/renderer` so the separate Python process can read its pictures and metadata, and the
 Electron main process passes that path in `HX_EDIT_UNBOUND_RENDERER`. The Python backend is an extra resource at
 `Contents/Resources/backend` on macOS and `resources\backend` on Windows (`src/`, `lib/`, runtime, optional art); it
-has no renderer copy. In a checkout Python is in `backend/src` and the renderer in `frontend/src/renderer`, which
-`ui_assets.UI` resolves (not `ROOT.parent`). The converter is `backend/lib/nam/nam2ir.py` in a checkout; the bundle stages it
-as `lib/nam/` beside `src/`, and the Floor tools as `lib/hx-unbound-floor/`. Keep that shape when you package.
+has no renderer copy. In a checkout Python is in `backend/src` and its UI asset root is `frontend/src/renderer`,
+which `ui_assets.UI` resolves (not `ROOT.parent`). The converter is `backend/lib/nam/nam2ir.py` in a checkout; the bundle stages it
+as `lib/nam/` beside `src/`, and the Floor tools as `lib/hx-unbound-floor/`. The renderer source stays unpacked for
+Python's pictures; Electron's page protocol serves the Vite build instead (`frontend/build/renderer` in a checkout,
+`Resources/renderer` in the packaged app). Keep those shapes when you package.
 
 ## How the app fits together
 
@@ -44,9 +46,10 @@ as `lib/nam/` beside `src/`, and the Floor tools as `lib/hx-unbound-floor/`. Kee
 - The pages, their JS and the pictures they show live in `frontend/src/renderer/` (not in `backend/src`). Python
   finds pictures and metadata through `ui_assets.UI` (checkout path, or the unpacked renderer path Electron passes in
   `HX_EDIT_UNBOUND_RENDERER`). A new GUI asset goes there; Electron serves it and Python can read it.
-- The renderer is static Electron content. `workbench.html` loads `pane_controls.js`, `workbench_layout.js`,
-  `floor_packs.js`, `/api/boot.js`, `demo-helpers.js` and `live-banner.js` before its inline script;
-  `focus_view.html` loads `pane_controls.js`, `floor_packs.js`, `/api/boot.js` and `live-banner.js` before its own.
+- The renderer source is React 19: the built `workbench.html` and `focus_view.html` load the classic helpers
+  (`pane_controls.js`, `workbench_layout.js`, `floor_packs.js`, `/api/boot.js`, and `demo-helpers.js`/`live-banner.js`
+  where used) and then a Vite module entry that mounts the React component tree with `createRoot` and calls the
+  controller. Run `npm run build:renderer` (or `npm start`, which builds first) after renderer changes.
   Electron's app protocol serves `/api/boot.js` from the boot config and proxies `/api/*` and `/assets/*` to Python;
   `DemoServer.boot_config()` is the source of the mode flags. The `app-protocol.js` reader rejects paths outside the
   renderer and applies the page CSP. The plain-browser host is gone. Legacy files in `renderer/legacy/` are not wired
@@ -56,7 +59,7 @@ as `lib/nam/` beside `src/`, and the Floor tools as `lib/hx-unbound-floor/`. Kee
   server; `floor_live.py` owns the live USB session. `nam_catalog.py`, `floor_*.py` and `nam_*.py` are supporting
   modules.
 - `workbench_demo.py` serves the JSON API and HX Edit/art assets over HTTP with an in-memory preset, no Floor and no
-  HX Edit running. Electron serves `/` and `/focus` from `frontend/src/renderer/` and proxies `/api/*` and `/assets/*`
+  HX Edit running. Electron serves `/` and `/focus` from the Vite build in `frontend/build/renderer/` and proxies `/api/*` and `/assets/*`
   to Python (`/api/boot`, `/api/config`, `/api/action`, `/api/preset`). The Electron app runs
   `workbench_demo.py --live`; its `preload.js` + `bridge.js` expose the only page host through `contextBridge` as
   `window.hxWebview`.
@@ -125,8 +128,8 @@ From the repository root, `npm install` installs both halves' dependencies: the 
 ```bash
 # one suite, no module-name clashes (pyproject.toml pins testpaths): 522 passed, 23 skipped on this Mac
 .venv/bin/python -m pytest -q --tb=no
-cd frontend && npm test                    # node --test: 54 pass
-node --check <file.js>                     # page JS (the inline <script> of workbench.html / focus_view.html must be cut out first)
+cd frontend && npm test                    # node --test: 58 pass
+cd frontend && npm run build                # Vite: React 19 renderer -> frontend/build/renderer
 .venv/bin/python backend/src/workbench_demo.py --port 8765    # Electron backend; prints the ready line, serves the API only
 HX_EDIT_RES="/Applications/Line6/HX Edit.app/Contents/Resources" .venv/bin/python -m pytest \
     backend/tests/test_floor_capture_set_contract.py -q                    # the Floor-tool contract: needs HX Edit's res
@@ -154,8 +157,9 @@ files use NUL-terminated keys: `helix_catalog.load(..., clean_strings=True)` str
 
 - **Most tests are source-text guards.** `backend/tests/test_workbench*.py`, `test_workbench_demo.py`,
   `test_target_binding.py`, `test_clear_protection.py` and friends assert exact snippets inside `workbench.html`,
-  `focus_view.js` and the Python modules. Editing those files means updating the matching assertions
-  in the same change. They are the specification of the page/CLI wiring, so read them before rewriting a block they cover.
+  `workbench/workbench-controller.js`, `focus/focus-controller.js`, legacy files and the Python modules. Editing those
+  files means updating the matching assertions in the same change. They are the specification of the page/CLI wiring,
+  so read them before rewriting a block they cover.
 - **Tests never touch the player's data.** `backend/tests/conftest.py` points `LOCALAPPDATA` at a temp dir and clears
   `HX_EDIT_NAM_*` before importing the app modules (they compute their paths at import time). Keep new tests inside
   that isolation; nothing may read or write the real `~/Library/Application Support/HX Edit NAM` or `%LOCALAPPDATA%`.
@@ -177,7 +181,7 @@ files use NUL-terminated keys: `helix_catalog.load(..., clean_strings=True)` str
 ## Finishing a change
 
 1. Put platform-neutral Python in `backend/src` (one copy, no per-system duplicates); Electron code in
-   `frontend/src`; pages, their JS and pictures in `frontend/src/renderer`.
+   `frontend/src`; React components, controllers and CSS in `frontend/src/renderer`, the Vite build in `frontend/build/renderer`.
    Refresh the doc that names the behaviour (`README.md`, `frontend/README.md`, `docs/*.md`).
    The manuals are `docs/guide/manual-en.html` and `manual-fr.html`; the PDFs are generated from them (Chrome
    headless `--print-to-pdf` works), so update the HTML source and regenerate both PDFs.

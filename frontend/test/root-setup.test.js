@@ -51,13 +51,14 @@ test('the build scripts and build config live at the repository root', () => {
   }
   assert.equal(fs.existsSync(path.join(FRONTEND, 'scripts')), false);
   assert.equal(frontendManifest.build, undefined);
-  assert.deepEqual(Object.keys(frontendManifest.scripts).sort(), ['devtools', 'start', 'test']);
+  assert.deepEqual(Object.keys(frontendManifest.scripts).sort(), ['build', 'devtools', 'start', 'test']);
+  assert.match(frontendManifest.scripts.start, /npm run build && electron \./);
   assert.ok(fs.existsSync(path.join(FRONTEND, 'package-lock.json')));
 
   const builderConfig = require(path.join(ROOT, 'electron-builder.config.cjs'));
   assert.equal(builderConfig.appId, 'com.hxeditunbound.desktop');
   assert.equal(typeof builderConfig.afterPack, 'function');
-  assert.deepEqual(builderConfig.extraResources, [{ from: 'build/backend', to: 'backend' }]);
+  assert.deepEqual(builderConfig.extraResources, [{ from: 'build/backend', to: 'backend' }, { from: 'build/renderer', to: 'renderer' }]);
   assert.deepEqual(builderConfig.asarUnpack, ['src/renderer/**/*']);
   assert.ok(builderConfig.files.includes('!src/renderer/legacy/**/*'));
   assert.equal(manifest.build.appId, builderConfig.appId);

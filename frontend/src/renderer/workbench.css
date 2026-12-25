@@ -1064,3 +1064,5 @@
   .lay-stage > .tool { display: none !important; }
   @media (max-height: 800px) { .lay-stage > .insp .card { padding: 10px 18px; gap: 8px; } .lay-stage > .insp .card h4 { font-size: 24px; }
                                .lay-stage .rail button { height: 40px; font-size: 10.5px; } .lay-stage .rail button svg { width: 16px; height: 16px; } .lay-stage .rail .sep { margin: 2px 8px; } }
+
+  .kg-defs { position: absolute; }

@@ -43,14 +43,14 @@ Ctrl/⌘+S does. The backend's confirmed `save` ask (the live flash write) is re
 | Part | Where | What it does |
 |---|---|---|
 | Electron main process | `src/main.js` | The window, menus, backend child process, file dialogs and TONE3000 key window |
-| Renderer server and API proxy | `src/app-protocol.js` | Serves `hxapp://app/` from `src/renderer/`, the generated boot config, and proxies `/api/*` and `/assets/*` to Python |
+| Renderer server and API proxy | `src/app-protocol.js` | Serves `hxapp://app/` from the Vite-built renderer (`build/renderer/` in a checkout, `Resources/renderer` packaged), the generated boot config, and proxies `/api/*` and `/assets/*` to Python |
 | Preload | `src/preload.js`, `src/bridge.js` | The page's only host (`window.hxWebview` via `contextBridge`), the backend's HTTP API and the app dialogs |
 | Library and files | `src/library.js` | App dialogs and uploads/downloads: NAM captures and folders, pictures, preset JSON, HLX/HLS/HLB, capture export |
 | Backend supervisor | `src/backend.js` | Starts `workbench_demo.py`, reads its ready line, stops it cleanly |
 | Paths and runtimes | `src/paths.js` | Finds the backend, the Python runtime and HX Edit 3.82's `res` folder (checkout and packaged) |
 | TONE3000 key | `src/live.js` | The saved TONE3000 Publishable Key file |
 | Live Workbench over USB | `../backend/src/floor_live.py` | The Helix's own preset in the editor (HX Edit must be closed) |
-| Pages and pictures | `src/renderer/` | `workbench.html`, `focus_view.html`, their JavaScript/styles and `images/`; Electron serves them. Python reads pictures/metadata through `../backend/src/ui_assets.py` |
+| React renderer | `src/renderer/` | React 19 component trees in `workbench/` and `focus/`, their controllers and CSS files, source HTML entries and `images/`; Vite builds the first two to `build/renderer/`. Python reads pictures/metadata through `../backend/src/ui_assets.py` |
 | Menus | `src/menu.js` | File (library files, preset JSON, Helix .hlx export, Reload From Helix Floor), Edit, Workbench (Tuner, TONE3000 key, demo preset), View, Window, Help |
 | TONE3000 key window | `src/key.html`, `src/key-preload.js` | Save or remove the Publishable Key; a saved key is never shown again |
 | Bundler | `../scripts/bundle-backend.py` | Builds `build/backend`: Python runtime, backend `src`, `lib/nam` converter files, the `lib/hx-unbound-floor` tools, optional art |
@@ -58,8 +58,28 @@ Ctrl/⌘+S does. The backend's confirmed `save` ask (the live flash write) is re
 | Legacy HX Edit views | `src/renderer/legacy/` | Old injection-only pages kept for guard tests; never loaded by the app and excluded from Electron packaging. `src/renderer/library_card.html` is still the Python library template. |
 
 The electron-builder settings live in the root `package.json`, with `../electron-builder.config.cjs` supplying the
-`afterPack` function. This folder's manifest only keeps the app metadata, dependencies and electron's local
-`start`/`devtools`/`test` scripts. Root commands are documented in [../README.md](../README.md).
+`afterPack` function. This folder's manifest keeps the app metadata, React/Vite dependencies and the local
+`build`/`start`/`devtools`/`test` scripts. Root commands are documented in [../README.md](../README.md).
+
+### Renderer
+
+Both pages mount a React 19.3.1 root with `createRoot` in `src/renderer/workbench/main.jsx` and
+`src/renderer/focus/main.jsx`. The page layout is split into components:
+
+* `src/renderer/workbench/WorkbenchPage.jsx` and `components/` — header, side rail/drawer, chain board, inspector,
+  tool panel, view panel and firmware notice.
+* `src/renderer/focus/FocusPage.jsx` and `components/` — header, stage, look panel, picker, Floor preview and deck.
+* `src/renderer/workbench/workbench-controller.js` and `src/renderer/focus/focus-controller.js` hold the existing
+  imperative page logic. The React entry renders the component shell, then initialises the controller against those
+  same element ids. Shared classic helpers (`pane_controls.js`, `workbench_layout.js`, `floor_packs.js`,
+  `demo-helpers.js`, `live-banner.js`) load before the module.
+* Styles are separate files (`workbench.css`, `focus_view.css`, `demo-tone.css`, `live-banner.css`, `floor_packs.css`);
+  React components use class names only. The Art packs stylesheet is no longer injected from JavaScript.
+
+`npm run build` runs Vite (`vite.config.mjs`) and writes `build/renderer/`: `workbench.html`, `focus_view.html`, the
+hashed component/React bundles under `static/`, and the classic helper scripts. `build/renderer` is a build artifact,
+not source. In a packaged app it is copied as `Resources/renderer`; Python still reads pictures from the source
+`src/renderer` assets passed in `HX_EDIT_UNBOUND_RENDERER`.
 
 ### `build/backend` (packaged as `Contents/Resources/backend`)
 
@@ -88,8 +108,10 @@ In a checkout the app uses:
 * the backend sources in `../backend` — the live Python files, always (`backend/src`). The copy inside
   `frontend/build/backend` is only for the packaged app; set `HX_EDIT_UNBOUND_BACKEND="$PWD/frontend/build/backend"`
   to run that bundled layout on purpose.
-* the renderer in `src/renderer/` — Electron serves it at `hxapp://app/`. In a packaged app Electron's `asarUnpack`
-  makes the renderer a real path under `Resources/app.asar.unpacked/src/renderer` and passes it to Python.
+* the built renderer in `build/renderer/` — `npm start` runs `npm run build` first; Electron serves it at
+  `hxapp://app/`. In a packaged app the same Vite output is the `Resources/renderer` extra resource. The source
+  `src/renderer/` assets are separately unpacked under `Resources/app.asar.unpacked/src/renderer` for Python's
+  pictures and metadata.
 * the Python in `build/backend/runtime` if bundled, else a `.venv` in the project or an existing install, else
   `python3`/`python` on `PATH` — each checked for `msgpack` and `Pillow`.
 * HX Edit 3.82's `res` folder (usual locations, or a remembered choice); if it is not there the app asks for it once
@@ -121,7 +143,7 @@ cd .. && .venv/bin/python -m pytest -q       # backend API, catalog, sessions, a
 The smoke test starts `workbench_demo.py` and speaks to it over HTTP; it is skipped when this machine has no Python
 with `msgpack`/`Pillow` or no HX Edit 3.82 `res` folder.
 
-At this checkout the suites report 54 Node tests passing and 522 Python tests passed with 23 skipped on the
+At this checkout the suites report 58 Node tests passing and 522 Python tests passed with 23 skipped on the
 development Mac. Pushing a `v*` tag runs `.github/workflows/release.yml`, which calls the macOS and Windows build
 workflows and publishes the `.dmg` and `.exe` on the GitHub Release. The two build workflows can also be run by hand
 from the Actions tab.
@@ -203,7 +225,7 @@ seeded capture library and demo edits are in memory and are not written to eithe
 Electron preload exposes that host; no browser-side host is supported:
 
 ```
-hxapp://app/ (src/renderer)  ⇄  window.hxWebview (preload / bridge.js)  ⇄  app protocol  ⇄  http://127.0.0.1:<port>/api/* (Python)
+hxapp://app/ (build/renderer)  ⇄  window.hxWebview (preload / bridge.js)  ⇄  app protocol  ⇄  http://127.0.0.1:<port>/api/* (Python)
                                                       │
                                                       └── hx:choose (IPC) ──▶ src/main.js: file dialogs, picture resize, upload/download
 ```

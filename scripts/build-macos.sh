@@ -40,9 +40,10 @@ if [ ! -f "$ICON" ] && [ -f "$FRONTEND/build/icon.png" ]; then
   rm -rf "$WORK"
 fi
 
-# 3. electron-builder: the .app in frontend/dist/mac-<arch>, and its .dmg installer.
+# 3. The React renderer (Vite) and electron-builder: the .app in frontend/dist/mac-<arch>, and its .dmg installer.
 cd "$FRONTEND"
 if [ ! -d node_modules ]; then
   npm install
 fi
+npm run build
 CSC_IDENTITY_AUTO_DISCOVERY=false npx electron-builder --config "$REPO/electron-builder.config.cjs" --mac dmg --"$ARCH"

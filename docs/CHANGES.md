@@ -3,6 +3,22 @@
 This changelog describes the behaviour of the Electron desktop app in this repository. Earlier releases were
 script-based macOS/Windows launchers; those are retired and their old manuals are no longer shipped.
 
+## React 19 renderer
+
+- The two Electron renderer pages now use React 19.3.1 (`createRoot` + `flushSync`) and Vite 8. The Workbench is split
+  into `WorkbenchPage` plus header, side, chain board, inspector, tool, view and firmware-note components; Focus View
+  is split into `FocusPage` plus header, stage, look, picker, Floor-preview and deck components. The source is in
+  `frontend/src/renderer/workbench/` and `frontend/src/renderer/focus/`.
+- The existing page logic was moved out of the HTML into ES-module controllers (`workbench-controller.js`,
+  `focus-controller.js`). The React entry renders the component shell and then initialises the controller, which
+  still owns the detailed canvas/controls logic. Shared classic helpers stay preloaded by the page.
+- Vite builds `frontend/build/renderer/` (HTML, hashed React bundles under `static/`, classic helpers and CSS); it is
+  a generated, gitignored tree. `npm start` builds first, the desktop build scripts run the build before packaging,
+  and Electron serves `Resources/renderer` in the packaged app. Python keeps reading pictures from the source
+  `src/renderer` assets via `HX_EDIT_UNBOUND_RENDERER`.
+- Component styles are separate stylesheets. The Art packs CSS string that was injected by `floor_packs.js` moved to
+  `floor_packs.css`, linked by both pages; the React components and controllers contain no embedded style blocks.
+
 ## Floor Check without a restart
 
 - “Check the Floor now” opened the separate send window, but the live Electron app kept the Floor’s USB interface.

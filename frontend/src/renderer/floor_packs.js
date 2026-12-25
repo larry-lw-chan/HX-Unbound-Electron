@@ -7,99 +7,6 @@
 // "use" {choice}, "artGet" {variant}, "artStop", "restarted" (the player turned the Floor off and on after a send). Every word is here (packsView); the host sends only facts.
 (function () {
   const doc = typeof document !== 'undefined' ? document : window.document;
-  const STYLE = `
-  .apk { --ap-bg: var(--panel, #14161b); --ap-line: var(--line, #2a2e38); --ap-raise: var(--raise, #1c1f26); --ap-ink: var(--ink, #eceef2);
-         --ap-dim: var(--dim, #8d93a0); --ap-faint: #5a606c; --ap-u: 176 112 224; --ap-ok: #57c98a; --ap-wait: #f0c94a;
-         display: grid; gap: 14px; align-content: start; min-width: 0; color: var(--ap-ink); line-height: 1.45; container-type: inline-size; }
-  .apk button { font: inherit; color: inherit; cursor: pointer; }
-  .apk .ap-card { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 18px; align-items: center; padding: 14px 16px; border-radius: 12px;
-                  background: linear-gradient(90deg, rgb(var(--ap-u) / .12), rgb(var(--ap-u) / .03)); border: 1px solid rgb(var(--ap-u) / .38); }
-  .apk .ap-card.calm { background: var(--ap-bg); border-color: var(--ap-line); }
-  .apk .ap-card h3 { margin: 0; font-size: 15.5px; font-weight: 600; line-height: 1.3; }
-  .apk .ap-card p { margin: 0; color: var(--ap-dim); grid-column: 1; }
-  .apk .ap-card p b { color: var(--ap-ink); font-weight: 600; }
-  .apk .ap-act { grid-row: 1 / span 3; grid-column: 2; display: grid; gap: 5px; justify-items: end; }
-  .apk .ap-pair { display: flex; gap: 8px; flex-wrap: wrap; }
-  .apk .ap-act small { color: var(--ap-dim); font-size: 11.5px; white-space: nowrap; }
-  .apk .ap-note { color: var(--ap-dim); font-size: 12px; grid-column: 1; }
-  .apk .ap-note.ap-restart { color: var(--ap-ink); } .apk .ap-restart .ap-link { font-size: 12px; margin-left: 8px; }
-  .apk .ap-btn { height: 30px; padding: 0 13px; border-radius: 8px; background: var(--ap-raise); border: 1px solid var(--ap-line); white-space: nowrap; }
-  .apk .ap-btn.sm { height: 26px; padding: 0 10px; font-size: 12px; }
-  .apk .ap-btn.ap-pri { background: rgb(var(--ap-u) / .22); border-color: rgb(var(--ap-u) / .6); }
-  .apk .ap-btn.ap-ghost { background: none; color: var(--ap-dim); }
-  .apk .ap-btn:disabled, .apk .btn:disabled { opacity: .45; cursor: default; }
-  .apk .ap-choice { display: flex; align-items: center; gap: 8px 12px; flex-wrap: wrap; }
-  .apk .ap-choice > span { color: var(--ap-dim); }
-  .apk .ap-seg { display: flex; flex-wrap: wrap; background: #0e1014; border: 1px solid var(--ap-line); padding: 3px; border-radius: 9px; }
-  .apk .ap-seg button { height: 26px; padding: 0 11px; border-radius: 6px; color: var(--ap-dim); background: none; border: 0; white-space: nowrap; }
-  .apk .ap-seg button:hover { color: var(--ap-ink); }
-  .apk .ap-seg button.on { background: var(--raise2, #252933); color: var(--ap-ink); }
-  .apk .ap-choice .ap-hint { color: var(--ap-dim); font-size: 12px; flex-basis: 100%; }
-  .apk .ap-table { border: 1px solid var(--ap-line); border-radius: 12px; overflow: hidden; background: var(--ap-bg); }
-  .apk .ap-row { display: grid; grid-template-columns: minmax(230px, 1.25fr) minmax(0, .9fr) minmax(0, 1.25fr); align-items: stretch; border-top: 1px solid var(--ap-line); min-height: 58px; }
-  .apk .ap-row.head { min-height: 32px; border-top: 0; background: #101216; color: var(--ap-dim); font-size: 11px; letter-spacing: .06em; text-transform: uppercase; }
-  .apk .ap-row.head small { text-transform: none; letter-spacing: 0; color: var(--ap-faint); margin-left: 6px; font-size: 11.5px; }
-  .apk .ap-row > div { padding: 8px 14px; min-width: 0; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
-  .apk .ap-row > div + div { border-left: 1px solid var(--ap-line); }
-  .apk .ap-pack { display: grid !important; grid-template-columns: 64px minmax(0, 1fr); gap: 0 12px; }
-  .apk .ap-pack b { font-weight: 600; } .apk .ap-pack small { display: block; color: var(--ap-dim); font-size: 12px; line-height: 1.35; }
-  .apk .ap-th { width: 64px; height: 40px; border-radius: 7px; border: 1px solid var(--ap-line); display: flex; align-items: end; justify-content: center; gap: 3px; padding: 5px; overflow: hidden; }
-  .apk .ap-th i { display: block; width: 13px; border-radius: 2px 2px 1px 1px; }
-  .apk .ap-th.ap-r3d { background: linear-gradient(#20242c, #0e1014); } .apk .ap-th.ap-r3d i { background: #d9b23c; height: 17px; } .apk .ap-th.ap-r3d i + i { background: #4a8f5d; height: 21px; } .apk .ap-th.ap-r3d i + i + i { background: #555b68; height: 14px; }
-  .apk .ap-th.ap-real { background: linear-gradient(#2a2420, #100e0c); } .apk .ap-th.ap-real i { background: #c9a227; height: 17px; box-shadow: inset 0 -5px #0008; } .apk .ap-th.ap-real i + i { background: #2f7a4a; height: 21px; } .apk .ap-th.ap-real i + i + i { background: #1b1b1d; height: 14px; border: 1px solid #666; }
-  .apk .ap-th.ap-cap { background: linear-gradient(#1d2230, #0e1014); } .apk .ap-th.ap-cap i { background: #7b8496; height: 19px; width: 19px; } .apk .ap-th.ap-cap i + i { background: #a98b5a; }
-  .apk .ap-th.ap-scn { background: linear-gradient(#f0603a 0%, #7d2a55 55%, #140a18 100%); }
-  .apk .ap-tag { font-size: 10px; letter-spacing: .05em; text-transform: uppercase; padding: 0 6px; border-radius: 4px; border: 1px solid rgb(var(--ap-u) / .6); color: #d7b6f2; margin-left: 8px; vertical-align: 1px; white-space: nowrap; }
-  .apk .ap-st { display: inline-block; min-width: 0; line-height: 1.45; padding-left: 14px; text-indent: -14px; }
-  .apk .ap-st::before { content: ''; display: inline-block; width: 7px; height: 7px; margin-right: 7px; vertical-align: 1px; box-sizing: border-box; border-radius: 50%; background: var(--ap-faint); }
-  .apk .ap-st.ok::before { background: var(--ap-ok); } .apk .ap-st.wait::before { background: var(--ap-wait); }
-  .apk .ap-st.none::before { background: none; border: 1px solid var(--ap-faint); } .apk .ap-st.none, .apk .ap-st.off { color: var(--ap-dim); }
-  .apk .ap-st > span { white-space: nowrap; margin-right: 7px; } .apk .ap-st small { color: var(--ap-dim); font-size: 12px; }
-  .apk .ap-st .ap-warn { color: var(--ap-wait); display: block; text-indent: 0; }
-  .apk .ap-st .ap-quiet { color: var(--ap-dim); display: block; text-indent: 0; font-size: 12px; }
-  .apk .ap-st .ap-quiet .ap-link { font-size: 12px; margin-left: 6px; }
-  .apk .ap-grp { border-top: 1px solid var(--ap-line); padding: 9px 14px 3px; color: var(--ap-faint); font-size: 11px; letter-spacing: .06em; text-transform: uppercase; }
-  .apk .ap-grp + .ap-row { border-top: 0; }
-  .apk .ap-sp { flex: 1; }
-  .apk .ap-bar { flex: 1 1 80px; height: 5px; border-radius: 3px; background: rgb(0 0 0 / .5); overflow: hidden; }
-  .apk .ap-bar i { display: block; height: 100%; background: rgb(var(--ap-u)); }
-  .apk .ap-cell-head { display: none; color: var(--ap-faint); font-size: 11px; letter-spacing: .05em; text-transform: uppercase; width: 100%; }
-  .apk .ap-foot { color: var(--ap-faint); font-size: 12px; display: flex; gap: 6px 14px; flex-wrap: wrap; align-items: center; }
-  .apk .ap-link { background: none; border: 0; padding: 0; color: var(--ap-dim); text-decoration: underline; text-underline-offset: 3px; }
-  .apk .ap-link:hover { color: var(--ap-ink); }
-  .apk .ap-sheet { border: 1px solid var(--ap-line); border-radius: 12px; background: var(--ap-bg); padding: 12px 16px; display: grid; gap: 8px; }
-  .apk .ap-sheet h4 { margin: 0; font-size: 14px; font-weight: 600; display: flex; align-items: center; }
-  .apk .ap-sheet dl { margin: 0; display: grid; grid-template-columns: minmax(150px, auto) minmax(0, 1fr); gap: 6px 14px; }
-  .apk .ap-sheet dt { color: var(--ap-dim); } .apk .ap-sheet dd { margin: 0; }
-  @container (max-width: 620px) {
-    .apk .ap-card { grid-template-columns: minmax(0, 1fr); } .apk .ap-act { grid-row: auto; grid-column: 1; justify-items: start; }
-    .apk .ap-row { grid-template-columns: minmax(0, 1fr); } .apk .ap-row.head { display: none; }
-    .apk .ap-row > div + div { border-left: 0; padding-top: 0; } .apk .ap-row > div:first-child { padding-bottom: 6px; }
-    .apk .ap-cell-head { display: block; }
-    .apk .ap-sheet dl { grid-template-columns: minmax(0, 1fr); gap: 2px 0; } .apk .ap-sheet dd { margin-bottom: 6px; }
-  }
-  .fchip { display: inline-flex; align-items: center; gap: 8px; height: 28px; padding: 0 5px 0 11px; border-radius: 14px; border: 1px solid var(--line, #2a2e38);
-           background: var(--panel, #14161b); color: var(--dim, #8d93a0); font-size: 12px; white-space: nowrap; min-width: 0; overflow: hidden; flex: 0 1 auto; }
-  .fchip.plain { padding-right: 11px; }
-  .fchip > i { width: 7px; height: 7px; border-radius: 50%; background: #57c98a; flex: none; }
-  .fchip.wait > i { background: #f0c94a; } .fchip.off > i { background: #5a606c; }
-  .fchip b { font-weight: 400; color: var(--ink, #eceef2); }
-  .fchip > span { overflow: hidden; text-overflow: ellipsis; min-width: 0; }
-  .fchip button { height: 20px; padding: 0 9px; border-radius: 10px; background: rgb(176 112 224 / .2); border: 1px solid rgb(176 112 224 / .55);
-                  color: var(--ink, #eceef2); font: inherit; font-size: 11.5px; cursor: pointer; flex: none; }
-  .fchip button.ap-ghost { background: none; border-color: var(--line, #2a2e38); color: var(--dim, #8d93a0); }
-  .fchip button.fchip-link { background: none; border: 0; padding: 0 6px 0 0; color: var(--dim, #8d93a0); text-decoration: underline; text-underline-offset: 3px; }
-  .fchip[hidden] { display: none; }
-  .ap-tabdot { display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: #f0c94a; margin-left: 7px; vertical-align: 2px; }`;
-
-  function style() {
-    if (!doc || (doc.getElementById && doc.getElementById('apk-style'))) return;
-    const s = doc.createElement('style');
-    s.id = 'apk-style';
-    s.textContent = STYLE;
-    doc.head.append(s);
-  }
-
   // ---- the words ---------------------------------------------------------------------------------------------------
   const CHOICES = [['helix-3d', 'Helix names · 3D'], ['real-3d', 'Real names · 3D'], ['real-named', 'Real gear · with logos'], ['real-plain', 'Real gear · plain']];
   const GEAR = {named: 'Real gear · with logos', plain: 'Real gear · plain', '3d': '3D renders'};
@@ -466,7 +373,6 @@
 
   function ArtPacks(send, options) {
     options = options || {};
-    style();
     const el = make('div', 'apk');
     const local = {confirm: false, applyAsk: false, sheet: false, changed: false, choice: null};
     const btn = (a, primary) => {
@@ -591,7 +497,6 @@
 
   function FloorChip(send, options) {
     options = options || {};
-    style();
     const el = make('span', 'fchip');
     const local = {applyAsk: false};
     const api = {el, state: null};
