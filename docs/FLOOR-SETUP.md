@@ -73,8 +73,11 @@ The top-bar Save button in this Electron build runs preset-JSON export instead.
 
 - **Save is a flash write.** The app asks before saving to the preset's stored slot. Undo in the Workbench does not
   undo a saved preset.
-- **The live session edits the unit, not a file.** The current live session has no NAM/IR slot management, no
-  controller assignment and no library writes. Those actions belong to the offline demo session in this build.
+- **The live session now manages the NAM/IR slots.** Library reads/verifies the 128 User IR slots and installs,
+  previews or clears captures; Bypass and controllers edits assignments; Levels and the version optimizer are wired.
+  The Pedal/Light blocks need firmware that declares them. A TONE3000 selection opens the site in your browser.
+- **The offline demo is still an in-memory sample.** Its preset, seeded capture library and edits are not the live
+  unit's data, and it does not run the live IR scan, Levels or the training jobs.
 - **Close HX Edit before the app, not after.** Both programs use the same USB interface on interface 0.
 - **Logs and the remembered catalog folder** are under `~/Library/Application Support/HX Edit Unbound/` on macOS and
   `%APPDATA%\HX Edit Unbound\` on Windows.

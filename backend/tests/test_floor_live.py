@@ -541,10 +541,11 @@ def test_a_snapshot_is_renamed_in_the_blob(live):
     assert live.handle({'name': 'rename', 'value': {'what': 'snapshot', 'index': 1, 'name': 'Lead'}})[0]['type'] in ('state', 'notice')
 
 
-def test_the_things_the_live_session_does_not_do_yet_say_so(live):
+def test_capture_ir_and_assignment_requests_reach_the_live_adapters(live):
     for request in ({'name': 'capture'}, {'name': 'ir'}, {'name': 'assign'}):
         answer = live.handle(request)
-        assert answer[0]['type'] == 'notice' and 'live session yet' in answer[0]['text']
+        assert answer[0]['type'] == 'notice'
+        assert 'live session yet' not in answer[0]['text']
     assert live.editor.writes == []
 
 
@@ -581,22 +582,23 @@ def test_a_refused_save_says_so_and_leaves_the_edit_unsaved(live):
 def test_the_live_session_does_not_seed_the_demos_captures_or_ir_slots(live):
     assert live.state['captures'] == [] and live.state['irs'] == [] and live.state['versionCaptures'] == []
     library = next(message['library'] for message in live.boot_messages() if message['type'] == 'library')
-    assert library['rows'] == [] and 'captures' in library['problem']['text']
+    assert library['rows'] == [] and library['problem'] is None
     answer = live.handle({'name': 'library', 'value': {'do': 'gear', 'id': 'demo', 'value': 'amp'}})
-    assert answer[0]['type'] == 'notice' and 'captures' in answer[0]['text']
+    assert answer[0]['type'] == 'notice'
     assert live.editor.writes == []
 
 
-def test_the_live_library_session_does_not_use_the_demo_library_actions(live):
+def test_the_live_library_session_is_now_wired_to_the_library_and_levels(live):
     opened = live.handle({'name': 'levels', 'value': {'do': 'open', 'page': 'library'}})
-    assert opened == [{'type': 'session', 'kind': 'status', 'data': {
-        'navigation': True, 'can_install': False, 'can_audition': False, 'busy': False, 'trial': None,
-        'replace': [], 'can_train': False, 'can_optimize': False, 'levelPage': False,
-        'text': 'The live Workbench does not read the unit’s NAM captures or IR slots yet.'}}]
+    session_message = next(message for message in opened
+                           if message.get('type') == 'session' and message.get('kind') == 'status')
+    status = session_message['data']
+    assert status['navigation'] is True and 'level' in status and 'tools' in status
+    assert 'does not read' not in status['text']
     refused = live.handle({'name': 'levels', 'value': {'do': 'load', 'arg': 'demo'}})
     assert refused[0]['type'] == 'notice'
-    assert live.handle({'name': 'levels', 'value': {'do': 'close'}}) == [
-        {'type': 'session', 'kind': 'closed', 'data': {}}]
+    closed = live.handle({'name': 'levels', 'value': {'do': 'close'}})
+    assert {'type': 'session', 'kind': 'closed', 'data': {}} in closed
 
 
 def test_the_editor_is_closed_with_the_session(live):

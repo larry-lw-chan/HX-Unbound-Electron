@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import copy
+from collections import deque
 import threading
 from typing import Any
 
@@ -49,6 +50,11 @@ class SessionBase:
         self.native_original: dict[str, Any] | None = None
         self.native_wrapper: dict[str, Any] | None = None
         self._lock = threading.RLock()
+        # Messages a worker thread has for the page (Levels progress, a library conversion, an optimizer job,
+        # the TONE3000 sign-in). The page polls through the ordinary ask channel, so Electron needs no second
+        # transport for a background result.
+        self._events = deque()
+        self._events_lock = threading.Lock()
 
     def _handle(self, request: object) -> list[dict]:
         """The actions both sessions share; a subclass handles its own actions and calls this for the rest."""
@@ -70,7 +76,22 @@ class SessionBase:
             return [{"type": "demoNavigate", "href": "/"}]
         if name == "look":
             return self._change_look(value)
+        if name == "poll":
+            return self.poll_messages()
         return self._notice("This action is not available in this session.")
+
+    def push(self, *messages) -> None:
+        """Queue messages for the page's next poll (safe from a worker thread)."""
+        with self._events_lock:
+            for message in messages:
+                if isinstance(message, dict):
+                    self._events.append(message)
+
+    def poll_messages(self) -> list[dict]:
+        with self._events_lock:
+            messages = list(self._events)
+            self._events.clear()
+        return messages
 
     def _ensure_nam_models(self):
         models = self.catalog.setdefault("models", {})

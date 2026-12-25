@@ -14,6 +14,8 @@ blob. This module only moves bytes.
 """
 from __future__ import annotations
 
+import math
+import numbers
 import struct
 import sys
 import threading
@@ -34,6 +36,18 @@ CMD_SAVE_PRESET = 0x47        # HX Edit's File > Save Preset: stores the edit bu
 CMD_LIB_PRESET_LIST = 0x01
 INFO_COMMAND = 0x4F          # HX Unbound Floor's identify query (hx-unbound-floor #18): its NAM blocks and costs
 
+# Impulse-response opcodes on the control stream (Editor.librarian, service 2). Slots are zero-based on this
+# side; the page shows the unit's one-based slot number and converts it at the edge.
+OP_END, OP_BEGIN = 254, 255
+OP_LIST_SETLISTS, OP_LIST_PRESETS, OP_READY, OP_LIST_IRS = 0, 1, 112, 13
+OP_UPLOAD_IR, OP_RENAME_IR, OP_IR_DESCRIPTOR, OP_IR_SAMPLES, OP_CLEAR_IR = 9, 10, 12, 11, 15
+K_ARGS = 101
+K_IR_SLOT, K_IR_CHECKSUM, K_IR_SAMPLES = 112, 113, 110
+K_IR_FORMAT_A, K_IR_FORMAT_B = 114, 115
+IR_MAX_SAMPLES = 2048
+IR_POLL_SECONDS = 0.4          # upload completion is read back from LIST_IRS
+IR_WAIT_SECONDS = 30.0
+
 F_SYN, F_FIN, F_DATA, F_WIN, F_HB, F_HBREQ = 0x01, 0x02, 0x04, 0x08, 0x10, 0x20
 RX_BUF = 0x1000                # the initial window edge HX Edit advertises
 HB_INTERVAL = 1.0              # heartbeat interval; the unit drops a stream after ~4 s without one
@@ -46,6 +60,89 @@ def _name(value) -> str:
     if isinstance(value, (bytes, bytearray)):
         return bytes(value).split(b'\0')[0].decode('utf-8', 'replace')
     return str(value or '')
+
+
+def _ir_slot(slot: int) -> int:
+    if isinstance(slot, bool) or not isinstance(slot, int) or slot < 0:
+        raise ValueError('an impulse-response slot is a zero-based non-negative integer')
+    return slot
+
+
+def _ir_text(value) -> str | None:
+    """An IR name from the unit (str or raw bytes), or None when it is not text."""
+    if isinstance(value, str):
+        return value
+    if isinstance(value, (bytes, bytearray)):
+        return _name(value)
+    return None
+
+
+def _decode_ir_list(reply) -> list[tuple[int, str]]:
+    """[(slot, name)] from a LIST_IRS reply; nil/None is the empty list."""
+    if reply is None:
+        return []
+    if not isinstance(reply, (list, tuple)):
+        raise ProtocolError('the impulse-response list reply was not a list')
+    slots, seen = [], set()
+    for position, entry in enumerate(reply):
+        if not isinstance(entry, dict):
+            raise ProtocolError('IR list entry %d is not a map' % position)
+        slot = entry.get(K_IR_SLOT)
+        if isinstance(slot, bool) or not isinstance(slot, int) or slot < 0:
+            raise ProtocolError('IR list entry %d has an invalid slot' % position)
+        name = _ir_text(entry.get(K_NAME))
+        if name is None:
+            raise ProtocolError('IR list entry %d has no name' % position)
+        if slot in seen:
+            raise ProtocolError('IR list has a duplicate slot %d' % slot)
+        seen.add(slot)
+        slots.append((slot, name))
+    return slots
+
+
+def encode_ir_samples(samples) -> bytes:
+    """Mono IR samples as the little-endian f32 blob UPLOAD_IR carries (1..2048 finite samples)."""
+    values = list(samples)
+    if not values:
+        raise ValueError('an impulse response needs at least one sample')
+    if len(values) > IR_MAX_SAMPLES:
+        raise ValueError('an impulse response holds at most %d samples' % IR_MAX_SAMPLES)
+    for sample in values:
+        if isinstance(sample, bool) or not isinstance(sample, numbers.Real):
+            raise ValueError('an impulse response contains a non-finite sample')
+        try:
+            finite = math.isfinite(sample)
+        except OverflowError:
+            finite = False
+        if not finite:
+            raise ValueError('an impulse response contains a non-finite sample')
+    try:
+        return struct.pack('<%df' % len(values), *values)
+    except (OverflowError, struct.error) as error:
+        raise ValueError('an impulse response sample does not fit in an f32') from error
+
+
+def decode_ir_samples(blob) -> list[float]:
+    """The device's little-endian f32 sample blob, checked for short/malformed/non-finite data."""
+    if not isinstance(blob, (bytes, bytearray, memoryview)):
+        raise ProtocolError('the impulse response samples were not a binary blob')
+    raw = bytes(blob)
+    if not raw:
+        raise ProtocolError('the device returned an empty impulse response')
+    if len(raw) % 4:
+        raise ProtocolError('the impulse response ends partway through an f32 sample')
+    if len(raw) // 4 > IR_MAX_SAMPLES:
+        raise ProtocolError('the device returned more than %d impulse-response samples' % IR_MAX_SAMPLES)
+    samples = list(struct.unpack('<%df' % (len(raw) // 4), raw))
+    if not all(math.isfinite(sample) for sample in samples):
+        raise ProtocolError('the device returned a non-finite impulse-response sample')
+    return samples
+
+
+def ir_checksum(blob: bytes) -> int:
+    """The word-sum checksum UPLOAD_IR carries: little-endian u32 words added with wraparound."""
+    words = struct.unpack('<%dI' % (len(blob) // 4), blob[:len(blob) // 4 * 4])
+    return sum(words) & 0xFFFFFFFF
 
 
 class FloorUsbError(OSError):
@@ -496,7 +593,8 @@ class UsbLink:
 # ---- the editor service -------------------------------------------------------------------------------------------
 
 class Editor:
-    """The unit's editor (service 6) and notify (service 4) streams: the preset, its edit buffer, the preset list."""
+    """The unit's editor (service 6), notify (service 4) and librarian/control (service 2) streams: the preset, its
+    edit buffer, the preset list and the user-IR slots."""
 
     def __init__(self, link=None, *, product=None, resources=None, timeout: float = 3.0, notify: bool = True,
                  trace=None):
@@ -588,6 +686,142 @@ class Editor:
                 if isinstance(number, int) and not isinstance(number, bool):
                     numbered[number] = _name(name)
         return [numbered[number] for number in sorted(numbered)]
+
+    # -- impulse responses (also on the librarian/control channel; slots are zero-based) --------------------------
+    def _ir_bootstrap(self) -> list[tuple[int, str]]:
+        """The control-channel sequence HX Edit sends before IR work, returning the slot list it reads.
+
+        Opening the service is not enough: END, setlists, presets, READY, the IR list and BEGIN is the state an
+        upload starts from. It is done again for each operation (the device's state depends on what came before).
+        """
+        channel = self.librarian
+        channel.request(OP_END, {})
+        channel.request(OP_LIST_SETLISTS, None)
+        channel.request(OP_LIST_PRESETS, {K_SETLIST: 0, K_ARGS: 2})
+        channel.request(OP_READY, None)
+        reply = channel.request(OP_LIST_IRS, {K_ARGS: 2})
+        channel.request(OP_BEGIN, {})
+        return _decode_ir_list(reply)
+
+    def _ir_wait(self, done) -> bool:
+        """Re-read LIST_IRS until done(slots) holds, for at most IR_WAIT_SECONDS."""
+        deadline = time.monotonic() + IR_WAIT_SECONDS
+        while True:
+            if done(self.ir_slots()):
+                return True
+            if time.monotonic() >= deadline:
+                return False
+            time.sleep(max(0.0, min(IR_POLL_SECONDS, deadline - time.monotonic())))
+
+    def ir_slots(self) -> list[tuple[int, str]]:
+        """Occupied IR slots as [(zero_based_slot, name)]; a nil/None list reply is []."""
+        reply = self.librarian.request(OP_LIST_IRS, {K_ARGS: 2})
+        return _decode_ir_list(reply)
+
+    def ir_descriptor(self, slot: int) -> tuple[str, int | None] | None:
+        """(name, checksum) of one zero-based IR slot, or None. The checksum is None when the reply omits it.
+
+        Emptiness is read from LIST_IRS first: an empty slot is never asked for its descriptor.
+        """
+        slot = _ir_slot(slot)
+        held = self._ir_bootstrap()
+        if not any(held_slot == slot for held_slot, _ in held):
+            return None
+        reply = self.librarian.request(OP_IR_DESCRIPTOR, {K_IR_SLOT: slot})
+        if not isinstance(reply, dict):
+            if reply is None:
+                return None
+            raise ProtocolError('the impulse-response descriptor was not a map')
+        name = _ir_text(reply.get(K_NAME))
+        if name is None:
+            return None
+        checksum = reply.get(K_IR_CHECKSUM)
+        if isinstance(checksum, bool) or not isinstance(checksum, int) or checksum < 0:
+            checksum = None
+        return name, checksum
+
+    def ir_samples(self, slot: int) -> list[float] | None:
+        """The samples of one zero-based IR slot, or None when LIST_IRS shows it empty.
+
+        The list is consulted first: an empty slot's sample read can wedge the unit, so it is never sent.
+        """
+        slot = _ir_slot(slot)
+        held = self._ir_bootstrap()
+        if not any(held_slot == slot for held_slot, _ in held):
+            return None
+        reply = self.librarian.request(OP_IR_SAMPLES, {K_IR_SLOT: slot, K_ARGS: 2})
+        if reply is None:
+            raise ProtocolError('the device returned no samples for a listed impulse-response slot')
+        return decode_ir_samples(reply)
+
+    def read_ir(self, slot: int) -> tuple[str, list[float]] | None:
+        """(name, samples) of one zero-based IR slot, or None when it is empty."""
+        slot = _ir_slot(slot)
+        descriptor = self.ir_descriptor(slot)
+        if descriptor is None:
+            return None
+        samples = self.ir_samples(slot)
+        if samples is None:
+            return None
+        return descriptor[0], samples
+
+    def upload_ir(self, slot: int, name: str, samples, *, timeout: float | None = None) -> None:
+        """Send an IR to a zero-based slot and wait for LIST_IRS to show its name (up to ~30 s).
+
+        `samples` is mono audio, at most 2048 finite samples; the unit stores 48 kHz and the host converts WAVs
+        with ir_wav. The upload is a deferred command (status 1): after it is accepted an END is sent, then the
+        slot list is polled. A slot already holding the same name is cleared and re-listed first, because
+        otherwise the old name would look like the completed upload.
+        """
+        slot = _ir_slot(slot)
+        if not isinstance(name, str):
+            raise ValueError('an impulse-response name is a string')
+        blob = encode_ir_samples(samples)
+        code = 2 if len(blob) // 4 <= 1024 else 3
+        channel = self.librarian
+
+        held = self._ir_bootstrap()
+        current = next((held_name for held_slot, held_name in held if held_slot == slot), None)
+        if current is not None and current.strip() == name.strip():
+            channel.request(OP_CLEAR_IR, {K_IR_SLOT: slot})
+            channel.request(OP_END, {})
+            if not self._ir_wait(lambda slots: all(held_slot != slot for held_slot, _ in slots)):
+                raise FloorUsbError('IR slot %d did not empty before its replacement upload' % slot)
+            self._ir_bootstrap()
+
+        channel.request(OP_UPLOAD_IR, {
+            K_IR_SLOT: slot,
+            K_IR_CHECKSUM: ir_checksum(blob),
+            K_NAME: name,
+            K_IR_FORMAT_A: 1,
+            K_IR_FORMAT_B: code,
+            123: False,
+            124: False,
+            125: 0,
+            K_IR_SAMPLES: blob,
+        }, timeout=timeout or max(self.timeout, 10))
+        # 9 answers "accepted" (PENDING); END takes the unit out of the transfer state and LIST_IRS says when
+        # the flash write has finished.
+        channel.request(OP_END, {})
+        if not self._ir_wait(lambda slots: any(
+                held_slot == slot and held_name.strip() == name.strip() for held_slot, held_name in slots)):
+            raise FloorUsbError('IR slot %d did not show %r after the upload' % (slot, name))
+
+    def rename_ir(self, slot: int, name: str) -> None:
+        """Rename a zero-based IR slot without changing its samples."""
+        slot = _ir_slot(slot)
+        if not isinstance(name, str):
+            raise ValueError('an impulse-response name is a string')
+        self._ir_bootstrap()
+        self.librarian.request(OP_RENAME_IR, {K_IR_SLOT: slot, K_NAME: name})
+
+    def clear_ir(self, slot: int) -> None:
+        """Empty a zero-based IR slot, then re-read the slot list."""
+        slot = _ir_slot(slot)
+        self._ir_bootstrap()
+        self.librarian.request(OP_CLEAR_IR, {K_IR_SLOT: slot})
+        self.librarian.request(OP_END, {})
+        self.ir_slots()
 
     def close(self) -> None:
         self.port.stop_heartbeat()

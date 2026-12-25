@@ -20,8 +20,8 @@ of HX Edit and all injection/native-platform code are retired. HX Edit 3.82 supp
    remains a deliberate, confirming action.
 4. **One codebase on both desktops.** Electron supplies the window and menus; Python supplies the catalog, session and
    protocol work. The packaged app carries its own Python runtime and needs no Python, Node or browser.
-5. **Offline by default.** The app, catalog loading, demo and tests work without a network. The current Electron app
-   offers no network feature (it does not browse TONE3000); build tooling may download dependencies.
+5. **Offline unless you ask.** The Workbench, catalog loading, demo and tests work without a network. TONE3000
+   selection, the optional training-tools download and build tooling are the explicit network paths.
 6. **Keep the familiar editor.** A Helix user should recognise the signal chain, the model list, blocks, snapshots,
    bypass and the parameter controls. Layouts rearrange the same page; they are not different editors.
 
@@ -32,6 +32,11 @@ of HX Edit and all injection/native-platform code are retired. HX Edit 3.82 supp
 | Workbench editing | Three layouts (Workbench, Classic+, Rig on stage); block selection, model picker, add/remove/move, parameters, bypass, Mono/Stereo, a catalog-based DSP display (not the Floor's live meter), tempo, snapshots and routing |
 | Live USB | Helix Floor over USB; MessagePort/editor protocol without HX Edit; edit-buffer read/write; confirmed preset Save; unit-change polling; reload from the Floor; undo/redo |
 | Offline demo | In-memory preset, seeded demo captures/IRs, NAM import and A2 Lite conversion when possible, Helix-container and preset-JSON import/export |
+| NAM library and User IR slots | Persistent library; content-id slot verification; list/read/upload/clear; slot-128 preview; Pedal/Light 16/Light 14 version slots |
+| Assignments | Controller, travel, MIDI CC, bypass footswitch, label, colour and momentary mode read/edited live |
+| Levels | Recorded-guitar or NAM-input scan through USB audio, per-snapshot output-level trims, Apply and Undo |
+| Optimization and A/B | Pedal/Light 16/Light 14 jobs after an optional training-tools download; loudness-matched Hear on the PC |
+| TONE3000 | Choose-tone page in the system browser; the first compatible A2 model is added to the library |
 | Focus view | A second page for the selected block; same session, selection and undo as the Workbench; Editor returns |
 | Tuner | Microphone or a PC-visible Helix USB audio input; note/cents display |
 | Data | Electron `desktop.json` for the catalog folder, logs, and the saved TONE3000 Publishable Key |
@@ -40,39 +45,33 @@ of HX Edit and all injection/native-platform code are retired. HX Edit 3.82 supp
 The source of truth for behaviour is the code and its tests. The user-facing summary is in the
 [manual](guide/manual-en.html); the live boundary is in [FLOOR-WORKFLOW.md](FLOOR-WORKFLOW.md).
 
-## What is not wired into the Electron app yet
+## What is still not wired
 
-The older HX Edit-injection product had a larger feature set. Several backend modules and some page controls remain,
-but there is no complete path from the Electron session to them. They should not be described or shown as working:
-
-- **TONE3000 browsing, preview and installation.** The Publishable Key can still be saved/removed, but no TONE3000
-  browser is part of this build.
-- **Level presets.** The measurement/apply modules exist and are tested, but the live and demo sessions do not offer
-  the workflow.
-- **Optimization and A/B listening.** Fitters and A/B rendering modules exist in `backend/src/`; no UI path in this
-  app calls them. See [OPTIMIZE-AB.md](OPTIMIZE-AB.md).
-- **NAM/IR management on the live session.** The live Workbench does not read or write the Floor's User IR slots or
-  capture library. The demo has an in-memory library only.
-- **Controller/footswitch assignments on the live session.**
 - **Floor look/art-pack save, apply and send.** Look changes can be previewed in the session; applying files to the
-  Floor is not implemented.
-- **Persisting a settings/library folder in the Electron app.** Demo state is per-run; only the catalog choice and the
-  TONE3000 key are stored.
+  Floor is still not implemented.
+- **Preset rename on a live unit.** Snapshot names are editable; preset names are not written live.
+- **Helix container and preset-JSON file commands in the live session.** They remain available in the offline demo.
+- **An embedded TONE3000 catalogue/audio preview.** Selection uses TONE3000's own page in the system browser, then
+  downloads the first compatible A2 model. There is no in-app tone browser or audition.
+- **The full live-session feature set in the offline demo.** The demo still simulates captures/IR slots in memory
+  and does not run the live IR scan, Levels or the optimizer/training jobs.
 
-This boundary is intentional documentation, not a suggestion that the remaining pieces are finished.
+The remaining boundary is intentional documentation, not a suggestion that those pieces are finished.
 
 ## Direction
 
-The next work should bring the useful older tools back through the Electron session rather than re-enabling the
-retired injection layer:
+The tools are now wired through the Electron session rather than the retired injection layer. The next work is
+evidence and polish:
 
-1. Make the NAM library and slot verification work against a live Floor, with the same safety rules as the legacy
-   build (content verification, preview slot 128, clear protection and explicit permanent installation).
-2. Restore Level presets and optimization behind clear, reversible actions and accurate quality descriptions.
-3. Restore TONE3000 browsing with the saved key, explicit preview/keep/install actions and a visible target block.
-4. Broaden live model placement and routing coverage, with hardware evidence for each Helix model/firmware pairing.
-5. Keep the demo, the live session and the tests in step with the user manual; every new command should have a
-   defined behaviour for both sessions.
+1. Validate the User IR list/read/upload/clear, assignment and Levels paths on a physical Floor with each supported
+   firmware, and record the unit/firmware/app versions with the result.
+2. Broaden live model placement and routing coverage. NAM engine add/replace still uses the catalog's parameter
+   names; a firmware whose declaration differs needs its own check.
+3. Bring Floor look/art-pack sending and live preset naming into the same session path.
+4. Make the TONE3000 flow offer a model choice and an audition, if the site's selection page supports them; keep the
+   download explicit.
+5. Keep the demo, the live session, the tests and the manual in step; every new command needs a defined behaviour for
+   each session, and an honest notice where it is not available.
 
 ## Boundaries and evidence
 
@@ -80,7 +79,7 @@ retired injection layer:
   recognises a Helix LT; it is not part of the validated pairing.
 - Firmware is a separate community project and is not distributed here. Flashing modified firmware can void a
   warranty.
-- Offline tests (399 passed, 23 skipped on the development Mac at this checkout; 53 frontend tests) and a fake USB
+- Offline tests (501 passed, 23 skipped on the development Mac at this checkout; 53 frontend tests) and a fake USB
   editor are not a substitute for listening tests on a real unit. Hardware evidence should be recorded with the unit,
   firmware, app version and exact steps.
 - The product does not promise simultaneous HX Edit use: HX Edit holds the USB interface and the app intentionally

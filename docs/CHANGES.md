@@ -3,15 +3,41 @@
 This changelog describes the behaviour of the Electron desktop app in this repository. Earlier releases were
 script-based macOS/Windows launchers; those are retired and their old manuals are no longer shipped.
 
+## Live library, slots, assignments, Levels, optimization and TONE3000
+
+- The live session now owns the persistent NAM library from `nam_library.Library` (`library_backend.py`) instead of
+  an empty placeholder. NAM/IR actions, library edits, import/export and picture uploads are wired for the live
+  session; the library files live under `<HX Edit NAM>/NAM Library`.
+- Added the Line 6 User IR protocol to `floor_usb.py` (list, descriptor, sample read, upload, clear, rename) with
+  `ir_wav.py` for host WAV conversion. `live_slots.py` verifies slots by content id, installs, previews in slot 128,
+  clears, tracks Pedal/Light 16/Light 14 version slots, and merges the resulting captures into the page's state.
+- `helix_assign.py` + `live_assign.py` read and write controller/footswitch assignments: parameter controller,
+  travel, MIDI CC, bypass footswitch, footswitch label/colour/momentary mode and bypass MIDI CC.
+- `live_levels.py` implements Levels over the live session: recorder, scan of the loaded setlist's presets and
+  snapshots through USB audio, per-snapshot output-Level trims, Apply, Undo and routing restore. A scan never saves;
+  a multi-preset Apply saves the changed presets.
+- `library_backend.py` runs the optimizer/light-version jobs and the optional training-tools download
+  (`nam_optimize`, `nam_light`, `nam_tools`), with A/B `Hear` renders (`nam_ab`). Training tools install to
+  `<HX Edit NAM>/train-venv`; the jobs report progress and can be cancelled.
+- Added the TONE3000 select-tone flow (`tone_session.py`): the saved Publishable Key is the OAuth client_id, the
+  site's choose-tone page opens in the default browser, and the first compatible A2 model is downloaded into the
+  library. The Workbench's TONE3000 view is now this flow, not the retired embedded browser.
+- Background work queues messages through `SessionBase.push()`, and the Workbench polls `{name: "poll"}` every 500 ms.
+  This is how Levels, optimizer, TONE3000 and library conversion progress reach the page.
+- On macOS `frontend/src/main.js` passes Application Support as `LOCALAPPDATA` to the backend so the Python library,
+  training tools, Level data and the TONE3000 key share the documented folder.
+- Packaging adds the audio packages (`numpy`, `sounddevice`, `soundfile`) to the bundled runtime. The demo still
+  keeps its in-memory sample library and does not run the live slot scan, Levels or training jobs.
+
 ## Documentation refresh
 
 - Rewrote the user documentation around the current Electron app: platform guides, the Floor setup and live
   workflow, product status and the English/French manuals.
 - The separate macOS manuals were folded into the platform-neutral manuals. The manuals no longer describe the
   retired `setup-macos.sh`, `setup.ps1`, `start.ps1` or HX Edit-injection workflow.
-- Documented the real session boundary: the offline demo holds the in-memory NAM library and file import/export,
-  while the live USB session edits the unit's preset but does not yet read or write NAM/IR slots, assignments, Levels,
-  TONE3000 browsing or optimization data.
+- Documented the wired live library/slot/assignment/Levels/optimization/TONE3000 tools and the remaining boundary:
+  the offline demo keeps its in-memory sample library, and the live session still does not save Floor looks/art
+  packs, rename a preset, or import/export Helix containers or preset JSON.
 - Documented current data locations (the app's `desktop.json` and log, and the TONE3000 key). Demo library and demo
   edits are session-only.
 - Documented the Electron preload's override of the top-bar Save button: it, and the Ctrl/⌘+S shortcut, run preset-JSON
@@ -47,16 +73,17 @@ script-based macOS/Windows launchers; those are retired and their old manuals ar
   in-memory demo and the banner explains why.
 - A five-second `/api/live` check follows unit-side changes (a preset switch or a knob move) and reloads the page's
   state. **File → Reload From Helix Floor** re-reads the unit and clears the session undo history.
-- The live session currently refuses capture/IR/assignment/library actions; these remain offline-demo features.
+- Capture/IR/library actions, assignments and the NAM/IR slot tools are wired into the live session (see the section
+  above); the demo still simulates them in memory.
 
 ## NAM library and files (offline demo)
 
 - The offline demo opens an in-memory preset and a temporary capture library, including a few seeded captures and IR
   slots. It accepts `.nam` files/folders, a picture per capture, Helix `.hlx`/`.hls`/`.hlb` containers and the app's
   preset JSON; it can export the loaded preset JSON, a conservative HLS and `.nam` captures.
-- The library/session modules for the larger HX Edit workflow (catalog, conversion, inventory, levels and shared
-  slots) still exist in `backend/src/` and are covered by tests, but the current Electron sessions do not expose all
-  of their commands. Imports made in the demo are temporary and are not written to the shared `HX Edit NAM` library.
+- The live session now uses the persistent library, conversion/inventory code and slot verification; the demo still
+  uses an in-memory sample library but TONE3000 downloads are mirrored into it. Demo imports are not written to the
+  shared `HX Edit NAM` library.
 - The demo converts an imported `.nam` to an A2 Lite `.wav` when the bundled converter can handle it, and reports
   why when it cannot. It never writes to the Floor.
 
@@ -65,7 +92,8 @@ script-based macOS/Windows launchers; those are retired and their old manuals ar
 - Root npm commands are the single entry point: `npm install` (both halves), `npm start`, `npm test`,
   `npm run dist:mac`, `npm run dist:win` and `npm run bundle:backend`.
 - Both desktop builds bundle a Python 3.13 runtime (`python-build-standalone` via `uv`), the backend `src/`, the
-  converter files from `backend/lib/` and the platform USB library. Windows also includes `libusb-package`.
+  converter files from `backend/lib/`, the audio packages needed by Levels/A-B and the platform USB library.
+  Windows also includes `libusb-package`.
 - The macOS build writes `frontend/dist/HX-Edit-Unbound-<version>-mac-<arch>.dmg`; the Windows build writes
   `frontend/dist/HX-Edit-Unbound-<version>-win-x64.exe` (NSIS). Both are produced by reusable GitHub workflows.
   Pushing a `v*` tag builds both and publishes the `.dmg` and `.exe` on the GitHub Release.

@@ -1,56 +1,52 @@
-# Optimization and A/B — current status
+# Optimization and A/B
 
-**Status:** the backend pieces exist in `backend/src/`, but the Electron app does not expose a working Optimize or
-A/B workflow today. The demo session reports optimization as unavailable and the live session has no command path to
-the optimizer or renderer. The old library page still contains some labels from the experimental build; treat them as
-unfinished UI, not as a feature of this release.
+**Status:** wired into the live Electron session. The library's version panel can make a Pedal, Light 16 or Light 14
+version, show its progress and cancel it; **Hear** renders and plays a loudness-matched original/version pair on the
+PC. The offline demo does not run these jobs.
 
-This page records what is present so the next implementation does not have to rediscover it.
+## What happens in the app
 
-## What the code already contains
+- **Pedal** is offered for captures whose gear is a pedal. `nam_optimize` fits a compact pedal model with
+  helix-lt-nam's `nam_pedal.py`.
+- **Light 16** and **Light 14** keep the first 16 or 14 of a capture's 23 layers (`nam_light` / `nam_refine.py`). They
+  need a Floor firmware with the matching NAM Lite 16/14 block to play.
+- The original `.nam` and every version stay together in the library; the original is never overwritten. A job writes
+  a temporary result and transfers it into the library only when it finishes successfully.
+- The first job offers a one-time download of the training tools: the pinned helix-lt-nam helper scripts and a
+  training Python with PyTorch and Neural Amp Modeler (about 1.4 GB installed). Progress uses the same Workbench poll
+  channel as Levels; Cancel terminates the child process.
+- **Hear** uses the last guitar recorded in Levels, or NAM's input file. `nam_ab_render.py` runs the original and the
+  version in the training Python, matches them to the same BS.1770 loudness and lowers both together if either would
+  clip. It plays the original then the version on the PC. This is a listening aid, not a measurement of accuracy.
+- The status line reports the fit error (for example an ESR) where one exists. That number is not a perceptual
+  accuracy percentage.
 
-- `nam_light.py` can train a lighter A2 Lite from a capture's larger model by keeping the first N layers (16 or 14 are
-  the named targets). It calls helix-lt-nam's refinement tools. Training needs a Python with `torch` and
-  `neural-amp-modeler`; `requirements-train.txt` lists those training packages.
-- `nam_optimize.py` can fit a pedal model with helix-lt-nam's `nam_pedal.py`. The result is a version kept beside the
-  original in the library layout; the original is never overwritten.
-- `nam_ab.py` and `nam_ab_render.py` render an original capture and a pedal version for playback on the PC, with a
-  loudness match. Renders are cached on the machine. This is a listening aid, not a measurement of the model's
-  accuracy.
-- `nam_tools.py` knows how to fetch the pinned helper scripts and a training Python. Nothing in the Electron session
-  currently invokes that download.
-- The floor firmware modules understand the NAM Pedal and NAM Lite 16/14 block identifiers and their DSP costs.
-  Whether those blocks are offered still depends on what the connected firmware declares.
+## Where things live
 
-The backend tests cover parts of these modules. They do not establish that the workflow is reachable from the app.
+| Piece | Path |
+|---|---|
+| Optimizer and light trainer | `backend/src/nam_optimize.py`, `nam_light.py` |
+| A/B render and player | `backend/src/nam_ab.py`, `nam_ab_render.py` |
+| Training-tool download | `backend/src/nam_tools.py` + `backend/requirements-train.txt` |
+| Live job/status wiring | `backend/src/library_backend.py` |
+| Versions in the library | `backend/src/nam_library.py` |
+| Version slots on the Floor | `backend/src/live_slots.py` |
 
-## What would have to be true to ship it
+The training tools live in `<HX Edit NAM>/train-venv` and the helper checkout beside the converter. The app mounts
+those under `~/Library/Application Support/HX Edit NAM/` on macOS and `%LOCALAPPDATA%\HX Edit NAM\` on Windows.
+`HX_EDIT_NAM_TRAIN_PYTHON` can point at a training Python that is already installed.
 
-A usable version needs all of the following, in the app's own session layer:
+## Boundaries and evidence
 
-1. A library row that keeps an original and its versions together, with the original always retained.
-2. An explicit **Optimize** action with progress and cancel, allowed only when the capture's gear type and the
-   connected firmware support the result. An unsupported engine is a refusal, not a silent fallback.
-3. A per-block switch that changes the block model **and** its capture/slot together. A NAM Pedal file in a NAM A2
-   Lite block, or the reverse, would be silent; the switch must be undoable and it changes the preset only, not the
-   stored Floor preset.
-4. Honest quality information. An ESR or fit error is not a perceptual accuracy percentage. A level-matched listening
-   comparison on the PC is useful; A/B through the Floor's own amp and cab is a separate, currently unbuilt feature.
-5. A way to install a version into a permanent slot with the same verification, preview-slot and clear-protection
-   rules as ordinary captures.
-6. Documentation and tests for both the offline demo and the live session.
+- The optimizer and A/B code is wired and covered by offline tests, but the heavy packages are downloaded only on
+  first use. A machine where those pinned packages cannot be installed (or a training Python without `torch`) gets a
+  clear job error; the rest of the app still starts.
+- A/B playback is on the PC. Sending the two versions through the Floor's own amp and cab is not built.
+- The live session does not silently swap a block's engine: the version's block model and its capture slot are set
+  together and the change is an edit-buffer edit. The Pedal/Light block has to be declared by the connected firmware.
+- The offline demo has no optimizer/training jobs and does not expose the live version slots.
+- Hardware listening evidence is still required for each firmware pairing. The tests use a fake unit and a fake
+  renderer, not a microphone or a real Floor.
 
-## Design notes for a future A/B
-
-- Compare at matched loudness (the existing Level measurement code uses BS.1770 loudness) and lower both signals
-  together if either would clip.
-- Play only on the PC's chosen output; never assume the PC's default output is not the Helix.
-- Keep a cache keyed by the source capture, version, guitar/test signal and renderer revision; deleting a version
-  should invalidate its cache.
-- Rendering runs in the training Python because the editor runtime does not ship numpy/sounddevice/torch. That process
-  must be treated as optional: the editor must still start and use the rest of the app without it.
-- Never route an A/B measurement to the amp silently. A future "through the Floor" comparison would have to reuse the
-  Level page's explicit routing and restore behaviour.
-
-See [PRODUCT-VISION.md](PRODUCT-VISION.md) for the product boundary and the [user manual](guide/manual-en.html) for
-what is actually available today.
+See [FLOOR-WORKFLOW.md](FLOOR-WORKFLOW.md) for the live actions and the [user manual](guide/manual-en.html) for the
+user-facing steps.

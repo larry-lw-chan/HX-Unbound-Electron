@@ -20,6 +20,10 @@ import floor_firmware
 import floor_usb
 import helix_blob
 import helix_catalog
+import library_backend
+import live_assign
+import live_levels
+import live_slots
 
 from session_base import SessionBase
 
@@ -136,7 +140,20 @@ class LiveSession(SessionBase):
         self.current_preset = {'setlist': 0, 'preset': 0, 'name': '', 'modified': False}
         self._undo_blobs, self._redo_blobs = [], []
         super().__init__(catalog)
+        self.library_backend = library_backend.LibraryBackend(emit=self.push)
+        self.slots = live_slots.LiveSlots(self, self.library_backend)
+        self.library_backend.on_primed = self.slots.prime_done
+        self.assignments = live_assign.LiveAssignments(self)
+        self.levels = live_levels.LiveLevels(self, self.slots)
+        self.library_backend.on_status = lambda: self.push(
+            {'type': 'session', 'kind': 'status', 'data': self.slots.status()})
         self.reload()
+
+    def _sync_selected(self):
+        super()._sync_selected()
+        adapter = getattr(self, 'assignments', None)
+        if adapter is not None:
+            adapter.apply_to_state()
 
     # ---- the unit's palette of models ----------------------------------------------------------------------
 
@@ -192,6 +209,9 @@ class LiveSession(SessionBase):
 
     def adopt(self, blob):
         """Take a blob as the preset the state shows (the unit's own read, or our last write)."""
+        adapter = getattr(self, 'assignments', None)
+        if adapter is not None:
+            adapter.forget()
         self.magic, self.sections = helix_blob.decode(blob)
         self.blob = blob
         self.state = self._device_state()
@@ -210,7 +230,7 @@ class LiveSession(SessionBase):
             names[preset_number] = name
         snapshots = helix_blob.snapshot_names(self.sections) or ['SNAPSHOT 1']
         snapshot = min(helix_blob.snapshot_index(self.sections), len(snapshots) - 1)
-        return {
+        state = {
             'blocks': self._device_blocks(),
             'selected': None,
             'values': {},
@@ -223,6 +243,9 @@ class LiveSession(SessionBase):
             'captures': [], 'irs': [], 'versionCaptures': [],
             'undoAt': len(self._undo_blobs), 'redo': bool(self._redo_blobs),
         }
+        if getattr(self, 'slots', None) is not None:
+            state.update(self.slots.state_fields())
+        return state
 
     def _device_blocks(self):
         """The page's blocks from the unit's grids: the ends, the two lanes and the split and mixer nodes."""
@@ -351,10 +374,25 @@ class LiveSession(SessionBase):
     # ---- the state's own helpers ---------------------------------------------------------------------------
 
     def _library_view(self):
-        view = super()._library_view()
-        view['problem'] = {'kind': 'live', 'folder': '',
-                           'text': 'The live Workbench does not read the unit’s NAM captures or IR slots yet.'}
-        return view
+        backend = getattr(self, 'library_backend', None)
+        return backend.library_view() if backend is not None else super()._library_view()
+
+    def boot_messages(self):
+        messages = super().boot_messages()
+        for message in messages:
+            if message.get('type') == 'options':
+                message['options'] = {**message.get('options', {}), 'level': True}
+        messages.append(self.slots.prefs_message())
+        return messages
+
+    def import_nam_data(self, data, filename):
+        return self.library_backend.import_nam(data, filename)
+
+    def import_demo_picture(self, value):
+        return self.library_backend.import_picture(value)
+
+    def export_nam_data(self, identity):
+        return self.library_backend.export_nam(identity)
 
     def _topology_word(self, dsp):
         """The path's shape word from the unit's own routing flags (the split's and the mixer's body key 18):
@@ -581,6 +619,65 @@ class LiveSession(SessionBase):
         self._push(previous)
         self._refresh()
         return self._messages()
+
+    def _live_put_capture(self, block, slot, symbol=None):
+        """Put a capture slot on a block (optionally making it the NAM engine) as one undoable edit."""
+        if isinstance(slot, bool) or not isinstance(slot, int) or not 1 <= slot <= 128:
+            return self._notice('Invalid capture slot.')
+        if not str(block.get('id', '')).startswith('block'):
+            return self._notice('Only a block in the chain can take a capture.')
+        entry = self._entry_of(block)
+        if entry is None:
+            return self._notice('That block is not in the unit’s preset.')
+        previous = self.blob
+        if symbol and symbol != block.get('model'):
+            if symbol not in (self.catalog.get('models') or {}):
+                return self._notice('The model is not in the local HX Edit catalog.')
+            kind = self.kind_of(symbol)
+            if kind is None:
+                return self._notice('The live session cannot place that model yet.')
+            model_id = self.variant_id(symbol, False)
+            if model_id is None or self.symbol_of(model_id) == '':
+                return self._notice('The unit has no such model.')
+            values = self._new_model_values(model_id, symbol)
+            if values is None:
+                return self._notice('The live session cannot place that model yet.')
+            grid = helix_blob.grid(self.sections, block['dsp'])
+            grid[self._grid_index(block)] = helix_blob.new_block(
+                model_id, kind, values, enabled=block.get('enabled', True))
+            entry = self._entry_of(block)
+        if entry is None or not helix_blob.is_block(entry):
+            return self._notice('That place is empty.')
+        try:
+            helix_blob.set_block_value(entry, 0, slot)
+        except helix_blob.BlobError:
+            # A model whose firmware reply carried no values cannot take a capture; do not invent one.
+            return self._notice('This block has no capture knob to set.')
+        block.setdefault('values', {})
+        names = self.parameters_of(helix_blob.block_model(entry))
+        if names:
+            block['values'][names[0]] = slot
+        block['slot'] = slot
+        if symbol:
+            block['model'] = symbol
+            block.pop('stereo', None)
+        self._push(previous)
+        self._refresh()
+        return self._messages()
+
+    def _level_action(self, doing, arg):
+        """Levels is wired by the Level adapter; without it the page gets an honest refusal."""
+        adapter = getattr(self, 'levels', None)
+        if adapter is None:
+            return self._notice('Levels is not available in this session.')
+        return adapter.handle(doing, arg)
+
+    def _live_assign(self, value):
+        """Controller and footswitch assignments (implemented by the live assignment adapter)."""
+        adapter = getattr(self, 'assignments', None)
+        if adapter is None:
+            return self._notice('Assignments are not available in the live session yet.')
+        return adapter.handle(value)
 
     def _new_model_values(self, model_id, symbol):
         """A new block's values in the unit's own order: the catalog's defaults, else the model definition's own (the
@@ -1086,11 +1183,35 @@ class LiveSession(SessionBase):
         if name == 'save':
             return self._live_save(value)
         if name == 'levels':
-            return self._live_library_session(value)
+            return self.slots.handle_levels(value)
         if name == 'library':
-            return self._notice('The live Workbench does not read the unit’s NAM captures or IR slots yet.')
-        if name in ('capture', 'ir', 'assign'):
-            return self._notice('That change is not available in the live session yet.')
+            return self.slots.handle_library(value)
+        if name == 'clear':
+            slots = value.get('slots') if isinstance(value, dict) else None
+            return self.slots._do_clear(slots if isinstance(slots, list) else [])
+        if name == 'prefs':
+            return self.slots.handle_prefs(value)
+        if name == 'tone':
+            doing = value.get('do') if isinstance(value, dict) else None
+            if doing == 'choose':
+                return self.library_backend.tone_choose()
+            if doing == 'cancel':
+                return self.library_backend.tone_cancel()
+            return [{'type': 'tone', 'tone': self.library_backend.tone.status}]
+        if name == 'capture':
+            block = self._find_block(value)
+            if block is None:
+                return self._notice('The block is not in the unit’s preset.')
+            slot = value.get('slot') if isinstance(value, dict) else None
+            return self._live_put_capture(block, slot, 'HD2_AmpNAMLite')
+        if name == 'ir':
+            block = self._find_block(value)
+            if block is None:
+                return self._notice('The block is not in the unit’s preset.')
+            slot = value.get('slot') if isinstance(value, dict) else None
+            return self._live_put_capture(block, slot)
+        if name == 'assign':
+            return self._live_assign(value)
         if name == 'floor':
             return [{'type': 'floor', 'floor': {'live': True, 'packs': [], 'choice': None,
                                                 'model': (self.identity or {}).get('model', '')}}]

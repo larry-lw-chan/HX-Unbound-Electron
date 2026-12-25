@@ -145,13 +145,17 @@ async function startBackend() {
   log(`resources: ${resources}`);
   log(`backend root: ${root}`);
   const renderer = paths.rendererRoot({ packaged: app.isPackaged });
+  // The Python modules use LOCALAPPDATA as their cross-platform base for the shared HX Edit NAM data folder.
+  // On macOS that is Application Support, the same place the TONE3000 key window and the app's own data live.
+  const backendEnv = { HX_EDIT_UNBOUND_RENDERER: renderer };
+  if (process.platform === 'darwin' && !process.env.LOCALAPPDATA) backendEnv.LOCALAPPDATA = app.getPath('appData');
   backend = new Backend({
     command: runtime.command,
     // --live: the Workbench edits the Helix on USB (floor_live.LiveSession). When no unit answers — or HX Edit holds
     // its USB interface — workbench_demo.py keeps the demo session and the page's banner says why.
     args: ['-E', '-s', '-B', '-u', script, '--live', '--port', '0', '--resources', resources],
     cwd: root,
-    env: { HX_EDIT_UNBOUND_RENDERER: renderer },
+    env: backendEnv,
   });
   backend.on('log', line => log(line));
   const ready = await backend.start({ timeoutMs: 120000 });

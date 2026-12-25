@@ -17,7 +17,8 @@ L'application installée contient deux parties distinctes :
 ```text
 frontend/build/backend/
   runtime/       Python 3.13.7 (python-build-standalone, installé par uv)
-                msgpack, Pillow, pyusb ; libusb-package en plus sous Windows
+                msgpack, Pillow, pyusb, numpy, sounddevice, soundfile ;
+                libusb-package en plus sous Windows
   src/           les modules Python de backend/src
   lib/           nam2ir.py, hx_ctl.py, hx_dfu_reboot.py, nam_lite.py, nam_pack.py,
                  sasm.py, ssim.py, recips_table.json, LICENSE
@@ -47,6 +48,11 @@ jamais embarquer le `.venv` du poste de développement.
 Le paquet utilise un interpréteur `python-build-standalone` placé dans `runtime/` et installe directement les paquets
 dedans avec `uv pip install`. C'est ce runtime qui est préféré au démarrage. Un `--skip-runtime` produit volontairement
 un paquet plus léger qui dépend d'un Python déjà présent ; ce n'est pas la configuration distribuée aux joueurs.
+
+`numpy`, `sounddevice` et `soundfile` servent à la mesure des niveaux et à l'écoute A/B ; ils sont dans le runtime
+du paquet. PyTorch, Neural Amp Modeler et les scripts helix-lt-nam ne sont **pas** dans ce runtime : l'optimisation
+et les versions Light les téléchargent à la première utilisation dans `<HX Edit NAM>/train-venv` (environ 1,4 Go).
+`HX_EDIT_NAM_TRAIN_PYTHON` peut pointer vers un Python d'entraînement déjà installé.
 
 ## Ordre de recherche du Python (développement)
 

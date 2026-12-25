@@ -17,14 +17,18 @@ The Electron app currently has two useful sessions and they do not offer the sam
 |---|---|---|
 | Edit the loaded preset (parameters, bypass, snapshots, tempo, routing, models, add/remove/move, undo/redo) | Yes, in the unit's edit buffer | Yes, in memory |
 | Save to a stored preset | Yes, after confirmation (flash write) | No |
-| NAM capture library / IR slots | Not read or written | In-memory sample library; `.nam` import and conversion when possible |
-| Controller/footswitch assignments | No | Yes, in memory |
+| NAM capture library / User IR slots | Persistent library; list/read/upload/clear, content-id verification, slot-128 preview, versions | In-memory sample library; `.nam` import and conversion when possible; IR slots are simulated in memory |
+| Controller/footswitch assignments | Read/edited from the unit's preset document and switch settings | Yes, in memory |
+| Levels | Yes, when the unit and USB audio are present; scan, Apply and Undo | No |
+| Optimization / version training and A/B Hear | Yes, after the training-tools download | No |
+| TONE3000 selection | Site's choose-tone page in the system browser, then download to the library | Same; the result is mirrored into the demo library |
 | `.hlx`/`.hls`/`.hlb` and preset JSON import/export | No | Yes, in memory/conservative |
-| TONE3000 browser, Levels, optimization/A-B, art-pack send | Not wired | Not wired |
+| Floor look save / art-pack send | No | No |
 
-The larger library/levels/optimization modules remain in `../backend/src` and have tests, but the Electron sessions do
-not expose them. Do not describe a control's presence as proof that its command works. See
-[../docs/FLOOR-WORKFLOW.md](../docs/FLOOR-WORKFLOW.md) and the [manual](../docs/guide/manual-en.html).
+The live tools live in `../backend/src/library_backend.py`, `live_slots.py`, `live_assign.py` and `live_levels.py`.
+Long jobs run on worker threads and queue messages through `SessionBase.push()`; the page polls `{name: "poll"}`
+every 500 ms. See [../docs/FLOOR-WORKFLOW.md](../docs/FLOOR-WORKFLOW.md) and the
+[manual](../docs/guide/manual-en.html) for the current boundaries.
 
 One Electron-specific override matters to users: `src/preload.js` intercepts clicks on the top-bar `#save` button in
 the capture phase and invokes `hx:save-preset`, which exports preset JSON. That is also what the File menu's
@@ -158,7 +162,9 @@ runs with them. When electron-builder's own ranges move to patched versions, the
 
 **Workbench → TONE3000 Publishable Key…** saves the key to
 `~/Library/Application Support/HX Edit NAM/tone3000-publishable-key`, or removes it. Only `t3k_pub_…` keys are
-accepted, and a saved key is never shown again. The current app has no TONE3000 browser to use the key.
+accepted, and a saved key is never shown again. It is the OAuth `client_id` for the TONE3000 select-tone flow: the
+TONE3000 page opens in the default browser and the chosen compatible model is added to the NAM library. There is no
+embedded TONE3000 catalogue or audio preview.
 
 ## Windows
 
@@ -179,10 +185,13 @@ Workbench over USB uses the `libusb-package` DLL bundled beside the app.
 
 * `~/Library/Application Support/HX Edit Unbound/` — the app's own `desktop.json` (saved `res` folder) and
   `logs/desktop.log` (backend output, startup details). `%APPDATA%\HX Edit Unbound\` on Windows.
-* `~/Library/Application Support/HX Edit NAM/` — the Python side's data folder; in this build the app writes the
-  TONE3000 Publishable Key there. `%LOCALAPPDATA%\HX Edit NAM\` on Windows.
+* `~/Library/Application Support/HX Edit NAM/` — the Python side's data folder: the saved TONE3000 Publishable Key,
+  `NAM Library/` (`catalog.json` and captures), `train-venv/` for the optional optimizer tools, and the Workbench's
+  converted payload/renders cache. `%LOCALAPPDATA%\HX Edit NAM\` on Windows. `src/main.js` passes this folder
+  as `LOCALAPPDATA` to the backend on macOS so the Python and Electron sides agree.
 
-The demo capture library and demo edits are in memory and are not written to either folder.
+The live session's NAM library is persistent; its capture files and the conversions are written there. The demo's
+seeded capture library and demo edits are in memory and are not written to either folder.
 
 ## How it talks to the page
 

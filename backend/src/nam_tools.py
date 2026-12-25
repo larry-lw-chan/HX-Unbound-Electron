@@ -45,7 +45,7 @@ def venv():
 
 
 def venv_python():
-    return venv() / 'Scripts' / 'python.exe'
+    return venv() / (Path('Scripts') / 'python.exe' if os.name == 'nt' else Path('bin') / 'python')
 
 
 def fit_folder(converter):
@@ -58,6 +58,20 @@ def requirements_hash():
         return hashlib.sha256(REQUIREMENTS.read_bytes().replace(b'\r\n', b'\n')).hexdigest()[:16]
     except OSError:
         return ''
+
+
+def requirements_file():
+    """The training requirements on this platform.
+
+    The checked-in pins were made on Windows: PyTorch publishes that wheel as `2.15.0+cpu` there.  macOS uses the
+    normal CPU wheel with no local-version suffix, so a temporary copy drops it instead of failing every install.
+    """
+    if sys.platform != 'darwin':
+        return REQUIREMENTS
+    path = venv().parent / 'requirements-train-macos.txt'
+    text = REQUIREMENTS.read_text(encoding='utf-8').replace('torch==2.15.0+cpu', 'torch==2.15.0')
+    path.write_text(text, encoding='utf-8')
+    return path
 
 
 def scripts_ready(converter):
@@ -93,6 +107,8 @@ def view(converter):
 
 def base_python():
     """The Python to make the venv with: the one this editor's .venv was made from."""
+    if os.name != 'nt':
+        return sys.executable
     for candidate in (getattr(sys, '_base_executable', ''), Path(sys.base_prefix) / 'python.exe'):
         if candidate and Path(candidate).is_file() and Path(candidate).name.lower() == 'python.exe':
             return str(candidate)
@@ -210,7 +226,7 @@ class ToolsJob:
         self.call([base_python(), '-m', 'venv', str(target)])
         self.say(text='Getting the training packages (PyTorch and Neural Amp Modeler, a few minutes)')
         self.call([str(venv_python()), '-m', 'pip', 'install', '--disable-pip-version-check', '--no-input',
-                   '--progress-bar', 'off', '-r', str(REQUIREMENTS)],
+                   '--progress-bar', 'off', '-r', str(requirements_file())],
                   lambda line: pip_line(line, self.state, self.total))
         (target / MARKER).write_text(json.dumps({'requirements': requirements_hash(),
                                                  'python': '.'.join(map(str, sys.version_info[:3]))}), encoding='utf-8')

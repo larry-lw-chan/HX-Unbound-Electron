@@ -39,6 +39,11 @@ the app's unsaved changes and undo history and reads the edit buffer again.
 | Undo / redo | Yes, by re-sending a previous edit-buffer blob; history is cleared by a preset load or reload |
 | Save to the stored preset | Yes, after the page's confirmation; this is a flash write |
 | Floor look choices | The scene/look shown in the current session can change; saving a look for the Floor is not available |
+| NAM / User IR slots | Read/list the 128 slots, verify their content id, upload and clear; put a capture/version on the selected NAM block; preview in slot 128; install the Pedal/Light versions; persistent NAM library |
+| Controller and footswitch assignments | Read the assignment tables; change a parameter's controller, travel and MIDI CC; put a block's bypass on a footswitch; set the footswitch's label, colour and momentary mode; MIDI bypass CC |
+| Levels | Scan the loaded setlist's preset(s) and snapshots through the recorded guitar or NAM input; apply output-Level trims per snapshot; Undo. The measurement routes the inputs to USB 7/8 and the final output to USB 1/2 and puts the routing back afterwards |
+| Optimization / versions | Make a Pedal, Light 16 or Light 14 version (first use downloads the training tools); Hear plays the loudness-matched original/version pair on the PC |
+| TONE3000 | Open TONE3000's choose-tone page in the default browser, sign in there, select a tone; the first compatible A2 model is downloaded into the NAM library |
 
 The "placeable" model kinds are the shapes the session knows how to write into the unit's edit-buffer grid. You can
 still select, edit, bypass, remove or move other kinds of block already in the preset.
@@ -53,20 +58,77 @@ flash save is reached from the **Save** control in the **Presets** view (and its
 asks the page's confirmation question. The **File** menu binds Ctrl/⌘+S to **Export Preset JSON** as well. This is
 current behaviour, not a substitute for a preset-save instruction.
 
-## What the live session does not do
+## What the live session still does not do
 
 These are notices or disabled behaviour in the live session; they are not implemented over USB:
 
-- reading, installing, clearing or auditioning NAM captures and IR slots;
-- changing NAM capture assignments or dragging captures onto the chain;
-- assigning controllers or footswitches;
-- Levels scanning/applying, optimization/light versions, the TONE3000 browser, and the Floor art-pack sender;
 - renaming a **preset** (snapshot names are supported);
-- writing files to the PC (import/export dialog actions use the offline demo session).
+- the built-in TONE3000 catalogue/preview (selection uses TONE3000's own page in the browser);
+- saving a Floor look and the art-pack sender;
+- importing a Helix `.hlx`/`.hls`/`.hlb` container or preset JSON, and exporting native/JSON presets (the offline
+  demo still has those file commands).
 
-The offline demo supports the local library, capture/IR and assignment edits in memory, plus NAM/Helix/preset-JSON
-file imports and exports. Anything done there disappears when the session ends. The files and modules for the
-unwired tools still exist in the backend for future work, but there is no live command path to them.
+The offline demo keeps its in-memory sample preset and library, capture/IR and assignment edits, and
+NAM/Helix/preset-JSON file imports and exports. Anything done there disappears when the session ends. It does not
+run the live IR-slot scanner, Levels or the optimizer/training jobs; a TONE3000 selection is mirrored into the demo
+library.
+
+## NAM library and the 128 User IR slots
+
+Open **Library** to read the unit's slots and the library on this PC. The slot list, each slot's name and content id,
+and which capture owns it are read directly over USB. The library is persistent:
+`%LOCALAPPDATA%\HX Edit NAM\NAM Library` on Windows and
+`~/Library/Application Support/HX Edit NAM/NAM Library` on macOS, with the captures and a `catalog.json`.
+
+- **Import** adds `.nam` files to the library. Conversion to the A2 Lite payload is cached on this PC; a capture
+  that the bundled converter cannot handle stays in the library and says why.
+- **Put on Floor** installs a capture into the lowest free slot 1–127 and switches the selected amp/preamp block to
+  the NAM A2 Lite model. A version (Pedal, Light 16, Light 14) goes to its own block model. The preset is an edit
+  buffer until you save it.
+- **Preview** uploads a capture to slot 128 and puts it on the selected NAM block. Ending it restores the block's
+  previous slot and clears slot 128. If slot 128 holds a capture that is not ours, the app asks before replacing it.
+- **Slots** lists all used slots, lets you clear one (except a slot the loaded preset still uses), and frees unused
+  versions. **Use on block** does not need a new upload if the capture already has a verified slot.
+- A slot is matched to a capture by its content id, not by its name. A plain IR in a slot that is not in the NAM
+  library appears as an IR, not as a capture.
+
+The supported USB operations are list, descriptor, sample read, upload and clear. They implement the Line 6 editor
+protocol directly; the project's test suite uses a fake unit and not a physical Floor for these new commands.
+
+## Controller and footswitch assignments
+
+Select a chain block and open **Bypass and controllers**. The page reads the assignment table from the unit's
+preset document. You can choose a parameter's controller (expression pedal, Variax, footswitch, MIDI CC, Snapshots),
+change its travel, choose its MIDI CC, put the block's bypass on a footswitch, and set that footswitch's label,
+colour and latching/momentary mode. The bypass's MIDI In CC is edited separately. These are edits to the preset's
+edit buffer; the assignments are not a saved change until the preset is saved.
+
+## Levels
+
+Open **Levels**, record a guitar take (or use NAM's input file), choose the preset range and snapshots, and scan.
+The Floor's real inputs are temporarily routed to USB 7/8 and its final output A to USB 1/2; the app restores the
+original routing and snapshot after the scan. Nothing is saved by a scan. **Apply** writes the requested trims to
+the final output block's Level per snapshot; changing one preset stays in the edit buffer, while a multi-preset
+Apply saves the changed presets (the page confirms that). **Undo** puts the previous values back and saves again if
+Apply saved. A preset whose lane B has its own output is refused because it cannot be measured through output A.
+
+Levels needs a live unit and its USB audio. It is not available in the in-memory demo. The audio measurement uses
+the Python packages `numpy`, `sounddevice` and `soundfile` (bundled in the desktop build) or a Python that has them.
+
+## Versions, optimization and A/B
+
+The library's version panel can make a **Pedal** fit (captures whose gear is a pedal), **Light 16**, or **Light 14**
+from the original `.nam`. The first such job offers the one-time training-tools download (training Python, PyTorch,
+Neural Amp Modeler and helix-lt-nam helpers; about 1.4 GB installed). Jobs run in the background and report progress;
+Cancel stops the child process. A generated version stays beside its original and is never substituted silently.
+
+**Hear** renders an original/version pair on this PC at matched loudness and plays both in turn. It uses the last
+guitar recorded in Levels, or NAM's input file. The version panel labels whether the result is the same, may differ,
+or was not compared; a fit error is shown as a percentage, not a guarantee of sound.
+
+**TONE3000** opens TONE3000's choose-tone page in the default browser. After you sign in and pick a tone, the first
+compatible A2 model is downloaded into the NAM library and can be put on a Floor block from Library. The app does
+not embed the TONE3000 catalogue or preview the site's audio.
 
 ## Editing workflow
 

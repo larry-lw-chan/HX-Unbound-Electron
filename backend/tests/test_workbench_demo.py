@@ -170,7 +170,8 @@ class DemoStateTests(unittest.TestCase):
 
     def test_static_page_uses_the_preload_host(self):
         page = (UI / "workbench.html").read_text(encoding="utf-8")
-        self.assertIn("const OLD_PAGES = new Set(HX_BOOT.demo ? [] : ['tone']);", page)
+        self.assertIn("const OLD_PAGES = new Set();", page)
+        self.assertIn("function drawTone()", page)
         helpers = (UI / "demo-helpers.js").read_text(encoding="utf-8")
         self.assertIn("TONE3000 · demo selection", helpers)
         self.assertIn("demoTone", helpers)

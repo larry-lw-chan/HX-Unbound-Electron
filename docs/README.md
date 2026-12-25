@@ -15,7 +15,7 @@ HX Edit injection tools are retired.
 | Edit the preset that is on the Floor | [Live Workbench workflow](FLOOR-WORKFLOW.md) |
 | See what changed in this version | [Changes](CHANGES.md) |
 | Understand the product direction | [Product vision](PRODUCT-VISION.md) |
-| Know what happened to the older acceleration/level tools | [Optimization and A/B status](OPTIMIZE-AB.md) |
+| Know how optimization and A/B work now | [Optimization and A/B](OPTIMIZE-AB.md) |
 | Build from source or work on the repository | [README](../README.md#build-the-desktop-app-with-npm) · [Frontend guide](../frontend/README.md) · [AGENTS.md](../AGENTS.md) |
 | Read the upstream project history | [Upstream projects](README_UPSTREAM.md) |
 | Read the French packaging note | [Notes sur le runtime Python](NOTES-portable-runtime-fr.md) |
@@ -26,15 +26,23 @@ HX Edit injection tools are retired.
 - Falls back to an in-memory demo preset when no unit answers or HX Edit holds the USB interface.
 - Provides three Workbench layouts, a block picker, parameter editing, bypass, snapshots, tempo, routing changes,
   undo/redo, Focus view, a tuner and a DSP meter.
-- In the offline demo session only: a temporary NAM capture library, NAM file import, Helix container and preset-JSON
-  import/export, and controller assignments.
+- Reads, verifies and writes the Floor's User IR slots over USB: the persistent NAM library, capture/version
+  installation, slot-128 preview, slot clearing, content-id verification and capture export.
+- Reads and edits controller/footswitch assignments (parameter controller, range, MIDI CC, bypass footswitch, label,
+  colour and momentary mode) from the preset's assignment tables and the unit's switch settings.
+- Runs Levels: scans the loaded setlist's presets/snapshots through the recorded guitar or NAM input, then applies
+  output-Level trims per snapshot, with Undo. The live session offers it; the in-memory demo does not.
+- Makes Pedal, Light 16 and Light 14 versions and listens to A/B renders on the PC, after the optional training tools
+  are downloaded.
+- TONE3000 selection: opens TONE3000's own choose-tone page in the default browser, downloads the first compatible
+  A2 model and adds it to the NAM library. It is not a built-in TONE3000 catalogue or preview.
 - Stores the TONE3000 Publishable Key and exposes it from the Workbench menu.
 
-Some controls that existed in the earlier HX Edit injection build are still visible or still have backend modules,
-but are **not wired into this Electron app**: a TONE3000 browser, Level presets, capture optimization, sending art
-packs or looks to the Floor, and reading/writing NAM/IR slots while a live unit is connected. The
-[manual](guide/manual-en.html#limitations) and [live workflow](FLOOR-WORKFLOW.md#what-the-live-session-does-not-do)
-spell these out. Please do not treat a control's presence as proof that its command reaches the hardware.
+The offline demo session keeps its in-memory sample preset/library, controller assignments, and Helix/preset-JSON
+import/export. It does not run the live IR slot scanner, Levels or the training/optimizer jobs; a TONE3000 selection
+is still mirrored into the demo library. Sending art packs or saving looks to the Floor is still not wired. The
+[manual](guide/manual-en.html#limitations) and [live workflow](FLOOR-WORKFLOW.md#what-the-live-session-still-does-not-do)
+spell these out.
 
 ## Guides and generated files
 

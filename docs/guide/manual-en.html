@@ -29,7 +29,11 @@
   <li><a href="#save">Undo, Save and Reload</a></li>
   <li><a href="#focus">Focus view</a></li>
   <li><a href="#tuner">Tuner and DSP display</a></li>
-  <li><a href="#library">NAM captures and files (offline demo)</a></li>
+  <li><a href="#library">NAM captures, versions and the 128 User IR slots</a></li>
+  <li><a href="#assignments">Controller and footswitch assignments</a></li>
+  <li><a href="#levels">Levels</a></li>
+  <li><a href="#optimize">Optimization, versions and A/B</a></li>
+  <li><a href="#tone3000">TONE3000</a></li>
   <li><a href="#files">Where the app keeps its data</a></li>
   <li><a href="#menus">Menus, shortcuts and environment variables</a></li>
   <li><a href="#troubleshooting">Troubleshooting</a></li>
@@ -71,7 +75,8 @@ Electron session. They are listed under <a href="#limitations">Current limitatio
 <tr><td>Optional</td><td>A TONE3000 account and its Publishable Key (<code>t3k_pub_…</code>) if you want to store one</td></tr>
 </table>
 
-<p>No Python, Node.js, browser or terminal is needed for a packaged app. The installer carries its own Python 3.13
+<p>No Python, Node.js or terminal is needed for a packaged app; the optional TONE3000 selection uses the system
+browser. The installer carries its own Python 3.13
 runtime and the backend. Hardware is optional for development and for the demo; the test suites need no unit.</p>
 
 <p>The app does not support a Helix Stomp, a Helix Effects unit or a Helix LT as a validated pairing. Stock Floor
@@ -162,7 +167,7 @@ and the card does not switch to one.</p>
 
 <p>The rail's tools are <strong>Presets</strong>, <strong>Captures</strong>, <strong>IRs</strong>,
 <strong>TONE3000</strong>, <strong>Floor look</strong> and <strong>Library</strong>. Their availability depends on the
-session and is described below; TONE3000 browsing is not wired into this build. Use <strong>Esc</strong> to close an
+session and is described below; TONE3000 opens the site's choose-tone page in your browser. Use <strong>Esc</strong> to close an
 open view, picker or dialog.</p>
 
 <h2 id="editing">7. Editing the signal chain</h2>
@@ -267,47 +272,98 @@ engine. The display is not a guarantee that every combination fits.</p>
 <section>
 <h2 class="part">Part D. Libraries, files and reference</h2>
 
-<h2 id="library">12. NAM captures and files (offline demo)</h2>
-<p>The current Electron live session does not read or write the Floor's NAM/IR slots. The demo session has a local,
-temporary capture library that is useful for learning the interface and for converting a file:</p>
+<h2 id="library">12. NAM captures, versions and the 128 User IR slots</h2>
+<p>The live session keeps a persistent NAM library on this PC and reads the Floor's 128 User IR slots over USB. The
+library is at <code>%LOCALAPPDATA%\HX Edit NAM\NAM Library</code> on Windows and
+<code>~/Library/Application Support/HX Edit NAM/NAM Library</code> on macOS. It holds the capture files and a
+<code>catalog.json</code>.</p>
+
+<h3>Importing and editing captures</h3>
 <ul>
-  <li>It starts with a few sample captures and two sample IR slots.</li>
-  <li><strong>File → Import NAM Captures…</strong> (or <strong>Import a Folder…</strong>) adds <code>.nam</code> files
-      to the demo library for this run. The library shows names, gear/category, instrument, a picture and the
-      capture's slot.</li>
-  <li>An imported <code>.nam</code> is converted to the A2 Lite WAV payload when the bundled converter can handle the
-      model. If it cannot, the app adds it to the in-memory library and reports the reason. Nothing is written to the
-      Floor.</li>
-  <li>The library lets you change a capture's gear, instrument and picture, and put a capture on a NAM block in the
-      demo chain. "Preview" in the demo selects it visually; the demo has no audio connection.</li>
-  <li>Library changes, imported files and demo edits disappear when the session ends. They are not saved to the
-      player's NAM library folder by this build.</li>
+  <li><strong>File → Import NAM Captures…</strong> (or <strong>Import a Folder…</strong>) adds <code>.nam</code> files.
+      The library shows names, gear, instrument, a picture, the source and the capture's slots. You can change the
+      gear, instrument and picture, export the <code>.nam</code> file, and delete a capture from this PC.</li>
+  <li>The bundled converter makes the A2 Lite payload of a <code>.nam</code>. A capture that the converter cannot
+      handle stays in the library and the app reports why. Converting does not write to the Floor.</li>
+  <li>The library's slots are matched by content id, not by the name on the display. A slot holding a plain IR that
+      is not in the NAM library is shown as an IR, not as a capture.</li>
+  <li>The offline demo keeps its own a few-sample capture library in memory. Imported files and edits there disappear
+      when the session ends. The demo's IR slots are a simulation.</li>
 </ul>
 
-<p>The <strong>File</strong> menu can also import a Helix container (<code>.hlx</code>, <code>.hls</code>,
-<code>.hlb</code>) and the app's preset JSON. The demo loads a conservative reading into memory and can export the
-loaded preset JSON, a Helix setlist/bundle, or a capture as <code>.nam</code>. Native containers are a
-reading/writing aid rather than a promise that every Helix feature is preserved; keep an original copy before
-overwriting a preset. These file commands belong to the offline demo; a live session does not write the PC's library
-or export a preset in this build.</p>
+<h3>Putting a capture on the Floor</h3>
+<p>Select an amp or preamp block in the chain (the app will switch it to the NAM engine), open <strong>Library</strong>
+and choose <strong>Put on Floor</strong> for a capture or version. The app uploads the A2 Lite pair of the capture to
+the lowest free User IR slot 1–127 (or reuses its verified slot) and sets the block's NAM engine and slot. Pedal,
+Light 16 and Light 14 use their own block models and slots; the connected firmware must declare those blocks.</p>
 
-<p>The earlier HX Edit workflow's live slot verification, preview slot 128, permanent-slot installation and
-clear-protection rules are not active in the Electron live session. Do not assume the app has read or changed a slot
-just because a capture is visible in the demo library.</p>
+<p><strong>Preview</strong> uploads a capture to slot 128 and puts it on the selected NAM block. <strong>End preview</strong>
+(or closing the library) restores the block's previous slot and clears slot 128. If slot 128 holds something that is
+not a preview of this app, it asks before replacing it.</p>
 
-<h2 id="files">13. Where the app keeps its data</h2>
+<p>On the library's <strong>Floor slots</strong> tab, <strong>Clear</strong> empties a slot after confirmation; a slot
+that the loaded preset still uses is refused. A cleared slot is not in Undo, but the capture stays in the library and
+can be put back. The tab also lists the plain IRs and the versions whose slots no opened preset is known to use. The
+app remembers what it has read on this connection; a name is never treated as proof of the slot's content.</p>
+
+<p>The <strong>File</strong> menu's Helix container (<code>.hlx</code>, <code>.hls</code>, <code>.hlb</code>) and
+preset-JSON import/export remain in the offline demo. The live session does not currently import or export those
+files, or rename a preset.</p>
+
+<h2 id="assignments">13. Controller and footswitch assignments</h2>
+<p>Select a chain block and open <strong>Bypass and controllers</strong>. The page reads the preset's assignment
+table and the unit's footswitch settings. For each control you can choose a controller (expression pedal, Variax,
+footswitch, MIDI CC, Snapshots), set its travel and, for MIDI, its CC number. For the block's bypass you can choose a
+footswitch, a latching or momentary mode, a label and an LED colour, and a separate MIDI In CC. These changes are
+edits to the edit buffer; save the preset separately. An invalid or unavailable choice is refused with a message.</p>
+
+<h2 id="levels">14. Levels</h2>
+<p>Open <strong>Levels</strong> with a live Floor connected. Record a guitar take (or use NAM's input file), choose the
+presets and snapshots, then <strong>Scan</strong>. The app temporarily routes every real input to USB 7/8 and the
+final output A to USB 1/2, measures each snapshot through the USB audio, and then puts the original routing and
+snapshot back. A scan does not save a preset.</p>
+<p>Review the measured LUFS or peak values and the target, then <strong>Apply</strong>. Apply writes the output Level
+of each final output block per snapshot. A change to one preset stays in the edit buffer; changing several presets
+saves them after the confirmation the page shows. <strong>Undo</strong> puts the previous values back (and saves them
+again when Apply saved). A preset whose lane B has its own output is refused because output A alone would not measure
+the final signal. Levels is not available in the offline demo.</p>
+
+<h2 id="optimize">15. Optimization, versions and A/B</h2>
+<p>The library's version panel can make a <strong>Pedal</strong> version (for a capture whose gear is a pedal),
+<strong>Light 16</strong> (16 of 23 layers) or <strong>Light 14</strong> (14 layers) from the original
+<code>.nam</code>. The first job offers a one-time download of the training tools (helper scripts, a training Python
+with PyTorch and Neural Amp Modeler; about 1.4 GB installed). Jobs run in the background; <strong>Cancel</strong>
+stops the child process. A version is kept beside its original and the original is never overwritten.</p>
+<p><strong>Hear</strong> renders an original/version pair at matched loudness and plays the original then the version
+on this PC. It uses the last guitar recorded in Levels, or NAM's input file. The fit error shown for a version is a
+fit measure, not a guarantee of how it will sound. The Pedal/Light blocks still need firmware that declares them;
+A/B through the Floor's own amp and cab is not built.</p>
+
+<h2 id="tone3000">16. TONE3000</h2>
+<p>Open the <strong>TONE3000</strong> view and choose <strong>Browse TONE3000…</strong>. The app opens TONE3000's own
+choose-tone page in your default browser. Sign in there and select a tone. The app then downloads the first compatible
+A2 model into the NAM library; the TONE3000 view and the Library list its name. Use <strong>Library → Put on Floor</strong>
+to put it on the selected block. The Publishable Key must be saved from <strong>Workbench → TONE3000 Publishable Key…</strong>
+(it starts with <code>t3k_pub_</code>); it is the OAuth client id. This build does not embed the TONE3000 catalogue and
+does not preview the site's audio.</p>
+
+<h2 id="files">17. Where the app keeps its data</h2>
 <table>
 <tr><th>Item</th><th>macOS</th><th>Windows</th></tr>
 <tr><td>App settings, remembered HX Edit catalog folder</td><td><code>~/Library/Application Support/HX Edit Unbound/desktop.json</code></td><td><code>%APPDATA%\HX Edit Unbound\desktop.json</code></td></tr>
 <tr><td>Backend/startup log</td><td><code>~/Library/Application Support/HX Edit Unbound/logs/desktop.log</code></td><td><code>%APPDATA%\HX Edit Unbound\logs\desktop.log</code></td></tr>
 <tr><td>TONE3000 Publishable Key</td><td><code>~/Library/Application Support/HX Edit NAM/tone3000-publishable-key</code></td><td><code>%LOCALAPPDATA%\HX Edit NAM\tone3000-publishable-key</code></td></tr>
+<tr><td>Persistent NAM library (live session)</td><td><code>~/Library/Application Support/HX Edit NAM/NAM Library/</code></td><td><code>%LOCALAPPDATA%\HX Edit NAM\NAM Library\</code></td></tr>
+<tr><td>Optional optimizer Python environment</td><td><code>~/Library/Application Support/HX Edit NAM/train-venv/</code></td><td><code>%LOCALAPPDATA%\HX Edit NAM\train-venv\</code></td></tr>
+<tr><td>Converted payloads, A/B renders and work files</td><td><code>~/Library/Application Support/HX Edit NAM/workbench/</code></td><td><code>%LOCALAPPDATA%\HX Edit NAM\workbench\</code></td></tr>
 </table>
 
-<p>Only the catalog choice, the log and the key (when you save one) are written by the current build. The demo
-library and demo changes are in memory. The app does not currently write a <code>settings.json</code>, a persistent
-capture catalog or a persistent library for the demo.</p>
+<p>The live NAM library is persistent, as are the optional training Python and the converted-payload cache. The
+offline demo's seeded library, preset and edits are in memory for that run; a TONE3000 download is written to the
+persistent library and mirrored into the demo copy. The app does not currently write a general
+<code>settings.json</code>; Workbench choices such as the Levels preferences and the layout are session settings.</p>
 
-<h2 id="menus">14. Menus, shortcuts and environment variables</h2>
+<h2 id="menus">18. Menus, shortcuts and environment variables</h2>
 <table>
 <tr><th>Menu</th><th>Items</th></tr>
 <tr><td>File</td><td>Import NAM Captures…, Import a Folder of NAM Captures…, Open Helix File (HLX, HLS, HLB)…, Import
@@ -331,9 +387,10 @@ commands. The menu's ordinary Edit → Undo acts on text fields, not the preset 
 <tr><td><code>HX_EDIT_UNBOUND_PYTHON</code></td><td>Python interpreter for the backend; tried first</td></tr>
 <tr><td><code>HX_EDIT_UNBOUND_BACKEND</code></td><td>Backend folder to run instead of the checkout/packaged backend</td></tr>
 <tr><td><code>HX_EDIT_UNBOUND_DEVTOOLS=1</code></td><td>View → Developer Tools and Reload in a packaged build</td></tr>
+<tr><td><code>HX_EDIT_NAM_TRAIN_PYTHON</code></td><td>A Python with the training packages for optimization/A-B</td></tr>
 </table>
 
-<h2 id="troubleshooting">15. Troubleshooting</h2>
+<h2 id="troubleshooting">19. Troubleshooting</h2>
 <h3>The app asks for HX Edit every time</h3>
 <p>The selected folder is not recognised. Check that it contains <code>HelixModelDefs.bin</code>,
 <code>HX_ModelCatalog.bin</code> and <code>HelixControls.json</code>, then choose it again. For one run, set
@@ -361,28 +418,37 @@ Microphone. Choose another input in the tuner; if the PC offers no audio input t
 <p>Save requires a live session. In the demo it is refused by design. In a live session, confirm the banner names
 the unit and that you confirm the flash-write dialog.</p>
 
-<h2 id="limitations">16. Current limitations</h2>
-<p>The following are not available from the current Electron session, even if an old button or backend module
-exists:</p>
+<h3>Optimization or Hear reports missing training tools</h3>
+<p>Accept the one-time download, or set <code>HX_EDIT_NAM_TRAIN_PYTHON</code> to a Python that imports
+<code>torch</code> and has the <code>nam</code> package. The tools are an optional download, not part of the base
+app.</p>
+
+<h3>A NAM slot shows a different name or an IR</h3>
+<p>Let Library read the slots again. A slot is matched to a capture by content id; a capture that is not in the
+library on this PC is shown as a plain IR.</p>
+
+<h2 id="limitations">20. Current limitations</h2>
+<p>The following are still not available from the current Electron session:</p>
 <ul>
-  <li>A TONE3000 browser, preview, download or installation flow. Only the Publishable Key can be stored or removed.</li>
-  <li>Level presets (measuring, applying, undo, guitar recording).</li>
-  <li>Capture optimization, light versions, training-tool download and A/B listening.</li>
-  <li>Reading/writing NAM captures or IR slots while a live Floor is connected. The demo's library is in memory
-      only and has no audio.</li>
-  <li>Controller and footswitch assignment in the live session.</li>
   <li>Sending Floor look/art packs to the device or saving a look file for the Floor.</li>
   <li>Renaming a preset on a live unit, switching the live preset list to another setlist, and exporting a preset from
       a live session.</li>
+  <li>Importing a Helix <code>.hlx</code>/<code>.hls</code>/<code>.hlb</code> container or preset JSON, and exporting
+      native/JSON presets, in the live session. Those commands remain in the offline demo.</li>
+  <li>An embedded TONE3000 catalogue or audio preview. The TONE3000 view opens the site's choose-tone page in the
+      system browser and downloads the first compatible A2 model.</li>
+  <li>The live IR scan, Levels and the optimizer/training jobs in the offline demo. The demo's slots are simulated
+      and its library is in memory.</li>
   <li>Persisting demo library edits, layout choices or a settings folder between runs.</li>
   <li>A top-bar Save button that performs the live flash save: in this build it exports preset JSON. Use the Save
       control in the Presets view for the confirmed flash write.</li>
 </ul>
 <p>Live add/replace is limited to amp, preamp, delay and reverb model kinds. The live session does not promise that
-every block type can be inserted on every firmware. HX Edit and HX Edit Unbound cannot use the USB connection at the
-same time.</p>
+every block type can be inserted on every firmware. The Pedal/Light versions need firmware that declares those blocks.
+HX Edit and HX Edit Unbound cannot use the USB connection at the same time. The direct IR/assignment commands and
+Levels have offline test coverage but still need validation against a physical Floor.</p>
 
-<h2 id="build">17. Building and testing the app</h2>
+<h2 id="build">21. Building and testing the app</h2>
 <p>From the repository root, with Node.js 22 or newer, npm, <code>uv</code> and the platform's build tools:</p>
 <pre>npm install
 npm start
@@ -393,9 +459,9 @@ python scripts/build-windows.py      # on Windows x64</pre>
 <p>The build bundles the Python runtime and backend, then electron-builder writes the installer. Pushing a
 <code>v*</code> tag runs the macOS and Windows workflows and publishes the <code>.dmg</code> and <code>.exe</code> on the
 GitHub Release. The Python suite is configured for <code>backend/tests</code>; the frontend uses <code>node --test</code>.
-At this checkout the suites report 399 passed / 23 skipped (Python) and 53 passed (frontend) on the development Mac.</p>
+At this checkout the suites report 501 passed / 23 skipped (Python) and 53 passed (frontend) on the development Mac.</p>
 
-<h2 id="credits">18. Credits and legal notices</h2>
+<h2 id="credits">22. Credits and legal notices</h2>
 <p>HX Edit Unbound builds on the work of the HX Unbound community, Suddl3's HX Edit Unbound and HX Unbound Floor
 projects, Andrei Eronin and helix-lt-nam, nocaseguy's hx-stomp-nam-lite, and Neural Amp Modeler by Steven Atkinson
 and its contributors.</p>

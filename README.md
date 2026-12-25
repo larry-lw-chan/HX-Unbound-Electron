@@ -12,8 +12,8 @@ undo/redo, Focus view, a DSP display and a built-in tuner. With no unit availabl
 in-memory demo.
 
 The app is one Electron frontend and one Python backend on both Windows and macOS. Packaged builds carry their own
-Python runtime, so installing the app does not require Python, Node.js, or a browser. HX Edit 3.82 is still needed as
-the source of Line 6's local model catalog.
+Python runtime, so installing the app does not require Python or Node.js. The optional TONE3000 selection opens its
+page in the system browser. HX Edit 3.82 is still needed as the source of Line 6's local model catalog.
 
 > **Unofficial and experimental.** HX Edit Unbound is not affiliated with, endorsed by, or supported by Line 6 or
 > Yamaha Guitar Group. Installing modified firmware is at your own risk and may void your warranty. No firmware,
@@ -27,23 +27,35 @@ the source of Line 6's local model catalog.
   five-second check follows preset switches and knob moves made on the Floor itself.
 - **Offline demo** — with no unit, or while HX Edit holds the USB interface, opens an in-memory preset and states why
   in the banner. The demo also carries a temporary NAM capture library, NAM import and Helix/preset-JSON file tools.
+- **NAM library and the 128 User IR slots** — the live session reads the Floor's slot list and content ids, uploads,
+  previews in slot 128, clears, and verifies slots; the NAM library on this PC is persistent. Capture and version
+  actions work from the library's Library and Floor slots pages.
+- **Controller and footswitch assignments** — reads and edits a block's controllers, travel, MIDI CC, bypass
+  footswitch, label, colour and momentary setting from the unit's assignment tables.
+- **Levels** — scans the loaded setlist's presets and snapshots through USB audio, applies output-Level trims with
+  Undo. Live only; a scan puts the preset's routing back afterwards.
+- **Optimization and A/B** — makes Pedal, Light 16 and Light 14 versions behind the one-time training-tools download
+  and plays a loudness-matched original/version pair on the PC.
+- **TONE3000** — opens TONE3000's own choose-tone page in the system browser, then downloads the first compatible A2
+  model into the NAM library.
 - **Workbench editing** — three layouts (**Workbench**, **Classic+**, **Rig on stage**), the block picker, block
   controls, snapshots, tempo, routing, undo/redo and a DSP display.
 - **Focus view** — a larger view of the selected block in the same session, with an **Editor** button back.
 - **Tuner** — listens to a microphone or a PC-visible Helix USB audio input and shows note and cents.
-- **TONE3000 Publishable Key** — saved or removed from the Workbench menu. A saved key is never shown again. The
-  TONE3000 **browser** is not part of this build.
+- **TONE3000 Publishable Key** — saved or removed from the Workbench menu; it is the OAuth client id for the TONE3000
+  selection flow. A saved key is never shown again.
 
 ### Current limits
 
-Some tools from the earlier HX Edit-injection application still have backend modules or leftover page controls, but
-are **not wired into this Electron session**: TONE3000 browsing, Level presets, capture optimization/A-B listening,
-NAM/IR management on a live unit, controller assignments, and sending art packs or looks to the Floor. The offline
-demo's NAM library and file changes are in memory only. The live session's add/replace supports amp, preamp, delay
-and reverb model kinds; other block kinds already in the preset can still be edited, moved or removed.
+Still not wired into the live session: saving a look or sending Floor art packs, renaming a preset (snapshot names
+are supported), and importing/exporting Helix `.hlx`/`.hls`/`.hlb` or preset JSON. The TONE3000 flow uses TONE3000's
+page in the system browser rather than an embedded catalogue or audition. The offline demo keeps its in-memory
+library and preset; it does not run the live IR slot scan, Levels or the optimizer/training jobs (a TONE3000
+selection is mirrored into the demo library). The live session's add/replace supports amp, preamp, delay and reverb
+model kinds; other block kinds already in the preset can still be edited, moved or removed.
 
 See the [user manual](docs/guide/manual-en.html#limitations) for the full list and the
-[live workflow](docs/FLOOR-WORKFLOW.md#what-the-live-session-does-not-do) for exactly what the USB session does.
+[live workflow](docs/FLOOR-WORKFLOW.md#what-the-live-session-still-does-not-do) for exactly what the USB session does.
 These limits are documented as current behaviour, not planned features.
 
 ## Requirements
@@ -118,7 +130,7 @@ Tests:
 
 ```bash
 npm test                                # frontend node --test (53 tests)
-.venv/bin/python -m pytest -q           # backend pytest (399 passed, 23 skipped at this checkout)
+.venv/bin/python -m pytest -q           # backend pytest (501 passed, 23 skipped at this checkout)
 ```
 
 On Windows the interpreter is `.venv\Scripts\python.exe`.
@@ -195,7 +207,7 @@ See [frontend/README.md](frontend/README.md) for checkout layout, build details 
 - [macOS guide](docs/README-MACOS.md) and [Windows guide](docs/README-WINDOWS.md).
 - [Floor setup](docs/FLOOR-SETUP.md) and [live Workbench workflow](docs/FLOOR-WORKFLOW.md).
 - [Changes](docs/CHANGES.md), [product vision](docs/PRODUCT-VISION.md) and
-  [optimization/A-B status](docs/OPTIMIZE-AB.md).
+  [optimization and A/B](docs/OPTIMIZE-AB.md).
 - [Frontend guide](frontend/README.md), [upstream lineage](docs/README_UPSTREAM.md) and
   [French runtime notes](docs/NOTES-portable-runtime-fr.md).
 - [AGENTS.md](AGENTS.md) — repository conventions for contributors and coding agents.
@@ -210,6 +222,7 @@ HX Edit Unbound builds on the work of:
 - the converter/port by [Andrei Eronin](https://github.com/andreidevs) and the
   [helix-lt-nam](https://github.com/andreidevs/helix-lt-nam) work;
 - [Neural Amp Modeler](https://github.com/sdatkinson/neural-amp-modeler) by Steven Atkinson.
+- [TonePush](https://github.com/crmne/tonepush) — community notes on the Helix USB User IR and assignment opcodes.
 
 **Line 6**, **Helix**, and **HX Edit** are trademarks of Yamaha Guitar Group. No proprietary Line 6 installers,
 firmware files, or personal API keys are distributed in this repository.

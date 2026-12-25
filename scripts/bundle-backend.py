@@ -43,9 +43,10 @@ BUNDLE_OUTPUT = FRONTEND / "build" / "backend"
 # The Python runtime the app carries (python-build-standalone, installed with uv).
 PYTHON_VERSION = "3.13.7"
 # What workbench_demo.py imports beyond the standard library. pyusb drives the live Workbench over USB.
-RUNTIME_PACKAGES = ("msgpack==1.2.4", "pillow", "pyusb==1.3.1")
+RUNTIME_PACKAGES = ("msgpack==1.2.4", "pillow", "pyusb==1.3.1", "numpy", "sounddevice==0.5.6", "soundfile==0.14.0")
 # The Windows Workbench needs pyusb and the libusb DLL that libusb-package brings with it for the live Workbench over USB.
-WINDOWS_RUNTIME_PACKAGES = ("msgpack==1.2.4", "pillow", "pyusb==1.3.1", "libusb-package==1.0.30.1")
+WINDOWS_RUNTIME_PACKAGES = ("msgpack==1.2.4", "pillow", "pyusb==1.3.1", "numpy", "sounddevice==0.5.6",
+                            "soundfile==0.14.0", "libusb-package==1.0.30.1")
 # The converter tools the app's entry points use.
 CONVERTER_FILES = (
     "LICENSE", "nam2ir.py", "hx_ctl.py", "hx_dfu_reboot.py",

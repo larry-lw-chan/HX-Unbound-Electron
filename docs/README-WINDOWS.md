@@ -1,8 +1,9 @@
 # HX Edit Unbound on Windows
 
 HX Edit Unbound is the same standalone Electron desktop app as on macOS. It carries its own Python backend and
-Windows Python runtime, so a player needs no Python, Node.js, browser or terminal. Line 6 HX Edit 3.82 is needed as a
-**data source** for its local model catalog and (for live USB) its driver; HX Edit is never started or patched.
+Windows Python runtime, so a player needs no Python, Node.js or terminal; the optional TONE3000 selection uses the
+system browser. Line 6 HX Edit 3.82 is needed as a **data source** for its local model catalog and (for live USB) its
+driver; HX Edit is never started or patched.
 
 ## Requirements
 
@@ -40,6 +41,12 @@ you to select the folder (you may select `HX Edit`, its folder, or `res`). The a
   preset, selection and undo state with the Workbench; its **Editor** button returns.
 - The **Tuner** button (Workbench → Tuner, or Ctrl+T) listens to an audio input. Choose the Helix USB audio input in
   the tuner when it is offered.
+- With a live Floor, **Library** reads and writes its 128 User IR slots, installs or previews NAM captures, and keeps
+  the NAM library on this PC. **Bypass and controllers** edits a block's assignments, and **Levels** scans and trims
+  output levels through the recorded guitar or NAM input. The first optimizer/version job offers the training-tools
+  download; **Hear** then plays a loudness-matched original/version pair on this PC.
+- **TONE3000** (the rail button) opens TONE3000's choose-tone page in your browser. After you select a tone, its
+  first compatible A2 model is added to the NAM library. This build does not embed a TONE3000 catalogue or preview.
 
 The full controls, current limitations and data locations are in the [English manual](guide/manual-en.html) or
 [French manual](guide/manual-fr.html). The live-session boundary is in [FLOOR-WORKFLOW.md](FLOOR-WORKFLOW.md).
@@ -72,6 +79,7 @@ Developer-only environment variables:
 | `HX_EDIT_UNBOUND_PYTHON` | Python interpreter used for the backend, tried first |
 | `HX_EDIT_UNBOUND_BACKEND` | Backend folder to run instead of the checkout or packaged backend |
 | `HX_EDIT_UNBOUND_DEVTOOLS=1` | View → Developer Tools and Reload in a packaged build |
+| `HX_EDIT_NAM_TRAIN_PYTHON` | A Python with the training packages (`torch`, Neural Amp Modeler) for optimization/A-B |
 
 ## Where things are kept
 
@@ -80,9 +88,13 @@ Developer-only environment variables:
 | `%APPDATA%\HX Edit Unbound\desktop.json` | The remembered HX Edit `res` folder |
 | `%APPDATA%\HX Edit Unbound\logs\desktop.log` | Startup, backend and fatal-error output |
 | `%LOCALAPPDATA%\HX Edit NAM\tone3000-publishable-key` | The saved TONE3000 Publishable Key, when you save one |
+| `%LOCALAPPDATA%\HX Edit NAM\NAM Library\` | The live session's persistent NAM library (`catalog.json` and the capture files) |
+| `%LOCALAPPDATA%\HX Edit NAM\train-venv\` | The optional Python environment for optimization and A/B |
+| `%LOCALAPPDATA%\HX Edit NAM\workbench\` | Converted payloads, A/B renders and work files |
 
-The current demo capture library, demo captures and demo edits live in memory for the run and are not written to
-disk. A TONE3000 key is the only player file this build saves apart from Electron's own `desktop.json` and log.
+The live NAM library is persistent. The demo's seeded capture library, preset and edits live in memory for the run
+and are not written to disk. A TONE3000 selection is downloaded into the persistent library and mirrored into the
+demo's in-memory copy.
 
 ## Troubleshooting
 
@@ -93,6 +105,8 @@ disk. A TONE3000 key is the only player file this build saves apart from Electro
 | No live session and the banner names `pyusb`/`libusb` | Use the bundled build (it includes `libusb-package`), or rerun `npm install` for a development checkout |
 | The app cannot start: no Python runtime | Rebuild with the bundled runtime, or point `HX_EDIT_UNBOUND_PYTHON` at a Python with `msgpack` and `Pillow` |
 | Save does not appear to work | The top-bar **Save** and Ctrl+S export preset JSON. Use the **Save** control in the **Presets** view in a live session and confirm the flash write |
+| A NAM slot shows the wrong name or "IR" | Let Library read the slots again. Matching is by content id; a capture that is not in the library remains a plain IR |
+| Optimization or Hear reports that the training tools are missing | Accept the one-time download, or set `HX_EDIT_NAM_TRAIN_PYTHON` to a Python that imports `torch` and has `nam` installed |
 | Need the cause of a startup failure | Read the tail of `%APPDATA%\HX Edit Unbound\logs\desktop.log` |
 
 ## Manuals and further reading

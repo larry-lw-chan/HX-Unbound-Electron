@@ -2320,7 +2320,7 @@ const THINGS = {
 };
 // The tools still shown by their old page (library_card.html in the TONE3000 window), which the launcher places over
 // the frame's body (TonePreview.place_over) until each has its own view here.
-const OLD_PAGES = new Set(HX_BOOT.demo ? [] : ['tone']);
+const OLD_PAGES = new Set();
 const levelsIn = v => v.full === 'level' || (!v.full && v.half === 'level');
 // Whether the side list showing is the one Classic+ opened by itself (workbenchSwitchSide); the player's own choice
 // of list makes it theirs.
@@ -2411,7 +2411,7 @@ function drawFrames() {
     if (full === 'look') { shownLook = ''; drawLook(); }
     if (full === 'level') { shownLevels = ''; drawLevels(); }
     if (full === 'library') { shownLib = ''; drawLibrary(); }
-    if (full === 'tone') { const t3 = el('div', 't3v'), web = el('div', 't3web'); web.append(el('div', 'waiting', 'Opening TONE3000\u2026')); t3.append(web, el('aside', 'tray')); $('vbody').replaceChildren(t3); shownTray = ''; drawTray(); }
+    if (full === 'tone') { drawTone(); ask('tone', {do: 'status'}); }
   } else if (half) {
     const thing = THINGS[half], box = $('toolCard'), icon = el('div', 'bigicon'), words = el('div'), row = el('div', 'btnrow');
     icon.innerHTML = RAIL_ICON[thing.icon];
@@ -2546,6 +2546,39 @@ function toolClosed() {
   if (Date.now() - toolAskedAt < 2500) { syncTool(); return; }
   if (was) setView('close', was);
 }
+let toneStatus = null;
+function drawTone() {
+  if (view.full !== 'tone') return;
+  const body = $('vbody'), state = toneStatus || {};
+  const box = el('div', 'tonev');
+  box.style.cssText = 'max-width:760px;margin:8px auto;padding:8px 24px 24px;display:grid;gap:14px;align-content:start';
+  box.append(el('h2', '', 'TONE3000'),
+    el('p', '', 'TONE3000 opens in your browser. Sign in there, choose an A2 tone and the first compatible model is '
+      + 'downloaded into your NAM library. Then open Library to put that capture on the Floor.'));
+  if (state.running) {
+    box.append(el('div', 'waiting', state.text || 'Waiting for your choice on TONE3000…'));
+    const cancel = el('button', 'btn', 'Cancel');
+    cancel.onclick = () => ask('tone', {do: 'cancel'});
+    box.append(cancel);
+  } else {
+    const browse = el('button', 'btn pri', 'Browse TONE3000…');
+    browse.onclick = () => ask('tone', {do: 'choose'});
+    box.append(browse);
+    if (state.error) box.append(el('p', 'note2', state.error));
+    if (state.done && state.identity) {
+      box.append(el('p', 'note2', 'Added to the NAM library: ' + (state.model_name || state.tone_name || state.identity)
+        + (state.model_id ? ' · model ' + state.model_id : '')));
+      const library = el('button', 'btn', 'Open the NAM library');
+      library.onclick = () => setView('open', 'library');
+      box.append(library);
+    } else if (!state.done) {
+      box.append(el('p', 'note2', 'A saved Publishable Key is needed. Use Workbench → TONE3000 Publishable Key… '
+        + 'to add or replace it.'));
+    }
+  }
+  body.replaceChildren(box);
+}
+
 function drawRail() {
   const key = JSON.stringify([view, !!options.level, layout, toolPopped]);
   if (key === shownRail) return;
@@ -2754,6 +2787,9 @@ function settleLook(now) {
 }
 // (the retry that does not wait for a state message)
 const BACK_TIMER = setInterval(() => { if (visible && state) { letLookGo(); if (lookAt === null) settleLook(false); } }, 1000);
+// Background work (Levels scans, library conversions, optimizer jobs, TONE3000 sign-in) queues its messages in the
+// backend. Poll them through the page's normal host; Electron needs no second event channel for that.
+const TOOL_POLL = setInterval(() => { if (visible && host) ask('poll'); }, 500);
 // (a preset of the setlist looked at is being loaded, or the unsaved prompt is open for one: the look is kept)
 let holdLookUntil = 0;
 const HOLD_LOOK_MS = 8000;
@@ -4454,6 +4490,7 @@ function receive(message) {
     if (kept && typeof kept === 'object') { levelPrefs = {...levelPrefs, ...kept, offsets: kept.offsets && typeof kept.offsets === 'object' ? kept.offsets : {}}; shownLevels = ''; drawLevels(); }
     return;
   }
+  else if (message.type === 'tone') { toneStatus = message.tone && typeof message.tone === 'object' ? message.tone : null; if (view.full === 'tone') drawTone(); return; }
   else if (message.type === 'look') { look = message.look && typeof message.look === 'object' ? message.look : null; shownLook = ''; }
   else if (message.type === 'floor') { floorState(message.floor); return; }
   else if (message.type === 'usage') { usage = Array.isArray(message.usage) ? message.usage : []; shownSlots = ''; }

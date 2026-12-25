@@ -2,7 +2,8 @@
 # (src/nam_tools.py installs them into %LOCALAPPDATA%\HX Edit NAM\train-venv). Pinned from the environment the
 # Pedal, Light and Lighter versions were made and checked with on a Floor (2026-11-29, Python 3.11, Windows).
 # Changing this file makes the editor offer the download again (it keeps this file's hash with the tools).
-# torch comes from PyTorch's CPU index: no graphics-card (CUDA) download.
+# torch comes from PyTorch's CPU index: no graphics-card (CUDA) download. These pins were made on Windows;
+# nam_tools.requirements_file() removes the +cpu local suffix for macOS, whose normal wheel is the CPU build.
 --extra-index-url https://download.pytorch.org/whl/cpu
 absl-py==2.5.1
 aiohappyeyeballs==2.7.1

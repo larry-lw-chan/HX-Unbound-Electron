@@ -12,6 +12,7 @@ from pathlib import Path
 
 import focus_view
 import helix_native
+import library_backend
 import workbench
 
 from session_base import SessionBase, _defaults
@@ -121,6 +122,34 @@ class DemoSession(SessionBase):
         self._attach_side_slots()
         self.snapshot_values = self._make_snapshot_values(self.state["blocks"], len(self.state["snapshots"]))
         self._sync_selected()
+        self.tone_backend = library_backend.LibraryBackend(emit=self._tone_emit)
+        self.tone_backend.on_tone_done = self._adopt_tone_capture
+
+    def _tone_emit(self, *messages):
+        """The demo has its own in-memory library; only TONE3000's own status belongs to this page."""
+        keep = [message for message in messages if isinstance(message, dict) and message.get('type') == 'tone']
+        if keep:
+            self.push(*keep)
+
+    def _adopt_tone_capture(self, identity):
+        """Mirror a TONE3000 download into the demo's in-memory library, as the old demo did for imports."""
+        try:
+            entry = (self.tone_backend.library.entries().get(identity) or {})
+            source, _extension = self.tone_backend.library._source(identity, entry)
+            data = source.read_bytes()
+        except (AttributeError, KeyError, OSError, ValueError):
+            return
+        self.demo_nam_bytes[identity] = data
+        self.demo_library_entries[identity] = {
+            'name': entry.get('name') or 'TONE3000 capture',
+            'irName': entry.get('irName') or (entry.get('name') or 'TONE3000')[:20],
+            'gear': entry.get('gear') or 'amp', 'source': entry.get('source') or 'file',
+            'added': entry.get('added'), 'irSlots': [], 'versionSlots': {}, 'versions': {},
+            'defaultVersion': 'original', 'slotState': 'unverified', 'rememberedSlots': [],
+            'pendingSlots': [], 'canTrain': False,
+        }
+        self._attach_side_slots()
+        self.push(*self._library_message())
 
     def _handle(self, request: object) -> list[dict]:
         if not isinstance(request, dict) or not isinstance(request.get("name"), str):
@@ -139,6 +168,15 @@ class DemoSession(SessionBase):
             if isinstance(value, dict) and value.get("do") == "refresh":
                 return [{"type": "floor", "floor": {"demo": True, "packs": [], "choice": None}}]
             return self._notice("Floor art packs are not applied to the hardware in demo mode.")
+        if name == "tone":
+            doing = value.get("do") if isinstance(value, dict) else None
+            if doing == "choose":
+                return self.tone_backend.tone_choose()
+            if doing == "cancel":
+                return self.tone_backend.tone_cancel()
+            return [{"type": "tone", "tone": self.tone_backend.tone.status}]
+        if name == "poll":
+            return self.poll_messages()
         if name not in EDITABLE_ACTIONS:
             if name == "save":
                 return self._notice("Saving is disabled in the offline demo: nothing is written to the Floor.")

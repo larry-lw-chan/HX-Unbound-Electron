@@ -18,6 +18,13 @@ current app relates to the projects around it.
 | [Neural Amp Modeler](https://github.com/sdatkinson/neural-amp-modeler) | The NAM model format and reference implementation | Used through the converter and, for optional training, the Python packages in `requirements-train.txt`. |
 | [hx-stomp-nam-lite](https://github.com/nocaseguy/hx-stomp-nam-lite) | An earlier NAM firmware/editor experiment | Historical reference; the current Floor target uses HX Unbound Floor. |
 
+The live session's User IR operations (list, descriptor, samples, upload, clear, rename) and controller/footswitch
+assignment opcodes follow the community reverse-engineering notes in
+[crmne/tonepush](https://github.com/crmne/tonepush) (its `PROTOCOL.md` and `hx-usb` command reference). The
+`helix_assign.py` codec reads the assignment tables in the preset document, and `ir_wav.py` converts host WAVs to the
+unit's 48 kHz mono samples. These are independent implementations in this repository, not vendored code from that
+project.
+
 ## What is bundled
 
 - `backend/lib/nam2ir.py` packs an A2 Lite NAM model into the WAV payload that the Floor's NAM block reads from a

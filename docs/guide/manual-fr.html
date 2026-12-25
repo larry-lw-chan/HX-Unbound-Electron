@@ -29,7 +29,11 @@
   <li><a href="#save">Annuler, Enregistrer et Recharger</a></li>
   <li><a href="#focus">Vue Focus</a></li>
   <li><a href="#tuner">Accordeur et affichage DSP</a></li>
-  <li><a href="#library">Captures NAM et fichiers (démo hors ligne)</a></li>
+  <li><a href="#library">Captures NAM, versions et les 128 emplacements User IR</a></li>
+  <li><a href="#assignments">Affectations de contrôleurs et de footswitches</a></li>
+  <li><a href="#levels">Levels</a></li>
+  <li><a href="#optimize">Optimisation, versions et A/B</a></li>
+  <li><a href="#tone3000">TONE3000</a></li>
   <li><a href="#files">Données conservées par l'application</a></li>
   <li><a href="#menus">Menus, raccourcis et variables d'environnement</a></li>
   <li><a href="#troubleshooting">Dépannage</a></li>
@@ -73,7 +77,8 @@ session Electron. Ils sont listés dans <a href="#limitations">Limites actuelles
 <tr><td>Facultatif</td><td>Un compte TONE3000 et sa clé publique (<code>t3k_pub_…</code>) si vous voulez en enregistrer une</td></tr>
 </table>
 
-<p>Une application empaquetée n'a besoin ni de Python, ni de Node.js, ni d'un navigateur, ni d'un terminal. L'installeur
+<p>Une application empaquetée n'a besoin ni de Python, ni de Node.js, ni d'un terminal ; la sélection TONE3000
+facultative utilise le navigateur du système. L'installeur
 contient son propre runtime Python 3.13 et le backend. Le matériel est facultatif pour le développement et pour la
 démo ; les suites de tests n'ont besoin d'aucun appareil.</p>
 
@@ -170,7 +175,7 @@ carte ne bascule pas vers lui.</p>
 
 <p>Les outils de la barre sont <strong>Presets</strong>, <strong>Captures</strong>, <strong>IRs</strong>,
 <strong>TONE3000</strong>, <strong>Floor look</strong> et <strong>Library</strong>. Leur disponibilité dépend de la
-session et est décrite ci-dessous ; la navigation TONE3000 n'est pas branchée dans cette version. Utilisez
+session et est décrite ci-dessous ; TONE3000 ouvre la page de choix du site dans votre navigateur. Utilisez
 <strong>Échap</strong> pour fermer une vue, un sélecteur ou une boîte de dialogue.</p>
 
 <h2 id="editing">7. Modifier la chaîne de signal</h2>
@@ -284,48 +289,108 @@ combinaison tient.</p>
 <section>
 <h2 class="part" id="part-d">Partie D. Bibliothèques, fichiers et référence</h2>
 
-<h2 id="library">12. Captures NAM et fichiers (démo hors ligne)</h2>
-<p>La session directe actuelle ne lit ni n'écrit les emplacements NAM/IR du Floor. La session de démonstration possède
-une bibliothèque de captures locale et temporaire, utile pour apprendre l'interface et convertir un fichier :</p>
+<h2 id="library">12. Captures NAM, versions et les 128 emplacements User IR</h2>
+<p>La session directe conserve sur ce PC une bibliothèque NAM persistante et lit les 128 emplacements User IR du Floor
+par USB. Sur Windows, la bibliothèque se trouve dans <code>%LOCALAPPDATA%\HX Edit NAM\NAM Library</code> ; sur macOS,
+dans <code>~/Library/Application Support/HX Edit NAM/NAM Library</code>. Elle contient les fichiers de capture et un
+<code>catalog.json</code>.</p>
+
+<h3>Importer et modifier des captures</h3>
 <ul>
-  <li>Elle démarre avec quelques captures d'exemple et deux emplacements IR d'exemple.</li>
   <li><strong>File → Import NAM Captures…</strong> (ou <strong>Import a Folder…</strong>) ajoute des fichiers
-      <code>.nam</code> à la bibliothèque de démo pour cette session. La bibliothèque affiche les noms, le type
-      d'équipement, l'instrument, une image et l'emplacement de la capture.</li>
-  <li>Un <code>.nam</code> importé est converti en charge utile WAV A2 Lite quand le convertisseur embarqué sait
-      traiter le modèle. Sinon, l'application l'ajoute à la bibliothèque en mémoire et explique pourquoi. Rien n'est
-      écrit sur le Floor.</li>
-  <li>La bibliothèque permet de changer le type d'équipement, l'instrument et l'image d'une capture, et de placer une
-      capture sur un bloc NAM de la chaîne de démo. « Preview » sélectionne la capture visuellement ; la démo n'a pas
-      de connexion audio.</li>
-  <li>Les modifications de bibliothèque, les fichiers importés et les modifications de démo disparaissent à la fin de
-      la session. Cette version ne les enregistre pas dans le dossier de bibliothèque NAM du joueur.</li>
+      <code>.nam</code>. La bibliothèque affiche le nom, le type d'équipement, l'instrument, l'image, la source et les
+      emplacements de la capture. Vous pouvez modifier le type d'équipement, l'instrument et l'image, exporter le
+      fichier <code>.nam</code> et supprimer une capture de ce PC.</li>
+  <li>Le convertisseur embarqué produit la charge utile A2 Lite d'un <code>.nam</code>. Une capture que le
+      convertisseur ne traite pas reste dans la bibliothèque et l'application en explique la raison. La conversion
+      n'écrit rien sur le Floor.</li>
+  <li>Les emplacements sont associés aux captures par identifiant de contenu, pas par le nom affiché. Un emplacement
+      contenant un IR simple absent de la bibliothèque NAM apparaît comme un IR, pas comme une capture.</li>
+  <li>La démo hors ligne garde sa propre bibliothèque d'exemples en mémoire. Les fichiers importés et les modifications
+      y disparaissent à la fin de la session. Ses emplacements IR sont simulés.</li>
 </ul>
 
-<p>Le menu <strong>File</strong> peut aussi importer un conteneur Helix (<code>.hlx</code>, <code>.hls</code>,
-<code>.hlb</code>) et le JSON de preset de l'application. La démo charge une lecture prudente en mémoire et peut
-exporter le JSON du preset chargé, une setlist/bundle Helix ou une capture en <code>.nam</code>. Les conteneurs natifs
-servent à lire/écrire et ne garantissent pas que chaque fonction Helix soit conservée ; gardez une copie d'origine avant
-d'écraser un preset. Ces commandes de fichiers appartiennent à la démo hors ligne ; une session directe n'écrit pas la
-bibliothèque du PC et n'exporte pas de preset dans cette version.</p>
+<h3>Placer une capture sur le Floor</h3>
+<p>Sélectionnez un bloc ampli ou préampli dans la chaîne (l'application le passera au moteur NAM), ouvrez
+<strong>Library</strong> et choisissez <strong>Put on Floor</strong> pour une capture ou une version. L'application
+envoie la paire A2 Lite de la capture dans le premier emplacement User IR libre de 1 à 127 (ou réutilise son
+emplacement déjà vérifié) puis règle le moteur NAM et l'emplacement du bloc. Pedal, Light 16 et Light 14 utilisent
+leurs propres modèles de bloc et emplacements ; le firmware connecté doit déclarer ces blocs.</p>
 
-<p>Les règles de l'ancien flux HX Edit — vérification des emplacements en direct, emplacement d'aperçu 128, installation
-définitive et protection contre l'effacement — ne sont pas actives dans la session directe Electron. Ne supposez pas que
-l'application a lu ou modifié un emplacement parce qu'une capture est visible dans la bibliothèque de démo.</p>
+<p><strong>Preview</strong> envoie une capture dans l'emplacement 128 et la place sur le bloc NAM sélectionné.
+<strong>End preview</strong> (ou la fermeture de la bibliothèque) remet l'emplacement précédent du bloc et vide
+l'emplacement 128. Si l'emplacement 128 contient autre chose qu'un aperçu de cette application, elle demande avant de
+le remplacer.</p>
 
-<h2 id="files">13. Données conservées par l'application</h2>
+<p>Dans l'onglet <strong>Floor slots</strong> de la bibliothèque, <strong>Clear</strong> vide un emplacement après
+confirmation ; un emplacement encore utilisé par le preset chargé est refusé. Un emplacement vidé ne revient pas avec
+Annuler, mais la capture reste dans la bibliothèque et peut y être replacée. L'onglet liste aussi les IR simples et
+les versions dont aucun preset ouvert n'utilise l'emplacement. L'application retient ce qu'elle a lu sur cette
+connexion ; un nom n'est jamais considéré comme une preuve du contenu de l'emplacement.</p>
+
+<p>Les commandes du menu <strong>File</strong> pour les conteneurs Helix (<code>.hlx</code>, <code>.hls</code>,
+<code>.hlb</code>) et le JSON de preset restent dans la démo hors ligne. La session directe n'importe ni n'exporte
+actuellement ces fichiers et ne renomme pas le preset.</p>
+
+<h2 id="assignments">13. Affectations de contrôleurs et de footswitches</h2>
+<p>Sélectionnez un bloc de la chaîne et ouvrez <strong>Bypass and controllers</strong>. La page lit la table
+d'affectations du preset et les réglages des footswitches de l'appareil. Pour chaque contrôle, vous pouvez choisir un
+contrôleur (pédale d'expression, Variax, footswitch, MIDI CC, Snapshots), régler sa plage et, pour MIDI, son numéro de
+CC. Pour le bypass du bloc, vous pouvez choisir un footswitch, le mode latching ou momentary, une étiquette et une
+couleur de LED, ainsi qu'un CC MIDI In séparé. Ces changements sont des modifications du tampon d'édition ; enregistrez
+le preset séparément. Un choix invalide ou indisponible est refusé avec un message.</p>
+
+<h2 id="levels">14. Levels</h2>
+<p>Ouvrez <strong>Levels</strong> avec un Floor connecté en direct. Enregistrez une prise de guitare (ou utilisez le
+fichier d'entrée de NAM), choisissez les presets et snapshots puis <strong>Scan</strong>. L'application route
+temporairement chaque vraie entrée vers USB 7/8 et la sortie A finale vers USB 1/2, mesure chaque snapshot par l'audio
+USB, puis remet le routage et le snapshot d'origine. Le scan n'enregistre aucun preset.</p>
+<p>Vérifiez les valeurs mesurées en LUFS ou en crête et la cible, puis <strong>Apply</strong>. Apply écrit le Level des
+blocs de sortie finaux pour chaque snapshot. Une modification d'un seul preset reste dans le tampon d'édition ; pour
+plusieurs presets, ils sont enregistrés après la confirmation affichée par la page. <strong>Undo</strong> remet les
+valeurs précédentes (et les enregistre de nouveau si Apply les avait enregistrées). Un preset dont la lane B a sa
+propre sortie est refusé, car la sortie A seule ne mesurerait pas le signal final. Levels n'est pas disponible dans la
+démo hors ligne.</p>
+
+<h2 id="optimize">15. Optimisation, versions et A/B</h2>
+<p>Le panneau des versions de la bibliothèque peut fabriquer une version <strong>Pedal</strong> (pour une capture dont
+le type d'équipement est une pédale), <strong>Light 16</strong> (16 couches sur 23) ou <strong>Light 14</strong>
+(14 couches) à partir du <code>.nam</code> original. La première tâche propose le téléchargement unique des outils
+d'entraînement (scripts d'aide, Python d'entraînement avec PyTorch et Neural Amp Modeler ; environ 1,4 Go installés).
+Les tâches tournent en arrière-plan ; <strong>Cancel</strong> arrête le processus enfant. Une version reste à côté de
+son original, qui n'est jamais écrasé.</p>
+<p><strong>Hear</strong> rend une paire original/version à niveau égalisé et joue l'original puis la version sur ce PC.
+Elle utilise la dernière guitare enregistrée dans Levels, ou le fichier d'entrée de NAM. L'erreur d'ajustement affichée
+pour une version est une mesure d'ajustement, pas une garantie de rendu sonore. Les blocs Pedal/Light nécessitent
+toujours un firmware qui les déclare ; l'A/B à travers l'ampli et le cab du Floor n'est pas intégré.</p>
+
+<h2 id="tone3000">16. TONE3000</h2>
+<p>Ouvrez la vue <strong>TONE3000</strong> et choisissez <strong>Browse TONE3000…</strong>. L'application ouvre la page
+de choix de tone de TONE3000 dans votre navigateur par défaut. Connectez-vous-y et choisissez un tone. L'application
+télécharge ensuite le premier modèle A2 compatible dans la bibliothèque NAM ; la vue TONE3000 et la bibliothèque
+l'affichent par son nom. Utilisez <strong>Library → Put on Floor</strong> pour le placer sur le bloc sélectionné. La clé
+publique doit être enregistrée par <strong>Workbench → TONE3000 Publishable Key…</strong> (elle commence par
+<code>t3k_pub_</code>) ; c'est l'identifiant client OAuth. Cette version n'intègre pas le catalogue TONE3000 et ne
+prévisualise pas l'audio du site.</p>
+
+<h2 id="files">17. Données conservées par l'application</h2>
 <table>
 <tr><th>Élément</th><th>macOS</th><th>Windows</th></tr>
 <tr><td>Réglages de l'application, dossier de catalogue HX Edit mémorisé</td><td><code>~/Library/Application Support/HX Edit Unbound/desktop.json</code></td><td><code>%APPDATA%\HX Edit Unbound\desktop.json</code></td></tr>
 <tr><td>Journal du démarrage/backend</td><td><code>~/Library/Application Support/HX Edit Unbound/logs/desktop.log</code></td><td><code>%APPDATA%\HX Edit Unbound\logs\desktop.log</code></td></tr>
 <tr><td>Clé publique TONE3000</td><td><code>~/Library/Application Support/HX Edit NAM/tone3000-publishable-key</code></td><td><code>%LOCALAPPDATA%\HX Edit NAM\tone3000-publishable-key</code></td></tr>
+<tr><td>Bibliothèque NAM persistante (session directe)</td><td><code>~/Library/Application Support/HX Edit NAM/NAM Library/</code></td><td><code>%LOCALAPPDATA%\HX Edit NAM\NAM Library\</code></td></tr>
+<tr><td>Environnement Python facultatif pour l'optimisation</td><td><code>~/Library/Application Support/HX Edit NAM/train-venv/</code></td><td><code>%LOCALAPPDATA%\HX Edit NAM\train-venv\</code></td></tr>
+<tr><td>Charges utiles converties, rendus A/B et fichiers de travail</td><td><code>~/Library/Application Support/HX Edit NAM/workbench/</code></td><td><code>%LOCALAPPDATA%\HX Edit NAM\workbench\</code></td></tr>
 </table>
 
-<p>Seuls le choix du catalogue, le journal et la clé (si vous en enregistrez une) sont écrits par la version actuelle.
-La bibliothèque et les modifications de démo sont en mémoire. L'application n'écrit actuellement ni
-<code>settings.json</code>, ni catalogue de captures persistant, ni bibliothèque persistante pour la démo.</p>
+<p>La bibliothèque NAM de la session directe est persistante, comme le Python d'entraînement facultatif et le cache
+des charges utiles converties. La bibliothèque d'exemples, le preset et les modifications de la démo hors ligne sont
+en mémoire pour la session ; un téléchargement TONE3000 est écrit dans la bibliothèque persistante et recopié dans la
+copie de la démo. L'application n'écrit pas encore de <code>settings.json</code> général ; les choix du Workbench comme
+les préférences de Levels et la disposition sont des réglages de session.</p>
 
-<h2 id="menus">14. Menus, raccourcis et variables d'environnement</h2>
+<h2 id="menus">18. Menus, raccourcis et variables d'environnement</h2>
 <table>
 <tr><th>Menu</th><th>Entrées</th></tr>
 <tr><td>File</td><td>Import NAM Captures…, Import a Folder of NAM Captures…, Open Helix File (HLX, HLS, HLB)…, Import
@@ -350,9 +415,10 @@ champs de texte, pas sur l'historique du preset.</p>
 <tr><td><code>HX_EDIT_UNBOUND_PYTHON</code></td><td>Interpréteur Python du backend ; essayé en premier</td></tr>
 <tr><td><code>HX_EDIT_UNBOUND_BACKEND</code></td><td>Dossier du backend à utiliser à la place de celui du dépôt ou du paquet</td></tr>
 <tr><td><code>HX_EDIT_UNBOUND_DEVTOOLS=1</code></td><td>View → Developer Tools et Reload dans un build empaqueté</td></tr>
+<tr><td><code>HX_EDIT_NAM_TRAIN_PYTHON</code></td><td>Un Python avec les paquets d'entraînement pour l'optimisation et l'A/B</td></tr>
 </table>
 
-<h2 id="troubleshooting">15. Dépannage</h2>
+<h2 id="troubleshooting">19. Dépannage</h2>
 <h3>L'application demande HX Edit à chaque lancement</h3>
 <p>Le dossier choisi n'est pas reconnu. Vérifiez qu'il contient <code>HelixModelDefs.bin</code>,
 <code>HX_ModelCatalog.bin</code> et <code>HelixControls.json</code>, puis choisissez-le de nouveau. Pour une session,
@@ -382,30 +448,39 @@ dit.</p>
 <p>Enregistrer exige une session directe. En démo il est refusé par conception. En session directe, vérifiez que le
 bandeau nomme l'appareil et que vous confirmez la boîte d'écriture flash.</p>
 
-<h2 id="limitations">16. Limites actuelles</h2>
-<p>Les éléments suivants ne sont pas disponibles depuis la session Electron actuelle, même si un ancien bouton ou
-module existe encore :</p>
+<h3>L'optimisation ou Hear signale des outils d'entraînement manquants</h3>
+<p>Acceptez le téléchargement unique, ou définissez <code>HX_EDIT_NAM_TRAIN_PYTHON</code> sur un Python qui importe
+<code>torch</code> et possède le paquet <code>nam</code>. Les outils sont un téléchargement facultatif, pas une partie
+de l'application de base.</p>
+
+<h3>Un emplacement NAM affiche un autre nom ou un IR</h3>
+<p>Faites relire les emplacements par Library. Un emplacement est associé à une capture par identifiant de contenu ;
+une capture absente de la bibliothèque de ce PC est affichée comme un IR simple.</p>
+
+<h2 id="limitations">20. Limites actuelles</h2>
+<p>Les éléments suivants ne sont toujours pas disponibles depuis la session Electron actuelle :</p>
 <ul>
-  <li>Un navigateur TONE3000, la prévisualisation, le téléchargement ou l'installation. Seule la clé publique peut être
-      enregistrée ou supprimée.</li>
-  <li>Les presets de niveau (mesure, application, annulation, enregistrement de la guitare).</li>
-  <li>L'optimisation de captures, les versions légères, le téléchargement des outils d'entraînement et l'écoute A/B.</li>
-  <li>La lecture/écriture des captures NAM ou des emplacements IR sur un Floor en direct. La bibliothèque de démo est
-      seulement en mémoire et sans audio.</li>
-  <li>L'affectation des contrôleurs et des footswitches en session directe.</li>
   <li>L'envoi d'apparences/packs d'illustrations au Floor ou l'enregistrement d'un fichier d'apparence.</li>
   <li>Renommer un preset sur l'appareil, changer la setlist affichée en direct et exporter un preset depuis une
       session directe.</li>
+  <li>Importer un conteneur Helix <code>.hlx</code>/<code>.hls</code>/<code>.hlb</code> ou un JSON de preset, et
+      exporter un preset natif/JSON, en session directe. Ces commandes restent dans la démo hors ligne.</li>
+  <li>Un catalogue TONE3000 intégré ou une prévisualisation audio. La vue TONE3000 ouvre la page de choix du site dans
+      le navigateur système et télécharge le premier modèle A2 compatible.</li>
+  <li>Le scan des IR, Levels et les tâches d'optimisation/entraînement dans la démo hors ligne. Ses emplacements sont
+      simulés et sa bibliothèque est en mémoire.</li>
   <li>Conserver entre deux lancements les modifications de la bibliothèque de démo, le choix de disposition ou un
       dossier de réglages.</li>
   <li>Un bouton Enregistrer de la barre supérieure qui effectue l'enregistrement flash : dans cette version il exporte
       le preset en JSON. Utilisez la commande Save de la vue Presets pour l'enregistrement flash confirmé.</li>
 </ul>
 <p>En direct, l'ajout/remplacement de modèle se limite aux types ampli, préampli, délai et réverbération. La session
-directe ne garantit pas que chaque type de bloc puisse être inséré sur chaque firmware. HX Edit et HX Edit Unbound ne
-peuvent pas utiliser la liaison USB en même temps.</p>
+directe ne garantit pas que chaque type de bloc puisse être inséré sur chaque firmware. Les versions Pedal/Light
+nécessitent un firmware qui déclare ces blocs. HX Edit et HX Edit Unbound ne peuvent pas utiliser la liaison USB en
+même temps. Les commandes IR/affectations et Levels ont des tests hors ligne, mais doivent encore être validées sur un
+Floor physique.</p>
 
-<h2 id="build">17. Compiler et tester l'application</h2>
+<h2 id="build">21. Compiler et tester l'application</h2>
 <p>Depuis la racine du dépôt, avec Node.js 22 ou plus récent, npm, <code>uv</code> et les outils de compilation de la
 plateforme :</p>
 <pre>npm install
@@ -417,10 +492,10 @@ python scripts/build-windows.py      # sous Windows x64</pre>
 <p>La compilation embarque le runtime Python et le backend, puis electron-builder écrit l'installeur. Pousser un tag
 <code>v*</code> lance les workflows macOS et Windows et publie le <code>.dmg</code> et le <code>.exe</code> dans la GitHub
 Release. La suite Python est configurée pour <code>backend/tests</code> ; le frontend utilise <code>node --test</code>.
-Sur ce dépôt, les suites annoncent 399 réussites / 23 ignorés (Python) et 53 réussites (frontend) sur le Mac de
+Sur ce dépôt, les suites annoncent 501 réussites / 23 ignorés (Python) et 53 réussites (frontend) sur le Mac de
 développement.</p>
 
-<h2 id="credits">18. Crédits et mentions légales</h2>
+<h2 id="credits">22. Crédits et mentions légales</h2>
 <p>HX Edit Unbound s'appuie sur les travaux de la communauté HX Unbound, des projets HX Edit Unbound et HX Unbound Floor
 de Suddl3, d'Andrei Eronin et helix-lt-nam, de hx-stomp-nam-lite de nocaseguy, et de Neural Amp Modeler de Steven
 Atkinson et ses contributeurs.</p>
