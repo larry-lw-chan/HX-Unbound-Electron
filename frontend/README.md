@@ -143,7 +143,7 @@ cd .. && .venv/bin/python -m pytest -q       # backend API, catalog, sessions, a
 The smoke test starts `workbench_demo.py` and speaks to it over HTTP; it is skipped when this machine has no Python
 with `msgpack`/`Pillow` or no HX Edit 3.82 `res` folder.
 
-At this checkout the suites report 58 Node tests passing and 522 Python tests passed with 23 skipped on the
+At this checkout the suites report 62 Node tests passing and 522 Python tests passed with 23 skipped on the
 development Mac. Pushing a `v*` tag runs `.github/workflows/release.yml`, which calls the macOS and Windows build
 workflows and publishes the `.dmg` and `.exe` on the GitHub Release. The two build workflows can also be run by hand
 from the Actions tab.
@@ -210,7 +210,9 @@ Workbench over USB uses the `libusb-package` DLL bundled beside the app.
 ## Where things are kept
 
 * `~/Library/Application Support/HX Edit Unbound/` — the app's own `desktop.json` (saved `res` folder) and
-  `logs/desktop.log` (backend output, startup details). `%APPDATA%\HX Edit Unbound\` on Windows.
+  `logs/desktop.log` (backend output, startup details). `%APPDATA%\HX Edit Unbound\` on Windows. `src/main.js`
+  writes through `src/desktop-log.js`: the file record is written first, and terminal mirroring stops quietly if the
+  launching terminal's stdout pipe has closed.
 * `~/Library/Application Support/HX Edit NAM/` — the Python side's data folder: the saved TONE3000 Publishable Key,
   `NAM Library/` (`catalog.json` and captures), `train-venv/` for the optional optimizer tools, and the Workbench's
   converted payload/renders cache. `%LOCALAPPDATA%\HX Edit NAM\` on Windows. `src/main.js` passes this folder

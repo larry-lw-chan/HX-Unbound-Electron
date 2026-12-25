@@ -10,6 +10,7 @@ const { app, BrowserWindow, Menu, dialog, ipcMain, nativeImage, net, protocol, s
 
 const { APP_HOST, APP_ORIGIN, APP_SCHEME, createAppProtocol } = require('./app-protocol');
 const { Backend } = require('./backend');
+const { createDesktopLog } = require('./desktop-log');
 const { createLibrary, notice } = require('./library');
 const live = require('./live');
 const { buildTemplate } = require('./menu');
@@ -71,15 +72,11 @@ function logPath() {
   return path.join(app.getPath('userData'), 'logs', 'desktop.log');
 }
 
+let writeDesktopLog = null;
+
 function log(line) {
-  const text = `[${new Date().toISOString()}] ${line}`;
-  console.log(text);
-  try {
-    fs.mkdirSync(path.dirname(logPath()), { recursive: true });
-    fs.appendFileSync(logPath(), `${text}\n`);
-  } catch (error) {
-    /* logging must never stop the app */
-  }
+  if (!writeDesktopLog) writeDesktopLog = createDesktopLog({ file: logPath() });
+  writeDesktopLog(line);
 }
 
 // ---- the Workbench backend (workbench_demo.py) ----------------------------------------------------------------

@@ -146,7 +146,7 @@ is a Floor with HX Unbound Floor firmware.
 Tests:
 
 ```bash
-npm test                                # frontend node --test (58 tests)
+npm test                                # frontend node --test (62 tests)
 .venv/bin/python -m pytest -q           # backend pytest (522 passed, 23 skipped at this checkout)
 ```
 

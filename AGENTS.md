@@ -128,7 +128,7 @@ From the repository root, `npm install` installs both halves' dependencies: the 
 ```bash
 # one suite, no module-name clashes (pyproject.toml pins testpaths): 522 passed, 23 skipped on this Mac
 .venv/bin/python -m pytest -q --tb=no
-cd frontend && npm test                    # node --test: 58 pass
+cd frontend && npm test                    # node --test: 62 pass
 cd frontend && npm run build                # Vite: React 19 renderer -> frontend/build/renderer
 .venv/bin/python backend/src/workbench_demo.py --port 8765    # Electron backend; prints the ready line, serves the API only
 HX_EDIT_RES="/Applications/Line6/HX Edit.app/Contents/Resources" .venv/bin/python -m pytest \

@@ -3,6 +3,17 @@
 This changelog describes the behaviour of the Electron desktop app in this repository. Earlier releases were
 script-based macOS/Windows launchers; those are retired and their old manuals are no longer shipped.
 
+## Desktop log survives a closed terminal
+
+- The desktop logger mirrored each line to the terminal with `console.log` before writing `logs/desktop.log`. If the
+  terminal or script that launched Electron had gone away, its stdout pipe was closed; the next log line threw an
+  unhandled `EPIPE` and Electron showed an Uncaught Exception dialog. Because the terminal write came first, that
+  line was also missing from the file. This could surface around the Floor Send handover and relaunch.
+- `src/desktop-log.js` now writes the file record first and mirrors it to stdout only as a best-effort extra. A
+  terminal stream error stops mirroring without throwing, and later log lines still reach the file.
+- Node tests cover a healthy terminal stream, a pipe that fails with EPIPE, a synchronous stream error, and a child
+  process whose stdout pipe is closed by its parent. The frontend suite is now 62 tests.
+
 ## React 19 renderer
 
 - The two Electron renderer pages now use React 19.3.1 (`createRoot` + `flushSync`) and Vite 8. The Workbench is split
