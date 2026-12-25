@@ -146,7 +146,7 @@ Tests:
 
 ```bash
 npm test                                # frontend node --test (53 tests)
-.venv/bin/python -m pytest -q           # backend pytest (519 passed, 23 skipped at this checkout)
+.venv/bin/python -m pytest -q           # backend pytest (520 passed, 23 skipped at this checkout)
 ```
 
 On Windows the interpreter is `.venv\Scripts\python.exe`.

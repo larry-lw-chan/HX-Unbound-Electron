@@ -121,7 +121,7 @@ cd .. && .venv/bin/python -m pytest -q       # backend API, catalog, sessions, a
 The smoke test starts `workbench_demo.py` and speaks to it over HTTP; it is skipped when this machine has no Python
 with `msgpack`/`Pillow` or no HX Edit 3.82 `res` folder.
 
-At this checkout the suites report 53 Node tests passing and 519 Python tests passed with 23 skipped on the
+At this checkout the suites report 53 Node tests passing and 520 Python tests passed with 23 skipped on the
 development Mac. Pushing a `v*` tag runs `.github/workflows/release.yml`, which calls the macOS and Windows build
 workflows and publishes the `.dmg` and `.exe` on the GitHub Release. The two build workflows can also be run by hand
 from the Actions tab.

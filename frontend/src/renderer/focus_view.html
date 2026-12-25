@@ -130,7 +130,9 @@ const cut = new Map();                                    // url -> Promise<{can
 function picture(url) {
   if (!cut.has(url)) cut.set(url, new Promise(resolve => {
     const img = new Image();
-    img.crossOrigin = 'anonymous';
+    // Electron serves these files same-origin under hxapp://app/. Setting crossOrigin makes Chromium request them
+    // in CORS mode, which this custom protocol's response does not satisfy, so the picture errors out. Without it,
+    // the same-origin image draws on the canvas and its pixels can still be read for the outline cut.
     img.onload = () => {
       const w = img.naturalWidth, h = img.naturalHeight, canvas = document.createElement('canvas');
       canvas.width = w; canvas.height = h;

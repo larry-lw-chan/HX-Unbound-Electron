@@ -3,6 +3,14 @@
 This changelog describes the behaviour of the Electron desktop app in this repository. Earlier releases were
 script-based macOS/Windows launchers; those are retired and their old manuals are no longer shipped.
 
+## Focus View block picture
+
+- Focus View's large block canvas was blank after the move to Electron's `hxapp://` renderer, while the chain-strip
+  thumbnail still showed. The picture loader set `crossOrigin = 'anonymous'`, asking Electron's custom protocol for a
+  CORS response it does not provide; the image errored, the canvas stayed 1 x 1 and the gear was hidden. The pictures
+  are served same-origin under `/assets/`, so they now load directly and their pixels remain readable for the
+  transparent outline cut. The Floor preview's block picture uses the same canvas and is fixed too.
+
 ## NAM converter folder and bundled HX Unbound Floor tools
 
 - The nine bundled NAM converter files (`nam2ir.py`, `hx_ctl.py`, `hx_dfu_reboot.py`, `nam_lite.py`, `nam_pack.py`,

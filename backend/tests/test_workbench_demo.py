@@ -202,6 +202,13 @@ class DemoStateTests(unittest.TestCase):
             self.assertEqual(json.loads(urllib.request.urlopen(request, timeout=5).read()),
                              [{"type": "demoNavigate", "href": "/focus"}])
 
+    def test_focus_view_loads_its_same_origin_block_pictures_without_cors_mode(self):
+        # (Electron serves /assets/ from hxapp://app itself. A crossOrigin image asks the custom protocol for a CORS
+        # response, which it does not give: the large block canvas then stays blank and has no geometry to place.)
+        source = (UI / "focus_view.html").read_text(encoding="utf-8")
+        self.assertIn("function picture(url)", source)
+        self.assertNotIn("img.crossOrigin", source)
+
     def test_only_local_focus_asset_urls_are_rewritten(self):
         found = workbench_demo.localize_asset_urls({"picture": "https://models.focus.example/amp.png",
                                                     "other": "https://example.com/image.png"})
