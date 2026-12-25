@@ -7,18 +7,11 @@ import sys
 import threading
 from pathlib import Path
 
-import focus_view
-import helix_native
-import ui_assets
-import workbench
-
 from demo_session import (ASSET_URL, EDITABLE_ACTIONS, HOST_TO_ASSET, IR_BLOCK, JOIN_MODEL, PRESET_FORMAT, ROOT,
-                          SPLIT_MODELS, UI, DemoSession, _defaults, _model_for, demo_state,
+                          SPLIT_MODELS, DemoSession, _defaults, _model_for, demo_state,
                           find_resources, localize_asset_urls)
 from http_server import DemoHandler, DemoServer, make_catalog
 from session_base import _MemoryLibrary
-from workbench_page import (_LIVE_BANNER_JS, _DEMO_HELPERS_JS, _DEMO_TONE_STYLE, _LIVE_BANNER_STYLE,
-                            _embedded_script, embedded_focus_page, embedded_page, live_focus_page, live_page)
 
 
 def create_server(resources: Path, port: int = 0, *, live: bool = False) -> DemoServer:
@@ -66,7 +59,8 @@ def main(argv: list[str] | None = None) -> int:
     except (OSError, ValueError, KeyError) as error:
         parser.error(f"could not build the local demo catalog: {error}")
     url = f"http://127.0.0.1:{server.server_address[1]}/"
-    print(READY_PREFIX + json.dumps({"url": url, "port": server.server_address[1]}), flush=True)
+    print(READY_PREFIX + json.dumps({"url": url, "port": server.server_address[1],
+                                     "boot": server.boot_config()}), flush=True)
     if args.live and server.live_error:
         print(f"live session unavailable: {server.live_error}", file=sys.stderr, flush=True)
     threading.Thread(target=_stop_when_stdin_closes, args=(server,), daemon=True).start()

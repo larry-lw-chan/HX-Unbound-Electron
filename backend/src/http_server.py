@@ -13,14 +13,9 @@ from urllib.parse import parse_qs, unquote, urlparse
 
 import focus_view
 import helix_native
-import ui_assets
 import workbench
 
 from demo_session import DemoSession, localize_asset_urls
-from workbench_page import embedded_focus_page, embedded_page, live_focus_page, live_page
-
-ROOT = Path(__file__).resolve().parent
-UI = ui_assets.UI                              # the pages, their scripts and pictures (frontend/ui; ui/ in the bundle)
 
 
 class DemoServer(ThreadingHTTPServer):
@@ -45,8 +40,8 @@ class DemoServer(ThreadingHTTPServer):
         return {"live": False, "error": self.live_error or "no Helix answered on USB"}
 
     def boot_config(self) -> dict:
-        """How the page should present its session. The Workbench reads this before its own script starts instead of
-        the server rewriting the page's words to match the mode."""
+        """How the page should present its session. Electron reads this at /api/config and serves it as the renderer's
+        generated /api/boot.js instead of Python rewriting the page's words."""
         return {"demo": not self.live, "live": self.live}
 
 
@@ -55,25 +50,10 @@ class DemoHandler(BaseHTTPRequestHandler):
 
     def do_GET(self):
         path = urlparse(self.path).path
-        if path in ("/", "/workbench.html"):
-            source = (UI / "workbench.html").read_text(encoding="utf-8")
-            if self.server.live:
-                page = live_page(source)
-            else:
-                page = embedded_page(source)
-            self._send(200, page.encode("utf-8"), "text/html; charset=utf-8")
-        elif path in ("/focus", "/focus_view.html"):
-            source = (UI / "focus_view.html").read_text(encoding="utf-8")
-            if self.server.live:
-                page = live_focus_page(source)
-            else:
-                page = embedded_focus_page(source)
-            self._send(200, page.encode("utf-8"), "text/html; charset=utf-8")
-        elif path == "/api/boot":
+        if path == "/api/boot":
             self._json(200, self.server.session.boot_messages())
-        elif path == "/api/boot.js":
-            config = "window.__HX_BOOT__ = " + json.dumps(self.server.boot_config(), separators=(",", ":")) + ";\n"
-            self._send(200, config.encode("utf-8"), "text/javascript; charset=utf-8")
+        elif path == "/api/config":
+            self._json(200, self.server.boot_config())
         elif path == "/api/live":
             self._json(200, self.server.live_status())
         elif path == "/api/preset":
@@ -98,7 +78,7 @@ class DemoHandler(BaseHTTPRequestHandler):
         elif path.startswith("/assets/"):
             self._asset(path)
         else:
-            self._static(path)
+            self._send(404, b"Not found", "text/plain; charset=utf-8")
 
     def _read_body(self, limit: int) -> bytes:
         length = int(self.headers.get("Content-Length", "0"))
@@ -157,9 +137,6 @@ class DemoHandler(BaseHTTPRequestHandler):
         folder = self.server.asset_folders.get(parts[2])
         self._serve_file(folder, parts[3])
 
-    def _static(self, url_path: str):
-        self._serve_file(UI, url_path.lstrip("/"))
-
     def _serve_file(self, folder: Path | None, relative: str):
         if folder is None:
             self._send(404, b"Not found", "text/plain; charset=utf-8")
@@ -190,7 +167,6 @@ class DemoHandler(BaseHTTPRequestHandler):
         if attachment:
             filename = re.sub(r"[^A-Za-z0-9._ -]", "_", Path(attachment).name)
             self.send_header("Content-Disposition", f'attachment; filename="{filename}"')
-        self.send_header("Content-Security-Policy", "default-src 'self' data:; connect-src 'self'; img-src 'self' data: blob:; media-src 'none'; object-src 'none'; frame-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; font-src 'self' data:")
         self.end_headers()
         self.wfile.write(body)
 

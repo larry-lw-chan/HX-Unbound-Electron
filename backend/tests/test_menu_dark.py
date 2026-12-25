@@ -6,7 +6,7 @@ import subprocess
 import unittest
 
 ROOT = Path(__file__).resolve().parents[1] / 'src'
-UI = ROOT.parent.parent / 'frontend' / 'ui'          # the pages, their scripts and pictures
+UI = ROOT.parent.parent / 'frontend' / 'src' / 'renderer'          # the pages, their scripts and pictures
 NODE = shutil.which('node')
 
 # Memory that can be allocated, read and written; every Windows call recorded by its name; HX Edit's window is 0x720cee

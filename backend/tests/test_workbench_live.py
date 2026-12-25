@@ -1,4 +1,4 @@
-"""The live Workbench server (workbench_demo --live): the page it serves, the banner's status, and the demo fallback
+"""The live Workbench server (workbench_demo --live): its API config, the banner's status, and the demo fallback
 when no unit answers. No hardware: the session is a demo session or a fake live one."""
 import contextlib
 import json
@@ -6,11 +6,15 @@ import subprocess
 import tempfile
 import threading
 import unittest
+import urllib.error
 import urllib.request
 from pathlib import Path
 
 import floor_usb
+import ui_assets
 import workbench_demo
+
+UI = ui_assets.UI
 
 
 def catalog():
@@ -40,62 +44,49 @@ def running(live=True, session=None):
         thread.join(timeout=5)
 
 
-def page(url):
-    return urllib.request.urlopen(url, timeout=5).read().decode("utf-8")
-
-
 def status(url):
     return json.loads(urllib.request.urlopen(url + "api/live", timeout=5).read())
 
 
 class LivePageTests(unittest.TestCase):
-    """The page a live session serves: the real words (nothing is demoed) and the banner naming the unit."""
+    """The renderer is static Electron content: the live banner and mode words follow the boot config."""
 
-    def test_the_live_page_has_the_live_banner_and_the_pages_own_words(self):
-        source = workbench_demo.UI.joinpath("workbench.html").read_text(encoding="utf-8")
-        page_text = workbench_demo.live_page(source)
-        self.assertTrue("live-banner" in page_text, "no live banner")
-        self.assertTrue("/api/live" in page_text, "the banner does not ask for the unit's status")
-        self.assertTrue("document.addEventListener('DOMContentLoaded', liveBanner)" in page_text,
-                        "the live banner is never started")
-        # the demo's own words are alternatives the page chooses from its boot config, not server-side rewrites
-        self.assertTrue("OFFLINE DEMO" not in page_text, "the offline demo banner is still there")
-        self.assertTrue("modeWord('Find captures and send them to the Floor', 'Offline sample tones; no audio')" in page_text,
-                        "the page no longer chooses the live or demo words from its boot config")
-        self.assertTrue("const OLD_PAGES = new Set(HX_BOOT.demo ? [] : ['tone']);" in page_text,
-                        "the TONE3000 pane no longer follows the boot config")
+    def test_the_page_loads_its_static_helpers_and_boot_config(self):
+        page = (UI / "workbench.html").read_text(encoding="utf-8")
+        self.assertIn('<script src="/api/boot.js"></script>', page)
+        self.assertIn('<script src="demo-helpers.js"></script>', page)
+        self.assertIn('<script src="live-banner.js"></script>', page)
+        self.assertIn('<link rel="stylesheet" href="live-banner.css">', page)
+        self.assertIn("modeWord('Find captures and send them to the Floor', 'Offline sample tones; no audio')", page)
+        self.assertIn("const OLD_PAGES = new Set(HX_BOOT.demo ? [] : ['tone']);", page)
+        self.assertIn("const host = window.hxWebview;", page)
+        self.assertNotIn("window.chrome", page)
+        focus = (UI / "focus_view.html").read_text(encoding="utf-8")
+        self.assertIn('<script src="/api/boot.js"></script>', focus)
+        self.assertIn('<script src="live-banner.js"></script>', focus)
+        self.assertIn('<link rel="stylesheet" href="live-banner.css">', focus)
 
     def test_the_live_banner_loads_the_new_state_after_a_unit_change(self):
         probe = Path(__file__).with_name('live_banner_probe.cjs')
-        result = subprocess.run(['node', str(probe)], input=workbench_demo._LIVE_BANNER_JS,
+        result = subprocess.run(['node', str(probe)], input=(UI / "live-banner.js").read_text(encoding="utf-8"),
                                 capture_output=True, text=True, timeout=30)
         self.assertEqual(result.returncode, 0, result.stderr)
 
-    def test_the_app_s_live_page_leaves_the_host_to_the_preload(self):
-        source = workbench_demo.UI.joinpath("workbench.html").read_text(encoding="utf-8")
-        page_text = workbench_demo.live_page(source)
-        self.assertTrue("live-banner" in page_text, "no live banner")
-        self.assertTrue("banner.className = 'demo-banner'" not in page_text, "the browser banner is in the app's page")
-        self.assertTrue("banner.className = 'live-banner'" in page_text, "the app's page never makes the live banner")
-        self.assertTrue("window.chrome.webview = webview" not in page_text, "the app's preload is not the host")
-        self.assertIn("const host = window.hxWebview;", page_text)
-
 
 class LiveServerTests(unittest.TestCase):
-    def test_a_live_server_serves_the_live_page_and_asks_for_the_status(self):
+    def test_a_live_server_reports_its_config_and_asks_for_the_status(self):
         with running(live=True) as url:
-            served = page(url)
-            self.assertTrue("live-banner" in served, "the live banner is missing")
-            self.assertTrue("banner.className = 'demo-banner'" not in served, "the demo banner is in a live page")
-            config = urllib.request.urlopen(url + "api/boot.js", timeout=5).read().decode("utf-8")
-            self.assertEqual(config, 'window.__HX_BOOT__ = {"demo":false,"live":true};\n')
+            config = json.loads(urllib.request.urlopen(url + "api/config", timeout=5).read())
+            self.assertEqual(config, {"demo": False, "live": True})
+            with self.assertRaises(urllib.error.HTTPError) as error:
+                urllib.request.urlopen(url, timeout=5).read()
+            self.assertEqual(error.exception.code, 404)
             self.assertEqual(status(url), {"live": False, "error": "no Helix answered on USB"})
 
-    def test_a_demo_server_keeps_the_demo_page_and_says_it_is_not_live(self):
+    def test_a_demo_server_reports_demo_config_and_is_not_live(self):
         with running(live=False) as url:
-            served = page(url)
-            self.assertTrue("live-banner" not in served, "a live banner is in a demo page")
-            self.assertNotIn("demo-banner", served)
+            config = json.loads(urllib.request.urlopen(url + "api/config", timeout=5).read())
+            self.assertEqual(config, {"demo": True, "live": False})
             self.assertEqual(status(url), {"live": False, "error": "no Helix answered on USB"})
 
     def test_the_status_comes_from_the_live_session(self):
@@ -108,13 +99,6 @@ class LiveServerTests(unittest.TestCase):
             self.assertEqual(status(url)["name"], "US Double Nrm")
             self.assertTrue(status(url)["live"])
             self.assertTrue(status(url)["changed"])
-
-    def test_focus_view_is_served_live_as_well(self):
-        with running(live=True) as url:
-            focus = page(url + "focus")
-            self.assertTrue("live-banner" in focus, "the live banner is missing from Focus view")
-            self.assertTrue("OFFLINE DEMO" not in focus, "the offline demo's words are in the live Focus view")
-
 
 class LiveFallbackTests(unittest.TestCase):
     """--live with no unit answering (or HX Edit holding its USB interface) keeps the demo session and says why."""

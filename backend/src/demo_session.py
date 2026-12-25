@@ -12,13 +12,11 @@ from pathlib import Path
 
 import focus_view
 import helix_native
-import ui_assets
 import workbench
 
 from session_base import SessionBase, _defaults
 
 ROOT = Path(__file__).resolve().parent
-UI = ui_assets.UI                              # the pages, their scripts and pictures (frontend/ui; ui/ in the bundle)
 HOST_TO_ASSET = {host: name for name, host in focus_view.HOSTS.items()}
 ASSET_URL = re.compile(r"https://([a-z]+\.focus\.example)/")
 EDITABLE_ACTIONS = {"select", "set", "model", "capture", "ir", "snapshot", "snapValue", "add", "remove", "move",

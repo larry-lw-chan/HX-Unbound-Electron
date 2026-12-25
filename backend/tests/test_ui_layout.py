@@ -1,14 +1,14 @@
-"""The architecture rule: GUI files live in frontend/ui; backend/src is Python only."""
+"""The architecture rule: renderer files live in frontend/src/renderer; backend/src is Python API only."""
 from pathlib import Path
 
 import ui_assets
 
 REPO = Path(__file__).resolve().parents[2]
 SRC = REPO / 'backend' / 'src'
-UI = REPO / 'frontend' / 'ui'
+UI = REPO / 'frontend' / 'src' / 'renderer'
 
 
-def test_gui_pages_scripts_and_pictures_live_in_frontend_ui():
+def test_gui_pages_scripts_and_pictures_live_in_the_renderer():
     assert ui_assets.UI == UI
     for name in ('workbench.html', 'focus_view.html', 'workbench_layout.js', 'pane_controls.js', 'floor_packs.js',
                  'library_card.html', 'real_names.csv'):
@@ -17,6 +17,13 @@ def test_gui_pages_scripts_and_pictures_live_in_frontend_ui():
         assert (UI / 'legacy' / name).is_file(), name
     for folder in ('helix_model_icons', 'focus_backgrounds', 'nam_capture_icons', 'nam_category_icons', 'nav_images'):
         assert (UI / 'images' / folder).is_dir(), folder
+
+
+def test_electron_serves_the_renderer_and_python_only_has_the_api():
+    assert not (REPO / 'frontend' / 'ui').exists()
+    assert not (SRC / 'workbench_page.py').exists()
+    assert not (UI / 'offline-host.js').exists()
+    assert not (UI / 'embedded-host.js').exists()
 
 
 def test_backend_src_is_python_only():

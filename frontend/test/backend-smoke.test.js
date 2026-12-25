@@ -19,25 +19,20 @@ const missing = !resources ? 'no HX Edit 3.82 resources'
   : !runtime.command ? 'no Python with msgpack and Pillow'
     : !fs.existsSync(script) ? `no backend at ${script}` : null;
 
-test('the Workbench backend serves the app\'s page and API', { skip: missing || false }, async () => {
+test('the Workbench backend serves the API but not the renderer', { skip: missing || false }, async () => {
   const backend = new Backend({
     command: runtime.command,
     args: ['-E', '-s', '-B', '-u', script, '--port', '0', '--resources', resources],
     cwd: root,
+    env: { HX_EDIT_UNBOUND_RENDERER: paths.rendererRoot({ packaged: false }) },
   });
   try {
     const ready = await backend.start({ timeoutMs: 120000 });
     assert.match(ready.url, /^http:\/\/127\.0\.0\.1:\d+\/$/);
 
-    const page = await (await fetch(ready.url)).text();
-    assert.match(page, /demoTone/);
-    assert.match(page, /const OLD_PAGES = new Set\(HX_BOOT\.demo \? \[\] : \['tone'\]\);/);
-    assert.match(page, /const host = window\.hxWebview;/);
-    assert.ok(!page.includes('window.chrome'), 'the page has no browser host');
-    assert.ok(!page.includes('demo-banner'), 'the app page has no browser banner');
-
-    const config = await (await fetch(new URL('/api/boot.js', ready.url))).text();
-    assert.equal(config, 'window.__HX_BOOT__ = {"demo":true,"live":false};\n');
+    assert.equal((await fetch(ready.url)).status, 404, 'the renderer comes from Electron, not the API server');
+    const config = await (await fetch(new URL('/api/config', ready.url))).json();
+    assert.deepEqual(config, { demo: true, live: false });
 
     const boot = await (await fetch(new URL('/api/boot', ready.url))).json();
     assert.equal(boot[0].type, 'catalog');
@@ -52,8 +47,6 @@ test('the Workbench backend serves the app\'s page and API', { skip: missing || 
     const state = action.find(message => message.type === 'state');
     assert.equal(state.state.tempo, 120);
 
-    const assets = await fetch(new URL('/pane_controls.js', ready.url));
-    assert.equal(assets.status, 200);
   } finally {
     await backend.stop();
   }

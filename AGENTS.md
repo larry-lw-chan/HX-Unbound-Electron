@@ -14,21 +14,23 @@ The Floor is optional to work here: the in-memory demo and the test suite run wi
 
 | Path | What it is |
 |---|---|
-| `frontend/` | the Electron app: `src/` (main process, preload, `bridge.js` = the page's `window.hxWebview` host, `backend.js` = the Python child-process supervisor, `library.js`, `paths.js`, `menu.js`, `live.js`, the TONE3000 key window) and `test/` (node tests). Its npm packages install into `frontend/node_modules/`. |
+| `frontend/` | the Electron app: `src/` (main process, `app-protocol.js` = the reader of renderer files and the API proxy, preload, `bridge.js` = the page's `window.hxWebview` host, `backend.js` = the Python child-process supervisor, `library.js`, `paths.js`, `menu.js`, `live.js`, the TONE3000 key window) and `test/` (node tests). Its npm packages install into `frontend/node_modules/`. |
 | `scripts/` | root build/setup tooling: `setup-dependencies.mjs` (one-command dependency setup), `bundle-backend.py`, `build-macos.sh`, `build-windows.py`, `after-pack.js`. |
 | `package.json`, `electron-builder.config.cjs` | root npm scripts and electron-builder build settings. The frontend manifest has no `build` field or build scripts; only its Electron `start`/`devtools`/`test` scripts remain. |
-| `frontend/ui/` | all GUI assets. The Electron app serves `workbench.html` and `focus_view.html`; both load `pane_controls.js` and `floor_packs.js`, and the Workbench also loads `workbench_layout.js`; their styles are `workbench.css` and `focus_view.css`. Their pictures live under `images/` (`helix_model_icons/`, `focus_backgrounds/`, `nam_capture_icons/`, `nam_category_icons/`, `nav_images/`); `real_names.csv` supplies names. In-app helper scripts and banner styles are static files (`embedded-host.js`, `demo-helpers.js`, `live-banner.js`, `demo-tone.css`, `live-banner.css`) read by `workbench_page.py`; `window.hxWebview` from Electron's preload is the only page host. Old HX Edit-injected view files (`tone_card.html`, `tone_side.html`, `focus_view.js`, `nam_view.js`, `tone_view.js`, `target_binding.js`, …) are quarantined in `frontend/ui/legacy/`; the standalone pages do not load them and `bundle-backend.py` excludes that folder from the packaged app. `library_card.html` stays in `frontend/ui/` because `nam_library.render_library` uses it as its template. The Python backend reads/serves the page files through `backend/src/ui_assets.py` (a checkout's `frontend/ui`; `ui/` beside `src/` in the bundle). |
-| `backend/src/` | the Python backend only: every `.py`/`.pyw` module (`workbench_demo.py` is the CLI and compatibility re-exports; `session_base.py` holds the state/request plumbing shared by `demo_session.DemoSession` and `floor_live.LiveSession`, `workbench_page.py` the page assembly/styles, `http_server.py` the HTTP server and handler; `floor_*.py`, `nam_*.py`, …). |
-| `backend/tests/` | the one pytest suite (423 tests collected; 400 pass, 23 skip on this Mac) + node probes (`*_probe.cjs`), so Node must be on PATH (pytest is configured in the root `pyproject.toml`). `conftest.py` isolates every run from the player's data. |
+| `frontend/src/renderer/` | the Electron renderer: `workbench.html`, `focus_view.html`, their JavaScript/styles and the `images/`, `real_names.csv` data. Electron's main process serves it at `hxapp://app/` (`src/app-protocol.js`) and proxies `/api/` and `/assets/` to Python. The pages statically load `demo-helpers.js`, `live-banner.js` and their styles, and read `/api/boot.js` for the demo/live mode; `window.hxWebview` from the preload is the only page host. `window.chrome.webview` is not supported. Old HX Edit-injected views (`tone_card.html`, `tone_side.html`, `focus_view.js`, `nam_view.js`, `tone_view.js`, `target_binding.js`, …) stay in `renderer/legacy/`; the app does not load them and Electron packaging excludes that folder. `library_card.html` stays because `nam_library.render_library` uses it as its template. Python reads pictures and metadata through `ui_assets.UI` (the app passes its unpacked renderer path in `HX_EDIT_UNBOUND_RENDERER`). |
+| `backend/src/` | the Python backend only: every `.py`/`.pyw` module (`workbench_demo.py` is the CLI and compatibility re-exports; `session_base.py` holds the state/request plumbing shared by `demo_session.DemoSession` and `floor_live.LiveSession`, `http_server.py` the HTTP API and HX Edit/art asset server; `floor_*.py`, `nam_*.py`, …). It does not serve the renderer's HTML, scripts or styles. |
+| `backend/tests/` | the one pytest suite (422 tests collected; 399 pass, 23 skip on this Mac) + node probes (`*_probe.cjs`), so Node must be on PATH (pytest is configured in the root `pyproject.toml`). `conftest.py` isolates every run from the player's data. |
 | `backend/requirements-dev.txt`, `backend/requirements-train.txt` | the dev packages (`msgpack`, `numpy`, `sounddevice`, `soundfile`, `pytest`, `pillow`, `pyusb`, and `libusb-package` on Windows) and the NAM training tools. |
 | `docs/` | the player docs: `README-WINDOWS.md`, `README-MACOS.md`, `CHANGES.md`, `FLOOR-SETUP.md`, `FLOOR-WORKFLOW.md`, `PRODUCT-VISION.md`, `OPTIMIZE-AB.md`, `README_UPSTREAM.md`, `NOTES-portable-runtime-fr.md`, `guide/` (EN/FR manuals, PDF + HTML) and `screenshots/` (the manual and README pictures, 39 screenshots + app icon). |
 | `backend/lib/` | the 9 bundled NAM converter files directly in this folder: `nam2ir.py`, `hx_ctl.py`, `hx_dfu_reboot.py`, `nam_lite.py`, `nam_pack.py`, `sasm.py`, `ssim.py`, `recips_table.json` and `LICENSE`. `backend/lib/helix-lt-nam-fit/` is a runtime clone, gitignored. |
 | `.github/workflows/` | `tests.yml` runs the Node and Python suites on pushes and pull requests; `build-macos.yml` and `build-windows.yml` are the manual/reusable desktop builds; `release.yml` runs on a `v*` tag, calls both and publishes the `.dmg` and `.exe` GitHub Release assets. |
 
-**In the bundle `src/`, `ui/` and `lib/` sit beside each other.** The Electron bundle carries the backend at
-`Contents/Resources/backend` on macOS and `resources\backend` on Windows (`src/`, `ui/`, `lib/`). In a checkout the
-Python is in `backend/src` and the GUI pages in `frontend/ui`; `ui_assets.UI` resolves both layouts, so read the pages
-and pictures through it (not `ROOT.parent`). The converter is `backend/lib/nam2ir.py` in a checkout; the bundle stages it
+**Packaging boundary.** Electron's app.asar carries `src/**`; `src/renderer/**` is unpacked to
+`Resources/app.asar.unpacked/src/renderer` so the separate Python process can read its pictures and metadata, and the
+Electron main process passes that path in `HX_EDIT_UNBOUND_RENDERER`. The Python backend is an extra resource at
+`Contents/Resources/backend` on macOS and `resources\backend` on Windows (`src/`, `lib/`, runtime, optional art); it
+has no renderer copy. In a checkout Python is in `backend/src` and the renderer in `frontend/src/renderer`, which
+`ui_assets.UI` resolves (not `ROOT.parent`). The converter is `backend/lib/nam2ir.py` in a checkout; the bundle stages it
 as `lib/` beside `src/`. Keep that shape when you package.
 
 ## How the app fits together
@@ -36,24 +38,25 @@ as `lib/` beside `src/`. Keep that shape when you package.
 - Two pages speak the same protocol: `workbench.html` (the editor) and `focus_view.html` (Focus Mode / Focus view).
   The page posts `{name, value}` asks (`select`, `set`, `model`, `add`, `capture`, `snapshot`, `preset`, `undo`,
   `redo`, `menu`, `exit`, …) and receives `{type, …}` messages (`catalog`, `state`, `dsp`, `notice`, …).
-- The pages, their JS and the pictures they show live in `frontend/ui/` (not in `backend/src`): Python finds the
-  folder through `ui_assets.UI` (`frontend/ui` in a checkout, `ui/` beside `src/` in the Electron bundle). A new GUI
-  asset goes there, and `bundle-backend.py` copies the whole `frontend/ui` folder.
-- The standalone pages are self-contained. `workbench.html` loads `pane_controls.js`, `workbench_layout.js`,
-  `floor_packs.js` and `/api/boot.js` before its inline script; the boot config (`window.__HX_BOOT__`, from
-  `DemoServer.boot_config()`) tells the page whether it is the demo or live session, so the server no longer rewrites
-  the page's words. `focus_view.html` loads `pane_controls.js` and `floor_packs.js` before its own. Electron's
-  preload exposes the only page host as `window.hxWebview`; the plain-browser host has been removed. The old
-  injection-only files in `frontend/ui/legacy/` still have guard tests, but they are not part of the app's page wiring
-  or the packaged app.
+- The pages, their JS and the pictures they show live in `frontend/src/renderer/` (not in `backend/src`). Python
+  finds pictures and metadata through `ui_assets.UI` (checkout path, or the unpacked renderer path Electron passes in
+  `HX_EDIT_UNBOUND_RENDERER`). A new GUI asset goes there; Electron serves it and Python can read it.
+- The renderer is static Electron content. `workbench.html` loads `pane_controls.js`, `workbench_layout.js`,
+  `floor_packs.js`, `/api/boot.js`, `demo-helpers.js` and `live-banner.js` before its inline script;
+  `focus_view.html` loads `pane_controls.js`, `floor_packs.js`, `/api/boot.js` and `live-banner.js` before its own.
+  Electron's app protocol serves `/api/boot.js` from the boot config and proxies `/api/*` and `/assets/*` to Python;
+  `DemoServer.boot_config()` is the source of the mode flags. The `app-protocol.js` reader rejects paths outside the
+  renderer and applies the page CSP. The plain-browser host is gone. Legacy files in `renderer/legacy/` are not wired
+  into the app and are excluded from Electron packaging.
 - `workbench.py` and `focus_view.py` build the catalog, library, layout and view data. `workbench_demo.py` is the
-  CLI/re-export entry point; `demo_session.py` owns the demo session, `http_server.py` the HTTP server, and
-  `workbench_page.py` the page assembly; `floor_live.py` owns the live USB session. `nam_catalog.py`, `floor_*.py` and
-  `nam_*.py` are supporting modules.
-- `workbench_demo.py` serves the whole app over HTTP with an in-memory preset, no Floor and no HX Edit running:
-  pages at `/` and `/focus`, JSON API under `/api/` (`/api/boot`, `/api/boot.js`, `/api/action`, `/api/preset`). The Electron app runs
-  `workbench_demo.py --live`; its `preload.js` + `bridge.js` expose the page host through `contextBridge` as
-  `window.hxWebview`, the only supported page host.
+  CLI/re-export entry point; `demo_session.py` owns the demo session, `http_server.py` the API and HX Edit/art asset
+  server; `floor_live.py` owns the live USB session. `nam_catalog.py`, `floor_*.py` and `nam_*.py` are supporting
+  modules.
+- `workbench_demo.py` serves the JSON API and HX Edit/art assets over HTTP with an in-memory preset, no Floor and no
+  HX Edit running. Electron serves `/` and `/focus` from `frontend/src/renderer/` and proxies `/api/*` and `/assets/*`
+  to Python (`/api/boot`, `/api/config`, `/api/action`, `/api/preset`). The Electron app runs
+  `workbench_demo.py --live`; its `preload.js` + `bridge.js` expose the only page host through `contextBridge` as
+  `window.hxWebview`.
 - **The live Workbench over USB** (`--live`): `floor_usb.py` speaks the unit's MessagePort streams and the editor
   service (0x14 load preset, 0x15 set / 0x16 get edit buffer, 0x17 current preset, 0x47 save preset, 0x4f the HX
   Unbound identify query, librarian 0x01 preset list) over interface 0 with pyusb (HX Edit's own
@@ -81,21 +84,21 @@ From the repository root, `npm install` installs both halves' dependencies: the 
 `pyusb` (all of `requirements-dev.txt` except the audio-only packages and the Windows-only `libusb-package`).
 
 ```bash
-# one suite, no module-name clashes (pyproject.toml pins testpaths): 400 passed, 23 skipped on this Mac
+# one suite, no module-name clashes (pyproject.toml pins testpaths): 399 passed, 23 skipped on this Mac
 .venv/bin/python -m pytest -q --tb=no
-cd frontend && npm test                    # node --test: 47 pass
+cd frontend && npm test                    # node --test: 53 pass
 node --check <file.js>                     # page JS (the inline <script> of workbench.html / focus_view.html must be cut out first)
-.venv/bin/python backend/src/workbench_demo.py --port 8765    # Electron backend; / and /focus answer 200; needs no hardware
+.venv/bin/python backend/src/workbench_demo.py --port 8765    # Electron backend; prints the ready line, serves the API only
 HX_EDIT_RES="/Applications/Line6/HX Edit.app/Contents/Resources" .venv/bin/python -m pytest \
     backend/tests/test_floor_capture_set_contract.py -q                    # the Floor-tool contract: needs HX Edit's res
 ```
 
-The suite is green on this Mac (400 passed, 23 skipped at this checkout).
+The suite is green on this Mac (399 passed, 23 skipped at this checkout).
 
 Building: `bash scripts/build-macos.sh` (dmg) and `python scripts/build-windows.py` (NSIS
 installer, run on Windows) both bundle the Python runtime, and are what `.github/workflows/build-macos.yml` and
 `.github/workflows/build-windows.yml` run (both reusable). `.github/workflows/release.yml` runs on a `v*` tag: it calls
-both build workflows and publishes the installers on the GitHub Release. `bundle-backend.py` copies `backend/src`, `frontend/ui`, the converter and
+both build workflows and publishes the installers on the GitHub Release. `bundle-backend.py` copies `backend/src`, the converter and
 a uv Python runtime (macOS: bin/python3.13; Windows: python.exe + the libusb-package DLL), and
 installs the runtime packages (Windows: msgpack, Pillow, pyusb, libusb-package). Rebuilding the Electron bundle starts by deleting managed files in `frontend/build/backend`
 (`clean()` in `bundle-backend.py`), so `--skip-runtime` wipes a runtime earlier runs bundled.
@@ -114,10 +117,10 @@ files use NUL-terminated keys: `helix_catalog.load(..., clean_strings=True)` str
 - **Tests never touch the player's data.** `backend/tests/conftest.py` points `LOCALAPPDATA` at a temp dir and clears
   `HX_EDIT_NAM_*` before importing the app modules (they compute their paths at import time). Keep new tests inside
   that isolation; nothing may read or write the real `~/Library/Application Support/HX Edit NAM` or `%LOCALAPPDATA%`.
-- **GUI assets live in `frontend/ui/`; Python assets live next to the Python that reads them.** Python finds the pages
-  and their pictures through `backend/src/ui_assets.py` (`ui_assets.UI`: `frontend/ui` in a checkout, `ui/` beside
-  `src/` in the bundle). `ROOT`-relative folders inside `backend/src` are still looked up with `Path(__file__)`, so
-  moving a Python module out of `src/` means fixing its asset lookups too.
+- **GUI assets live in `frontend/src/renderer/`.** Python reads pictures and metadata through
+  `backend/src/ui_assets.py` (`ui_assets.UI`: the checkout path, or the unpacked renderer path Electron passes in
+  `HX_EDIT_UNBOUND_RENDERER`). `ROOT`-relative folders inside `backend/src` are still looked up with `Path(__file__)`,
+  so moving a Python module out of `src/` means fixing its asset lookups too.
 - **No firmware, installers, keys or art in commits.** `*.dmg`, `*.pkg`, `*Setup*.zip`, `HX-Edit-Unbound-Setup*.exe`,
   `**/art/`, `**/settings.json`, `**/tone3000-publishable-key`, `frontend/node_modules/`, `frontend/build/backend/` are
   gitignored (see `.gitignore`); big installers go to GitHub Releases.
@@ -130,12 +133,12 @@ files use NUL-terminated keys: `helix_catalog.load(..., clean_strings=True)` str
 ## Finishing a change
 
 1. Put platform-neutral Python in `backend/src` (one copy, no per-system duplicates); Electron code in
-   `frontend/src`; pages, their JS and pictures in `frontend/ui`.
+   `frontend/src`; pages, their JS and pictures in `frontend/src/renderer`.
    Refresh the doc that names the behaviour (`README.md`, `frontend/README.md`, `docs/*.md`).
 2. Update the guard tests your edit broke, and add a test where the change is a behaviour (the demo/Electron tests
    are the cheap place to assert wiring; `backend/tests` is where the page and Floor contracts are pinned).
 3. Run: `pytest`, `node --check` on the JS you touched, and
-   `npm test` in `frontend/` when you touched `frontend/`. For a page change, load `/` and `/focus` from the demo
-   server too.
+   `npm test` in `frontend/` when you touched `frontend/`. For a renderer change, start Electron and check both pages;
+   the Python server alone no longer serves them.
 4. Remove scratch files and `__pycache__`/`.pytest_cache` you created; review `git diff` (moved files show as renames
    when staged) — no stray leftovers, no new failures.

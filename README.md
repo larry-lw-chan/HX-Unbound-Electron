@@ -104,7 +104,8 @@ Start the Electron app from the repository root:
 npm start
 ```
 
-The app uses the backend sources in `backend/src` and the GUI files in `frontend/ui`. It looks for a Python with
+The app uses the backend sources in `backend/src` and the renderer in `frontend/src/renderer`. Electron serves the
+renderer on its `hxapp://app/` protocol and forwards its API calls to the Python backend. It looks for a Python with
 `msgpack` and `Pillow`, preferring the project `.venv` created by `npm install`.
 
 - With **no Helix** connected, the app opens its in-memory demo preset.

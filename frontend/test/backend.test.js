@@ -17,6 +17,10 @@ test('parseReadyLine reads the backend ready line and nothing else', () => {
     parseReadyLine('HX_EDIT_UNBOUND_READY {"url":"http://127.0.0.1:1234/","port":1234}'),
     { url: 'http://127.0.0.1:1234/', port: 1234 },
   );
+  assert.deepEqual(
+    parseReadyLine('HX_EDIT_UNBOUND_READY {"url":"http://127.0.0.1:1234/","port":1234,"boot":{"demo":false,"live":true}}'),
+    { url: 'http://127.0.0.1:1234/', port: 1234, boot: { demo: false, live: true } },
+  );
   assert.equal(parseReadyLine('Workbench demo: http://127.0.0.1:1234/'), null);
   assert.equal(parseReadyLine('HX_EDIT_UNBOUND_READY {oops'), null);
   assert.equal(parseReadyLine('HX_EDIT_UNBOUND_READY {"url":"x"}'), null);

@@ -1,5 +1,5 @@
 {
-  "name": "HX Unbound Electron",
+  "name": "hx-unbound-electron",
   "productName": "HX Edit Unbound",
   "version": "1.2.0",
   "description": "HX Edit Unbound desktop: the standalone Workbench editor in one self-contained Electron app.",

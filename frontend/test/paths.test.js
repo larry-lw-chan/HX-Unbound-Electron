@@ -28,6 +28,15 @@ test('backendRoot is backend/ in a checkout and Resources/backend in the package
   assert.equal(paths.backendRoot({ packaged: true, resourcesPath: '/x', root, env: { HX_EDIT_UNBOUND_BACKEND: '/custom' } }), '/custom');
 });
 
+test('rendererRoot is src/renderer in a checkout and the unpacked app files when packaged', () => {
+  const root = '/checkout';
+  assert.equal(paths.rendererRoot({ packaged: false, root }), path.join(root, 'frontend', 'src', 'renderer'));
+  assert.equal(
+    paths.rendererRoot({ packaged: true, resourcesPath: '/Applications/HX Edit Unbound.app/Contents/Resources', root }),
+    '/Applications/HX Edit Unbound.app/Contents/Resources/app.asar.unpacked/src/renderer',
+  );
+});
+
 test('a checkout runs the backend/ sources even when a build bundle exists, unless HX_EDIT_UNBOUND_BACKEND says otherwise', () => {
   const root = tempDir();
   const src = path.join(root, 'frontend', 'build', 'backend', 'src');

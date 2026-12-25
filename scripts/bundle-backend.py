@@ -10,11 +10,13 @@ Layout (frontend/src/paths.js and frontend/src/backend.js read the same paths un
       runtime/                 python-build-standalone (installed with uv): bin/python3.13 on macOS, python.exe on
                                Windows, and its lib/ or Lib/
       src/                     backend/src: the Python modules
-      ui/                      frontend/ui: the Workbench and Focus pages, their JavaScript and pictures
       lib/                     the 9 converter files (nam2ir.py, its helpers and recips_table.json): workbench_demo.py
                                looks in backend/lib in a checkout, lib/ beside src/ in the bundle
       art/                     the optional picture pack (backend/art), with --with-art
       manifest.json            what this bundle holds
+
+The renderer (frontend/src/renderer) is packaged by Electron in the app asar, not with this Python bundle. Python
+still reads its pictures and metadata; the Electron app passes their unpacked path in HX_EDIT_UNBOUND_RENDERER.
 
 Usage:
     python3 scripts/bundle-backend.py                  # everything for this machine
@@ -49,7 +51,7 @@ CONVERTER_FILES = (
     "LICENSE", "nam2ir.py", "hx_ctl.py", "hx_dfu_reboot.py",
     "nam_lite.py", "nam_pack.py", "sasm.py", "ssim.py", "recips_table.json",
 )
-MANAGED = ("src", "ui", "platform", "lib", "runtime", "art")
+MANAGED = ("src", "ui", "platform", "lib", "runtime", "art")   # ui: clean an older bundle's page copy
 IGNORE = shutil.ignore_patterns("build", "legacy", "__pycache__", "*.pyc", "*.pyo", "*.exe", "*.dll", "*.pdb", ".DS_Store")
 
 
@@ -86,17 +88,6 @@ def copy_app(output: Path) -> Path:
     target = output / "src"
     shutil.copytree(source, target, ignore=IGNORE)
     say(f"app: {target}")
-    return target
-
-
-def copy_ui(output: Path) -> Path:
-    """The GUI's own folder beside the backend: workbench.html/focus_view.html, their JavaScript and pictures."""
-    source = FRONTEND / "ui"
-    if not (source / "workbench.html").is_file():
-        raise SystemExit(f"frontend/ui was not found under {FRONTEND}.")
-    target = output / "ui"
-    shutil.copytree(source, target, ignore=IGNORE)
-    say(f"ui: {target}")
     return target
 
 
@@ -203,7 +194,6 @@ def main(argv: list[str] | None = None) -> int:
     output.mkdir(parents=True, exist_ok=True)
     clean(output)
     copy_app(output)
-    copy_ui(output)
     converter = copy_converter(output)
     runtime = None if args.skip_runtime else install_runtime(output, args.arch)
     art = copy_art(output) if args.with_art else False

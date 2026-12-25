@@ -1,16 +1,18 @@
-import unittest
-
 import contextlib
 import json
 import tempfile
 import threading
 import unittest
+import urllib.error
 import urllib.request
 from pathlib import Path
 
 import msgpack
 
+import ui_assets
 import workbench_demo
+
+UI = ui_assets.UI
 
 
 def catalog():
@@ -166,39 +168,34 @@ class DemoStateTests(unittest.TestCase):
         self.assertEqual(imported[0]["type"], "library")
         self.assertTrue(any(row["name"] == "Temporary capture" for row in session._library_view()["rows"]))
 
-    def test_embedded_page_is_the_app_s_page_without_a_browser_host(self):
-        page = workbench_demo.embedded_page((workbench_demo.UI / "workbench.html").read_text(encoding="utf-8"))
+    def test_static_page_uses_the_preload_host(self):
+        page = (UI / "workbench.html").read_text(encoding="utf-8")
         self.assertIn("const OLD_PAGES = new Set(HX_BOOT.demo ? [] : ['tone']);", page)
-        self.assertIn("TONE3000 · demo selection", page)
-        self.assertIn("demoTone", page)
+        helpers = (UI / "demo-helpers.js").read_text(encoding="utf-8")
+        self.assertIn("TONE3000 · demo selection", helpers)
+        self.assertIn("demoTone", helpers)
+        self.assertIn("if (!boot.demo) return;", helpers)
         self.assertNotIn("disableHardwareNavigation", page)       # (Focus Mode's switch leads to the Focus view)
         self.assertNotIn("focusButton.disabled", page)
         self.assertIn("const host = window.hxWebview;", page)
         self.assertNotIn("window.chrome", page)
         # the app's preload is the page's host: no banner, no file inputs, no Tuner of its own
         self.assertNotIn("demo-banner", page)
-        self.assertNotIn("window.chrome.webview = webview", page)
         self.assertNotIn("Microphone tuner", page)
         self.assertNotIn("webkitdirectory", page)
 
     def test_focus_mode_s_switch_leads_to_the_focus_view_and_back(self):
         # The Focus view is Focus Mode's own page (focus_view.html), the same demo session behind it: the Workbench's
-        # Editor | Focus switch and Focus view's Editor button are navigation messages, and the server serves both pages.
+        # Editor | Focus switch and Focus view's Editor button are navigation messages.
         import urllib.request
         session = workbench_demo.DemoSession(catalog())
         self.assertEqual(session.handle({"name": "menu", "value": "focus"}), [{"type": "demoNavigate", "href": "/focus"}])
         self.assertEqual(session.handle({"name": "exit"}), [{"type": "demoNavigate", "href": "/"}])
         self.assertEqual(session.handle({"name": "menu", "value": "classic"})[0]["type"], "notice")
-        source = (workbench_demo.UI / "focus_view.html").read_text(encoding="utf-8")
+        source = (UI / "focus_view.html").read_text(encoding="utf-8")
         self.assertIn("ask('exit')", source)                       # (its Editor button)
         self.assertIn("pane_controls.js", source)
-        self.assertIs(workbench_demo.embedded_focus_page(source), source)      # (the app's preload is its host)
         with running() as url:
-            focus = urllib.request.urlopen(url + "focus", timeout=5).read().decode("utf-8")
-            self.assertIn("<title>Focus Mode</title>", focus)
-            self.assertIn("window.focusReceive = receive;", focus)
-            workbench = urllib.request.urlopen(url, timeout=5).read().decode("utf-8")
-            self.assertIn("const OLD_PAGES = new Set(HX_BOOT.demo ? [] : ['tone']);", workbench)
             request = urllib.request.Request(url + "api/action", data=json.dumps({"name": "menu", "value": "focus"}).encode("utf-8"),
                                              headers={"Content-Type": "application/json"})
             self.assertEqual(json.loads(urllib.request.urlopen(request, timeout=5).read()),
@@ -364,13 +361,13 @@ def running():
 class EmbeddedServerTests(unittest.TestCase):
     """The desktop app's backend: workbench_demo.py (frontend/src/backend.js starts it this way)."""
 
-    def test_serves_the_app_page_and_the_demo_api(self):
+    def test_serves_the_demo_api_and_boot_config(self):
         with running() as url:
-            page = urllib.request.urlopen(url, timeout=5).read().decode("utf-8")
-            self.assertIn("demoTone", page)
-            self.assertNotIn("demo-banner", page)
-            config = urllib.request.urlopen(url + "api/boot.js", timeout=5).read().decode("utf-8")
-            self.assertEqual(config, 'window.__HX_BOOT__ = {"demo":true,"live":false};\n')
+            with self.assertRaises(urllib.error.HTTPError) as error:
+                urllib.request.urlopen(url, timeout=5).read()
+            self.assertEqual(error.exception.code, 404)
+            config = json.loads(urllib.request.urlopen(url + "api/config", timeout=5).read())
+            self.assertEqual(config, {"demo": True, "live": False})
             boot = json.loads(urllib.request.urlopen(url + "api/boot", timeout=5).read())
             self.assertEqual(boot[0]["type"], "catalog")
             request = urllib.request.Request(url + "api/action", data=json.dumps({"name": "tempo", "value": 120}).encode("utf-8"),

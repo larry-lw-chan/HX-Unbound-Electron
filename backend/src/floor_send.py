@@ -342,7 +342,7 @@ def store_contents(library, memory, settings=None, models=None):
         listed.setdefault(str(slot), None)
     backgrounds = store.get('backgrounds')
     if not backgrounds:
-        raise SendError('This editor has no backgrounds folder (frontend/ui/images/focus_backgrounds).')
+        raise SendError('This editor has no backgrounds folder (frontend/src/renderer/images/focus_backgrounds).')
     backgrounds['cutout'] = True
     assign = backgrounds['assign']
     if not isinstance(assign.get('scenes'), list):              # (a choice kept without its scenes list)

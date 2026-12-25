@@ -1,6 +1,4 @@
-
-<style>
-    .app { height: calc(100% - 36px); margin-top: 36px; }
+html.hx-live .app { height: calc(100% - 36px); margin-top: 36px; }
     .live-banner { position: fixed; z-index: 10000; inset: 0 0 auto; height: 36px; display: flex; align-items: center;
                 gap: 10px; padding: 0 12px; background: #101a12; color: #e8eaee; border-bottom: 1px solid #2f4a33;
                 font: 600 11px/1.2 'Segoe UI', sans-serif; letter-spacing: 0; white-space: nowrap;
@@ -9,6 +7,5 @@
         .live-label::before { content: ''; display: inline-block; width: 6px; height: 6px; margin: 0 8px 1px 0;
                 border-radius: 50%; background: #5fd07a; vertical-align: middle; }
         .live-label.offline::before { background: #d7ed65; }
-    @media (max-width: 720px) { .app { height: calc(100% - 68px); margin-top: 68px; }
+    @media (max-width: 720px) { html.hx-live .app { height: calc(100% - 68px); margin-top: 68px; }
         .live-banner { height: 68px; align-items: flex-start; flex-direction: column; justify-content: center; padding: 5px 10px; } }
-</style>

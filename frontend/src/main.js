@@ -2,31 +2,38 @@
 
 // HX Edit Unbound's desktop app (Electron): one window showing the Workbench, the app's own menus and dialogs for the
 // library's files. The Python backend (backend/src/workbench_demo.py) is a child process of this one: it
-// serves the page and its API on 127.0.0.1 and stops when this app does.
+// serves the API and HX Edit/art assets on 127.0.0.1 and stops when this app does; Electron serves the renderer.
 
 const fs = require('node:fs');
 const path = require('node:path');
-const { app, BrowserWindow, Menu, dialog, ipcMain, nativeImage, shell } = require('electron');
+const { app, BrowserWindow, Menu, dialog, ipcMain, nativeImage, net, protocol, shell } = require('electron');
 
+const { APP_HOST, APP_ORIGIN, APP_SCHEME, createAppProtocol } = require('./app-protocol');
 const { Backend } = require('./backend');
 const { createLibrary, notice } = require('./library');
 const live = require('./live');
 const { buildTemplate } = require('./menu');
 const paths = require('./paths');
 
-const APP_NAME = 'HX Edit Unbound';
+const APP_NAME = 'HX Edit Unbound - Electron';
 const WINDOW_TITLE = 'HX Edit Unbound — Workbench';
-const PROJECT_URL = 'https://github.com/Suddl3/hx-edit-unbound';
+const PROJECT_URL = 'https://github.com/larry-lw-chan/HX-Unbound-Electron';
 const DOCS_URL = `${PROJECT_URL}#readme`;
 
 let mainWindow = null;
 let keyWindow = null;
 let backend = null;
 let backendUrl = null;
+let bootConfig = null;
 let library = null;
 let quitting = false;
 let stopping = false;
 let devTools = false;
+
+protocol.registerSchemesAsPrivileged([{
+  scheme: APP_SCHEME,
+  privileges: { standard: true, secure: true, supportFetchAPI: true, corsEnabled: true, stream: true },
+}]);
 
 // ---- the app's own settings and log -----------------------------------------------------------------------------
 
@@ -137,17 +144,22 @@ async function startBackend() {
   log(`backend: ${runtime.command} (${runtime.label})`);
   log(`resources: ${resources}`);
   log(`backend root: ${root}`);
+  const renderer = paths.rendererRoot({ packaged: app.isPackaged });
   backend = new Backend({
     command: runtime.command,
     // --live: the Workbench edits the Helix on USB (floor_live.LiveSession). When no unit answers — or HX Edit holds
     // its USB interface — workbench_demo.py keeps the demo session and the page's banner says why.
     args: ['-E', '-s', '-B', '-u', script, '--live', '--port', '0', '--resources', resources],
     cwd: root,
+    env: { HX_EDIT_UNBOUND_RENDERER: renderer },
   });
   backend.on('log', line => log(line));
   const ready = await backend.start({ timeoutMs: 120000 });
   backendUrl = ready.url;
   log(`backend ready: ${ready.url}`);
+  if (!ready.boot) throw new Error('The Workbench backend did not announce its boot config.');
+  bootConfig = ready.boot;
+  log(`boot config: ${JSON.stringify(bootConfig)}`);
   backend.on('exit', (code, signal) => {
     log(`backend exited (code ${code}, signal ${signal})`);
     if (quitting) return;
@@ -177,10 +189,10 @@ function openExternal(target) {
 
 /** The window goes only to the local Workbench: other web addresses open in the player's browser, nothing else loads. */
 function guardContents(contents) {
-  const origin = new URL(backendUrl).origin;
   const local = target => {
     try {
-      return new URL(target).origin === origin;
+      const url = new URL(target);
+      return url.protocol === `${APP_SCHEME}:` && url.hostname === APP_HOST;
     } catch (error) {
       return false;
     }
@@ -235,7 +247,7 @@ function createWindow() {
     if (mainWindow === window) mainWindow = null;
   });
   guardContents(window.webContents);
-  window.loadURL(backendUrl).catch(error => log(`load failed: ${error.message}`));
+  window.loadURL(`${APP_ORIGIN}/`).catch(error => log(`load failed: ${error.message}`));
   return window;
 }
 
@@ -397,6 +409,12 @@ async function onReady() {
     await showFatal(error);
     return;
   }
+  protocol.handle(APP_SCHEME, createAppProtocol({
+    rendererRoot: paths.rendererRoot({ packaged: app.isPackaged }),
+    backendUrl,
+    bootConfig,
+    fetchImpl: (url, init) => net.fetch(url, init),
+  }));
   registerIpc();
   createWindow();
   installMenu();

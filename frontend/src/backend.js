@@ -1,7 +1,7 @@
 'use strict';
 
 // The Workbench's Python backend (workbench_demo.py) as a child process: it prints one ready line on
-// stdout with the address it listens on, serves the page and its API there, and stops when its stdin closes.
+// stdout with the address it listens on, serves the API and HX Edit/art assets there, and stops when its stdin closes.
 
 const { spawn } = require('node:child_process');
 const { EventEmitter } = require('node:events');
@@ -9,7 +9,7 @@ const { EventEmitter } = require('node:events');
 const READY_PREFIX = 'HX_EDIT_UNBOUND_READY ';
 const LOG_TAIL = 40;
 
-/** workbench_demo.py's ready line as {url, port}, or null for any other line. */
+/** workbench_demo.py's ready line as {url, port, boot?}, or null for any other line. */
 function parseReadyLine(line) {
   if (typeof line !== 'string' || !line.startsWith(READY_PREFIX)) return null;
   let value;
@@ -19,7 +19,11 @@ function parseReadyLine(line) {
     return null;
   }
   if (!value || typeof value.url !== 'string' || typeof value.port !== 'number' || !Number.isInteger(value.port)) return null;
-  return { url: value.url, port: value.port };
+  const ready = { url: value.url, port: value.port };
+  if (value.boot && typeof value.boot === 'object') {
+    ready.boot = { demo: value.boot.demo === true, live: value.boot.live === true };
+  }
+  return ready;
 }
 
 /** Split a child stream's chunks into lines, keeping an unfinished final line for flush(). */

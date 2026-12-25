@@ -11,7 +11,7 @@ import subprocess
 import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
-UI = ROOT.parent / 'frontend' / 'ui'          # the pages, their scripts and pictures
+UI = ROOT.parent / 'frontend' / 'src' / 'renderer'          # the pages, their scripts and pictures
 TONE = (UI / 'legacy' / 'tone_view.js').read_text(encoding='utf-8')
 NODE = shutil.which('node')
 ID = 'a' * 64

@@ -26,6 +26,16 @@ test('root manifest wires one setup command', () => {
   assert.equal(manifest.scripts['install:backend'], 'node scripts/setup-dependencies.mjs --backend-only');
 });
 
+test('both manifests and lockfiles use electron-builder\'s valid lowercase package name', () => {
+  assert.equal(manifest.name, 'hx-unbound-electron');
+  assert.equal(frontendManifest.name, 'hx-unbound-electron');
+  for (const file of ['package-lock.json', path.join('frontend', 'package-lock.json')]) {
+    const lock = JSON.parse(fs.readFileSync(path.join(ROOT, file), 'utf8'));
+    assert.equal(lock.name, 'hx-unbound-electron', file);
+    assert.equal(lock.packages[''].name, 'hx-unbound-electron', file);
+  }
+});
+
 test('root setup script installs the frontend with npm and backend requirements into the root .venv', () => {
   assert.match(setupScript, /const FRONTEND = path\.join\(ROOT, 'frontend'\)/);
   assert.match(setupScript, /'npm'|'npm\.cmd'/);
@@ -48,5 +58,7 @@ test('the build scripts and build config live at the repository root', () => {
   assert.equal(builderConfig.appId, 'com.hxeditunbound.desktop');
   assert.equal(typeof builderConfig.afterPack, 'function');
   assert.deepEqual(builderConfig.extraResources, [{ from: 'build/backend', to: 'backend' }]);
+  assert.deepEqual(builderConfig.asarUnpack, ['src/renderer/**/*']);
+  assert.ok(builderConfig.files.includes('!src/renderer/legacy/**/*'));
   assert.equal(manifest.build.appId, builderConfig.appId);
 });

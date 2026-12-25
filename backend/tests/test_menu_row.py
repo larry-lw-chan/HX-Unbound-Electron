@@ -6,7 +6,7 @@ import subprocess
 import unittest
 
 ROOT = Path(__file__).resolve().parents[1] / 'src'
-UI = ROOT.parent.parent / 'frontend' / 'ui'          # the pages, their scripts and pictures
+UI = ROOT.parent.parent / 'frontend' / 'src' / 'renderer'          # the pages, their scripts and pictures
 NODE = shutil.which('node')
 
 # Base 0x400000; the search routine's hook; one kept menu (0x98e107b) that is a menu or not.

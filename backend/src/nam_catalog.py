@@ -23,7 +23,7 @@ import ui_assets
 
 
 ROOT = Path(__file__).resolve().parent
-UI = ui_assets.UI                              # the pictures and display names (frontend/ui, or ui/ in the bundle)
+UI = ui_assets.UI                              # the pictures and display names (frontend/src/renderer; unpacked in the app)
 EXE_HASH = 'f7faac4996164f9039c9ae3ca8d85cd135c5bceae8a511c8921a1244046cab66'
 NAM_SYMBOL = 'HD2_AmpNAMLite'
 NAM_ID = 380

@@ -12,7 +12,7 @@ import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
 SRC = ROOT / 'src'
-UI = ROOT.parent / 'frontend' / 'ui'
+UI = ROOT.parent / 'frontend' / 'src' / 'renderer'
 NODE = shutil.which('node')
 TONE = (UI / 'legacy' / 'tone_view.js').read_text(encoding='utf-8')
 

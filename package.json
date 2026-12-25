@@ -1,5 +1,5 @@
 {
-  "name": "HX Unbound Electron",
+  "name": "hx-unbound-electron",
   "version": "1.2.0",
   "private": true,
   "description": "Repository root: one command installs the Electron frontend's npm dependencies into frontend/node_modules and the Python backend's development dependencies into .venv.",
@@ -24,7 +24,12 @@
     },
     "files": [
       "src/**/*",
+      "!src/renderer/legacy/**/*",
+      "!src/renderer/**/__pycache__/**",
       "package.json"
+    ],
+    "asarUnpack": [
+      "src/renderer/**/*"
     ],
     "extraResources": [
       {

@@ -26,9 +26,9 @@ function bundledBackend(root = repoRoot()) {
 }
 
 /**
- * The folder that holds the Python backend: `src/` (the app's Python modules). In the bundle `ui/` (the pages, their
- * JS and pictures) sits beside it; in a checkout that folder is `frontend/ui` and `backend/src/ui_assets.py` resolves
- * either layout. art/ sits beside it for the optional picture pack; the 9 converter files live directly in the
+ * The folder that holds the Python backend: `src/` (the app's Python modules). The renderer is in frontend/src; the
+ * Electron app passes its unpacked location to Python. art/ sits beside it for the optional picture pack; the 9
+ * converter files live directly in the
  * backend/lib/ folder. In a checkout that is backend/ — the sources themselves,
  * never the copy inside frontend/build/backend (its runtime is used when bundled, but its src/ is a build-time copy
  * and would go stale as soon as the sources change); to run the bundled layout on purpose, point
@@ -46,6 +46,15 @@ function backendSrcDir(options) {
 
 function backendScript(options) {
   return path.join(backendSrcDir(options), 'workbench_demo.py');
+}
+
+/**
+ * The renderer's files: `frontend/src/renderer` in a checkout, or the copy Electron unpacks from app.asar in a
+ * packaged app. Python reads pictures and metadata from here, so the path must be a real filesystem path.
+ */
+function rendererRoot({ packaged = false, resourcesPath = process.resourcesPath, root = repoRoot() } = {}) {
+  if (packaged) return path.join(resourcesPath, 'app.asar.unpacked', 'src', 'renderer');
+  return path.join(root, 'frontend', 'src', 'renderer');
 }
 
 /** A command on the PATH (or a path of its own) as an absolute path, or null when it is not there. */
@@ -194,6 +203,7 @@ module.exports = {
   normalizeResources,
   pythonCandidates,
   pythonWorks,
+  rendererRoot,
   repoRoot,
   resolvePython,
   resourceCandidates,

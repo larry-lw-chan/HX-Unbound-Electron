@@ -1,3 +1,21 @@
+# Modifications — Electron owns and serves the renderer
+
+- Moved `frontend/ui/` to `frontend/src/renderer/`. Electron's own `hxapp://app/` protocol now serves the renderer
+  from the app bundle and proxies `/api/*` and `/assets/*` to Python; `app-protocol.js` rejects paths outside the
+  renderer, sets the page CSP and generates `/api/boot.js` from boot config.
+- Removed Python page assembly (`workbench_page.py`): the backend no longer serves `/`, `/focus`, scripts, styles or
+  renderer files. `/api/config` returns the boot flags and `/api/boot.js` is Electron's; the demo helpers and live
+  banner are static renderer scripts gated by the boot config.
+- Electron unpacks `src/renderer/**` from its asar so Python can still read the picture and metadata assets through
+  `ui_assets.UI`; the app passes the path in `HX_EDIT_UNBOUND_RENDERER`. The Python bundle no longer carries a renderer
+  copy. The backend now serves only its JSON API and HX Edit/art assets.
+- Carries the boot flags in the backend's ready line as well as `/api/config`; Electron uses that copy before the first
+  page request, so there is no start-up race with the local HTTP listener.
+- Added app-protocol tests for static files, boot config, API/asset proxying, traversal refusal and HEAD; updated the
+  packaging, path, page and smoke tests and the architecture docs.
+- Corrected the root and frontend npm package name to `hx-unbound-electron` (and its lockfiles): electron-builder
+  rejects the previous capitalized name before packaging.
+
 # Modifications — Electron is the only page host
 
 - Removed the plain-browser Workbench host: the browser-only `offline-host.js`, its banner stylesheet and the
@@ -23,10 +41,10 @@
 # Modifications — UI images under images/ and static page host assets
 
 - Moved all UI image asset folders — `helix_model_icons`, `nam_capture_icons`, `nam_category_icons`, `nav_images` and
-  `focus_backgrounds` — under `frontend/ui/images/`. Updated every backend lookup, test path, tooling script and doc
+  `focus_backgrounds` — under `frontend/src/renderer/images/`. Updated every backend lookup, test path, tooling script and doc
   reference; the asset folders themselves keep their internal relative references.
 - Moved the inline browser/live host scripts, the bundled demo helper script, and their injected styles out of
-  `workbench_page.py` into static files under `frontend/ui/` (`offline-host.js`, `embedded-host.js`,
+  `workbench_page.py` into static files under `frontend/src/renderer/` (`offline-host.js`, `embedded-host.js`,
   `demo-helpers.js`, `live-banner.js`, `demo-tone.css`, `offline-banner.css`, `live-banner.css`). The page assembler
   reads them once through a small cache, with identical generated page text.
 
@@ -36,7 +54,7 @@
   callers and tests: `demo_session.py` (demo preset, `DemoSession`), `workbench_page.py` (page text, host scripts,
   live banner and page assembly), `http_server.py` (`DemoServer`, `DemoHandler`, catalog loading) and a small
   `workbench_demo.py` CLI entry point.
-- Extracted the active pages' inline CSS into `frontend/ui/workbench.css` and `frontend/ui/focus_view.css`; the HTML
+- Extracted the active pages' inline CSS into `frontend/src/renderer/workbench.css` and `frontend/src/renderer/focus_view.css`; the HTML
   files now load those static stylesheets.
 - Enabled Electron `contextIsolation` for the Workbench window. The preload now exposes the page host through
   `contextBridge` as `window.hxWebview`; the page prefers that host and still accepts the browser demo's
@@ -60,8 +78,8 @@
   exception handlers and traces failures instead of silently swallowing them.
 - Added `backend/src/atomic_write.py` (used by settings, DSP costs, TONE3000 links and library pictures) and
   `backend/src/helix_catalog.py` (the shared msgpack/NUL-stripping catalog loader).
-- Quarantined 17 unused HX Edit-injection-view files under `frontend/ui/legacy/`, excluded that folder from bundled
-  apps, and retargeted their tests. `library_card.html` stays in `frontend/ui/` because `nam_library.render_library`
+- Quarantined 17 unused HX Edit-injection-view files under `frontend/src/renderer/legacy/`, excluded that folder from bundled
+  apps, and retargeted their tests. `library_card.html` stays in `frontend/src/renderer/` because `nam_library.render_library`
   uses it as its template.
 - Added a GitHub Actions test workflow for pushes and pull requests (Node + Python suites on macOS and Windows), and
   added regression tests for the stereo suffix, HTTP status handling, atomic writes and stdout flushing.
@@ -151,15 +169,15 @@
 
 # Modifications — the GUI lives in frontend
 
-- All GUI files moved from `backend/src` to `frontend/ui`: the five HTML pages, the 18 page JS files, their images
+- All GUI files moved from `backend/src` to `frontend/src/renderer`: the five HTML pages, the 18 page JS files, their images
   (`images/helix_model_icons/`, `images/focus_backgrounds/`, `images/nam_capture_icons/`, `images/nam_category_icons/`, `images/nav_images/`) and
   `real_names.csv`. The native GUI helpers moved from `backend/platform` to `frontend/platform`. `backend/src` now
   holds Python only.
-- `backend/src/ui_assets.py` (new) is the one place Python finds them: `UI` is `frontend/ui` in a checkout and `ui/`
+- `backend/src/ui_assets.py` (new) is the one place Python finds them: `UI` is `frontend/src/renderer` in a checkout and `ui/`
   beside `src/` in the Electron bundle (same layout as platform/lib). `focus_view.py`, `nam_catalog.py`,
   `nam_library.py`, `tone_preview.py`, `capture_icons.py`, `nav_resources.py`, `floor_store.py`, `floor_send.py`,
   `workbench_demo.py`, `start-hx-edit-nam.pyw` and the asset-making scripts read/serve through it; no behaviour changes.
-- `frontend/scripts/bundle-backend.py` copies `frontend/ui` to `vendor/backend/ui` (and `clean` manages it), so the
+- `frontend/scripts/bundle-backend.py` copies `frontend/src/renderer` to `vendor/backend/ui` (and `clean` manages it), so the
   packaged backend has the pages beside `src/`.
 - Tests and Node probes point their page reads at the new folder (via their own `UI` base), and the docs/AGENTS layout
   and frontend README name it.
@@ -171,7 +189,7 @@
   (the unit replies at once and commits a moment later).
 - `backend/src/floor_live.py` — `save` now calls it and clears `modified`: the edit buffer is written to the loaded
   preset's stored slot. It only runs with the page's confirmation flag (`{confirm: true}`); nothing is sent without it.
-- `frontend/ui/workbench.html` — the Save button, the Presets view's Save and Ctrl+S go through `confirmSavePreset`:
+- `frontend/src/renderer/workbench.html` — the Save button, the Presets view's Save and Ctrl+S go through `confirmSavePreset`:
   a confirmation saying the write goes to the Floor's stored copy (flash) and Undo does not take it back. "Save, then
   load" already asks its own question. `ask('save', {confirm: true})` is the one save ask.
 - tests: the 0x47 request + settle (fake USB unit), unconfirmed save sends nothing, a confirmed save stores the
@@ -223,7 +241,7 @@
 - `frontend/src/main.js`, `frontend/src/menu.js` — the app starts the backend with `--live`, and **File → Reload From
   Helix Floor** posts the live session's `reload`.
 - `backend/src/build-windows.py` — packs the three new modules.
-- `frontend/ui/workbench.html` — a block's status line ends with its mono / stereo version: `Reverb · on · stereo`
+- `frontend/src/renderer/workbench.html` — a block's status line ends with its mono / stereo version: `Reverb · on · stereo`
   (by the `@stereo` switch when the model has both versions; a stereo-only model is stereo, the rest mono; the ends,
   the split and the mixer have no version). Also the live `preset` ask now takes the presets list's number and the
   top bar's `previous` / `next` arrows as well as `{setlist, number}`.

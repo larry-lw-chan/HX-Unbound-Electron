@@ -1,4 +1,9 @@
 
+(() => {
+    const boot = window.__HX_BOOT__ || {};
+    if (!boot.live) return;
+    document.documentElement.classList.add('hx-live');
+
     const liveBanner = () => {
         // The Electron page has no live banner until this one is made here.
         let label = document.querySelector('.live-banner .live-label');
@@ -49,3 +54,4 @@
         setInterval(refresh, 5000);
     };
     document.addEventListener('DOMContentLoaded', liveBanner);
+})();

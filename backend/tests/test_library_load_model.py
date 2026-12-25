@@ -10,7 +10,7 @@ import unittest
 from pathlib import Path
 
 SRC = Path(__file__).resolve().parents[1] / 'src'
-UI = SRC.parent.parent / 'frontend' / 'ui'
+UI = SRC.parent.parent / 'frontend' / 'src' / 'renderer'
 
 
 def run_node(script):

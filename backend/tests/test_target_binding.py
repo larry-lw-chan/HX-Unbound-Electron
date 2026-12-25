@@ -8,7 +8,7 @@ import subprocess
 import pytest
 
 SOURCE = Path(__file__).resolve().parents[1] / 'src'
-UI = SOURCE.parent.parent / 'frontend' / 'ui'
+UI = SOURCE.parent.parent / 'frontend' / 'src' / 'renderer'
 # A prepared copy of stock HX Edit 3.82 kept outside the repository; tests that need it skip without it.
 FIXTURE = SOURCE.parents[2] / 'research/hx-edit-nam-review/floor-port/integrated-candidate-53/app/HX Edit.exe'
 

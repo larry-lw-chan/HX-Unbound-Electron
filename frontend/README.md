@@ -17,18 +17,19 @@ backend keeps the offline demo session and the page's banner says why.
 | Part | Where | What it does |
 |---|---|---|
 | Electron main process | `src/main.js` | the window, the menus, the backend child process and the TONE3000 key window |
+| Renderer server and API proxy | `src/app-protocol.js` | serves `hxapp://app/` from `src/renderer/`, the generated boot config, and proxies `/api/*` and `/assets/*` to the Python backend |
 | Preload | `src/preload.js`, `src/bridge.js` | is the page's only host: `window.hxWebview` over the backend's HTTP API, `choose` requests to the app's dialogs |
 | Library and files | `src/library.js` | the app's dialogs and uploads/downloads: NAM captures and folders, pictures (resized to 256 px), preset JSON, HLX/HLS/HLB, captures |
 | Backend supervisor | `src/backend.js` | starts `workbench_demo.py`, reads its ready line, stops it cleanly |
 | Paths and runtimes | `src/paths.js` | finds the backend, the Python runtime and HX Edit 3.82's `res` folder (checkout and packaged) |
 | TONE3000 key | `src/live.js` | the saved TONE3000 Publishable Key file |
 | Live Workbench over USB | `../backend/src/floor_live.py` | `workbench_demo.py --live`: the Helix's own preset in the editor (HX Edit must be closed) |
-| Pages and their pictures | `ui/` | `workbench.html`, `focus_view.html`, their JavaScript and styles, and the image folders under `ui/images/`; the backend serves them from here (`../backend/src/ui_assets.py`). The Workbench reads `/api/boot.js` before its script to choose its demo or live wording and controls. |
+| Pages and their pictures | `src/renderer/` | `workbench.html`, `focus_view.html`, their JavaScript and styles, and the image folders under `src/renderer/images/`; Electron's app protocol serves them. Python reads the pictures and metadata through `../backend/src/ui_assets.py`. The Workbench reads `/api/boot.js` before its script to choose its demo or live wording and controls. |
 | Menus | `src/menu.js` | File (library files, preset JSON, HLS), Workbench (Tuner, TONE3000 key, demo preset), View, Window, Help |
 | TONE3000 key window | `src/key.html`, `src/key-preload.js` | save or remove the Publishable Key; a saved key is never shown again |
-| Bundler | `../scripts/bundle-backend.py` | builds `build/backend`: Python runtime, `backend/src` + `frontend/ui`, converter |
+| Bundler | `../scripts/bundle-backend.py` | builds `build/backend`: Python runtime, `backend/src`, converter; the renderer is packaged by Electron |
 | Packager | `../scripts/build-macos.sh`, `../scripts/build-windows.py`, `../scripts/after-pack.js` | `electron-builder` `.dmg` on macOS, the NSIS `.exe` on Windows (ad-hoc signed on macOS when no Developer ID is set) |
-| Legacy HX Edit views | `ui/legacy/` | Old injection-only pages kept for their guard tests; never loaded by the standalone app and excluded from bundles. `ui/library_card.html` is still the Python library template. |
+| Legacy HX Edit views | `src/renderer/legacy/` | Old injection-only pages kept for their guard tests; never loaded by the app and excluded from Electron packaging. `src/renderer/library_card.html` is still the Python library template. |
 
 The electron-builder settings now live in the root `package.json`, with `../electron-builder.config.cjs` supplying the
 `afterPack` function; this folder's manifest only keeps the app metadata, dependencies and Electron's local
@@ -41,7 +42,6 @@ build/backend/
   runtime/           python-build-standalone 3.13.7 (installed with uv) + msgpack, Pillow, pyusb (libusb-package on
                      Windows); bin/python3.13 on macOS, python.exe on Windows
   src/               backend/src: the Python modules only (workbench_demo.py, focus_view.py, …)
-  ui/                frontend/ui: the pages (HTML), their JavaScript and pictures
   lib/               the 9 bundled NAM converter files: workbench_demo.py looks in lib/ (beside src/)
   art/               optional picture pack (--with-art)
   manifest.json      what the bundle holds
@@ -62,8 +62,9 @@ In a checkout the app uses, in order:
 * the backend sources in `../backend` — the live Python files, always (`backend/src`); the copy inside
   `frontend/build/backend` is only for the packaged app (set `HX_EDIT_UNBOUND_BACKEND="$PWD/frontend/build/backend"` to
   run that bundled layout on purpose);
-* the GUI files in `ui/` — the pages, their JavaScript and pictures (`backend/src/ui_assets.py` finds them there, or
-  `ui/` beside `src/` in the bundle);
+* the renderer in `src/renderer/` — Electron serves it at `hxapp://app/`; Python reads its pictures and metadata
+  through `backend/src/ui_assets.py`. In a packaged app Electron's `asarUnpack` makes the renderer a real path under
+  `Resources/app.asar.unpacked/src/renderer` and passes it to Python;
 * the Python in `build/backend/runtime` if bundled, else a `.venv` in the project or in an existing install, else
   `python3` on the PATH — each checked for `msgpack` and `Pillow`;
 * HX Edit 3.82's `res` folder (`/Applications/Line6/HX Edit.app/Contents/Resources` and the usual places); if it is
@@ -91,7 +92,7 @@ HX_EDIT_UNBOUND_PYTHON=/path/to/python3 npm start
 
 ```bash
 cd frontend  && npm test                    # node:test: paths, backend, bridge, live, menus, and a real backend smoke test
-cd ../backend && python3 -m pytest tests    # the backend's own tests, embedded page + server included
+cd .. && .venv/bin/python -m pytest -q       # the backend's API, catalog, session, asset and packaging tests
 ```
 
 The smoke test starts `workbench_demo.py` and speaks to it over HTTP; it is skipped when this machine has no
@@ -173,14 +174,14 @@ in `%ProgramFiles%\Line6\HX Edit\res` or `%LOCALAPPDATA%\HX Edit NAM`; the live 
 Electron preload exposes that host; no browser-side host is supported:
 
 ```
-workbench.html  ⇄  window.hxWebview (preload / bridge.js)  ⇄  http://127.0.0.1:<port>/api/*  (workbench_demo.py)
-                        │
-                        └── hx:choose (IPC) ──▶ src/main.js: file dialogs, picture resize, upload/download
+hxapp://app/ (src/renderer)  ⇄  window.hxWebview (preload / bridge.js)  ⇄  app protocol  ⇄  http://127.0.0.1:<port>/api/* (Python)
+                                                      │
+                                                      └── hx:choose (IPC) ──▶ src/main.js: file dialogs, picture resize, upload/download
 ```
 
-The backend prints one ready line on stdout (`HX_EDIT_UNBOUND_READY {"url": …, "port": …}`), and stops by itself when
-its stdin closes — so it cannot outlive the app. It serves the Workbench page through `workbench_demo.embedded_page()`:
-the Electron preload is the host.
+The backend prints one ready line on stdout (`HX_EDIT_UNBOUND_READY {"url": …, "port": …, "boot": {"demo": …, "live": …}}`),
+and stops by itself when its stdin closes — so it cannot outlive the app. It serves only the JSON API and HX Edit/art
+assets; Electron's `app-protocol.js` serves the static Workbench and Focus pages and the generated `/api/boot.js`.
 
 **Editor | Focus** in the Workbench's top bar opens the **Focus view** (`/focus`): Focus Mode's own page
 (`focus_view.html`) in the same window and the same session — the preset, the block you picked and the undo history are
