@@ -1,0 +1,44 @@
+name: Tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  test:
+    # The desktop app supports macOS and Windows; run both suites on each on every pull request.
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      - name: Install dependencies (frontend npm + backend .venv)
+        run: npm install --no-audit --no-fund
+
+      - name: Run the Node tests
+        run: npm test
+
+      - name: Run the Python tests
+        shell: bash
+        run: |
+          if [ -f .venv/bin/python ]; then
+            .venv/bin/python -m pytest -q
+          else
+            .venv/Scripts/python.exe -m pytest -q
+          fi

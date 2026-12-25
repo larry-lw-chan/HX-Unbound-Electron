@@ -136,10 +136,10 @@ class CaptureIconPlumbingTests(unittest.TestCase):
             self.assertEqual(len(copied), len(list(FOLDER.glob('*.png'))))
 
     def test_capture_rows_load_pictures_by_name_with_a_fallback(self):
-        source = (UI / 'tone_view.js').read_text(encoding='utf-8')
+        source = (UI / 'legacy' / 'tone_view.js').read_text(encoding='utf-8')
         self.assertIn('`NAMCAP_${icon}.png`', source)
         self.assertIn('image.isNull() ? frame.image : image', source)
-        self.assertIn("icon: capture.icon || ''", (UI / 'nam_view.js').read_text(encoding='utf-8'))
+        self.assertIn("icon: capture.icon || ''", (UI / 'legacy' / 'nam_view.js').read_text(encoding='utf-8'))
 
 
 def tiny_png(width=2, height=2, red=200):

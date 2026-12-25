@@ -14,7 +14,7 @@ ROOT = Path(__file__).resolve().parents[1]
 SRC = ROOT / 'src'
 UI = ROOT.parent / 'frontend' / 'ui'
 NODE = shutil.which('node')
-TONE = (UI / 'tone_view.js').read_text(encoding='utf-8')
+TONE = (UI / 'legacy' / 'tone_view.js').read_text(encoding='utf-8')
 
 
 def function(name):

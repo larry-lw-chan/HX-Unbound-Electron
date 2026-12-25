@@ -64,7 +64,7 @@ globalThis.Process = { arch: 'ia32', pointerSize: 4, getModuleByName: module };
 globalThis.Interceptor = { attach(at, callbacks) { hook = { at: at.v, ...callbacks }; return { detach() {} }; } };
 globalThis.send = m => sent.push(m);
 globalThis.recv = (type, callback) => waiting.push({ type, callback });
-""" + (UI / 'menu_dark.js').read_text(encoding='utf-8') + r"""
+""" + (UI / 'legacy' / 'menu_dark.js').read_text(encoding='utf-8') + r"""
 installMenuDark();
 const tell = payload => { const next = waiting.shift(); next.callback({ payload }); };
 function message(hwnd, number, lParam) {

@@ -34,7 +34,7 @@ except ImportError:  # pragma: no cover - the replay of the stub needs it
 
 
 def view_text():
-    return (UI / 'tone_view.js').read_text(encoding='utf-8').replace('\r\n', '\n')
+    return (UI / 'legacy' / 'tone_view.js').read_text(encoding='utf-8').replace('\r\n', '\n')
 
 
 def side_code(view, start_marker):

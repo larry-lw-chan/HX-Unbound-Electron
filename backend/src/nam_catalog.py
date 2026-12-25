@@ -15,6 +15,8 @@ from xml.etree import ElementTree as ET
 
 import msgpack
 
+from atomic_write import write_json
+from helix_catalog import load as load_msgpack
 from nam_inventory import HX_NAM_DEVICES
 
 import ui_assets
@@ -194,8 +196,8 @@ def read_names(path):
 def rename_stock_models(resources, names):
     definitions_path = resources / 'HelixModelDefs.bin'
     catalog_path = resources / 'HX_ModelCatalog.bin'
-    definitions = msgpack.unpackb(definitions_path.read_bytes())
-    catalog = msgpack.unpackb(catalog_path.read_bytes())
+    definitions = load_msgpack(definitions_path)
+    catalog = load_msgpack(catalog_path)
     for model in definitions:
         symbol = model['symbolicID\0']
         if symbol in names:
@@ -232,7 +234,7 @@ def patch_catalog(resources, layers=False, pedal=False, *, nam_load=None, pedal_
     if symbols[NAM_ID]['symbol'] != 'HelixPlugin_AppDSPFlow1Input':
         raise ValueError('Unexpected HX Edit symbol table at model ID 380.')
 
-    definitions = msgpack.unpackb(definitions_path.read_bytes())
+    definitions = load_msgpack(definitions_path)
     by_symbol = {model['symbolicID\0']: model for model in definitions}
     model = copy.deepcopy(by_symbol['HD2_AmpLine6Clarity\0'])
     amp_params = {p['symbolicID\0']: p for p in model['params\0']}
@@ -266,7 +268,7 @@ def patch_catalog(resources, layers=False, pedal=False, *, nam_load=None, pedal_
         block.update({'name\0': nul(name), 'symbolicID\0': nul(symbol), 'load\0': load})
         definitions.append(block)
 
-    catalog = msgpack.unpackb(catalog_path.read_bytes())
+    catalog = load_msgpack(catalog_path)
     amp = next(c for c in catalog['categories\0'] if c['name\0'] == 'Amp\0')
     folders = amp['subcategories\0']
     guitar = next(c for c in folders if c['name\0'] == 'Guitar\0')
@@ -566,7 +568,7 @@ def patch_nam_category(resources):
     """
     patch_model_lock(resources)
     catalog_path = resources / 'HX_ModelCatalog.bin'
-    catalog = msgpack.unpackb(catalog_path.read_bytes())
+    catalog = load_msgpack(catalog_path)
     categories = catalog['categories\0']
     if any(category['name\0'] == nul(NAM_CATEGORY_GROUPS[0][0]) for category in categories):
         return
@@ -627,7 +629,7 @@ def patch_hx_catalog(resources, hx_nam):
     if donor['symbol'] != 'HD2_DistXenomorphFuzzMono':
         raise ValueError('Unexpected HX Edit symbol table at model ID 555.')
 
-    definitions = msgpack.unpackb(definitions_path.read_bytes())
+    definitions = load_msgpack(definitions_path)
     stock_id = 'HD2_DistXenomorphFuzz\0'
     model = copy.deepcopy(next(model for model in definitions if model['symbolicID\0'] == stock_id))
     params = model['params\0'][:10]
@@ -650,7 +652,7 @@ def patch_hx_catalog(resources, hx_nam):
     del model['load_stereo\0']
     definitions.append(model)
 
-    catalog = msgpack.unpackb(catalog_path.read_bytes())
+    catalog = load_msgpack(catalog_path)
     categories = {category['name\0']: category for category in catalog['categories\0']}
     mono, stereo = (next(folder['models\0'] for folder in categories['Distortion\0']['subcategories\0']
                          if folder['name\0'] == name) for name in ('Mono\0', 'Stereo\0'))
@@ -726,7 +728,7 @@ def patch_library(resources, scan_error):
 def ir_parameters(resources):
     """Map every model symbol to its IR-slot parameters; Clear protection fails on unknown models."""
     catalog = {}
-    for model in msgpack.unpackb((resources / 'HelixModelDefs.bin').read_bytes()):
+    for model in load_msgpack(resources / 'HelixModelDefs.bin'):
         symbol = model['symbolicID\0'].rstrip('\0')
         params = [p['symbolicID\0'].rstrip('\0') for p in model.get('params\0', [])
                   if p.get('displayType\0') == 'ir_select\0']
@@ -740,7 +742,7 @@ def model_loads(resources):
     A stereo-only model has no mono `load` (the legacy reverbs, Ping Pong, the rotary speakers...): its `load_stereo`
     is its figure."""
     try:
-        definitions = msgpack.unpackb(Path(resources, 'HelixModelDefs.bin').read_bytes())
+        definitions = load_msgpack(Path(resources, 'HelixModelDefs.bin'))
         loads = {}
         for model in definitions:
             if not isinstance(model, dict) or not model.get('symbolicID\0'):
@@ -762,7 +764,7 @@ BLOCK_TYPES = {1: 1, 13: 1, 2: 2, 19: 2, 16: 5, 15: 6}
 def model_types(resources):
     """{model symbol: @type} for a one-block favorite of each model (dragging from the block picker)."""
     try:
-        definitions = msgpack.unpackb(Path(resources, 'HelixModelDefs.bin').read_bytes())
+        definitions = load_msgpack(Path(resources, 'HelixModelDefs.bin'))
     except (OSError, ValueError, msgpack.exceptions.ExtraData):
         return {}
     types = {}
@@ -790,22 +792,7 @@ SETTINGS_LOCK = threading.RLock()
 
 
 def write_settings(settings):
-    SETTINGS.parent.mkdir(parents=True, exist_ok=True)
-    fd, temporary = tempfile.mkstemp(prefix='settings-', suffix='.tmp', dir=SETTINGS.parent)
-    try:
-        with os.fdopen(fd, 'w', encoding='utf-8') as file:
-            file.write(json.dumps(settings, indent=2) + '\n')
-        for attempt in range(5):
-            try:
-                os.replace(temporary, SETTINGS)
-                return
-            except PermissionError:
-                if attempt == 4:
-                    raise
-                time.sleep(0.02)
-    finally:
-        if os.path.exists(temporary):
-            os.remove(temporary)
+    write_json(SETTINGS, settings, retries=4, retry_delay=0.02)
 
 
 def save_setting(key, value):

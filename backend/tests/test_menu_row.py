@@ -29,7 +29,7 @@ globalThis.NativeFunction = function () { return menu => menus.has(menu.v) ? 1 :
 globalThis.Interceptor = { attach(at, callbacks) { hook = { at: at.v, ...callbacks }; return { detach() {} }; } };
 globalThis.send = m => sent.push(m);
 globalThis.recv = (type, callback) => waiting.push({ type, callback });
-""" + (UI / 'menu_row.js').read_text(encoding='utf-8') + r"""
+""" + (UI / 'legacy' / 'menu_row.js').read_text(encoding='utf-8') + r"""
 installMenuRow();
 const tell = payload => { const next = waiting.shift(); next.callback({ payload }); };
 function search(returnAddress, menu) {
@@ -88,7 +88,7 @@ class MenuRowTests(unittest.TestCase):
 
     def test_the_guards_hold_no_address_that_moves_with_the_program(self):
         # HX Edit.exe has a dynamic base: its absolute operands (the GetMenu import, ff 15 ...) change from run to run.
-        source = (UI / 'menu_row.js').read_text(encoding='utf-8')
+        source = (UI / 'legacy' / 'menu_row.js').read_text(encoding='utf-8')
         guards = source[source.index('const menuRowGuards'):source.index('function installMenuRow()')]
         self.assertNotIn('ff15', guards)
         self.assertNotIn('c98478', guards.replace('0x', ''))

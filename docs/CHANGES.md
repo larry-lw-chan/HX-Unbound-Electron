@@ -1,3 +1,26 @@
+# Modifications — correctness pass, shared helpers and legacy UI quarantine
+
+- Fixed `floor_live.catalog_symbol()` to read the six-character `Stereo` suffix through `variant_of()` instead of a
+  four-character slice.
+- Removed the duplicate demo text replacement in `workbench_demo._demo_source()`; moved `live_status()` onto
+  `DemoServer`, initialized `live_error` in its constructor, and replaced the four repeated POST body readers with
+  `_read_body()` / `_read_json_body()`.
+- Aligned the app version to 1.2.0 in both package manifests, both lockfiles and the build workflow defaults. The
+  missing-catalog dialog no longer hardcodes a macOS path on Windows.
+- `bridge.js` and `library.js` now check `response.ok` before parsing JSON and report the HTTP status.
+- `backend.js` shares one line splitter for stdout and stderr and flushes a final stdout line without a newline.
+  Main-window menu actions now travel over a small preload IPC channel instead of `executeJavaScript` injection, and
+  `saveConfig()` writes through a temporary file and rename.
+- The live banner guards overlapping status requests and checks HTTP status; `floor_usb.py` narrows its cleanup
+  exception handlers and traces failures instead of silently swallowing them.
+- Added `backend/src/atomic_write.py` (used by settings, DSP costs, TONE3000 links and library pictures) and
+  `backend/src/helix_catalog.py` (the shared msgpack/NUL-stripping catalog loader).
+- Quarantined 17 unused HX Edit-injection-view files under `frontend/ui/legacy/`, excluded that folder from bundled
+  apps, and retargeted their tests. `library_card.html` stays in `frontend/ui/` because `nam_library.render_library`
+  uses it as its template.
+- Added a GitHub Actions test workflow for pushes and pull requests (Node + Python suites on macOS and Windows), and
+  added regression tests for the stereo suffix, HTTP status handling, atomic writes and stdout flushing.
+
 # Modifications — root setup command and root scripts
 
 - Added a root `package.json`: `npm install` at the repository root runs the frontend's npm install into

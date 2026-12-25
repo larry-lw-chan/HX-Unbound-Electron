@@ -26,7 +26,7 @@ globalThis.Process = { arch: 'ia32', pointerSize: 4, mainModule: { base: new P(0
 globalThis.NativeFunction = function () { return () => visible; };
 globalThis.Interceptor = { attach(at, callbacks) { hook = { at: at.v, ...callbacks }; return { detach() {} }; } };
 globalThis.send = m => sent.push(m);
-""" + (UI / 'window_keep.js').read_text(encoding='utf-8') + r"""
+""" + (UI / 'legacy' / 'window_keep.js').read_text(encoding='utf-8') + r"""
 installWindowKeeper();
 function call(returnAddress, hwnd, isVisible) {
   visible = isVisible; const args = [new P(hwnd)];

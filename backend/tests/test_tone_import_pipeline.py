@@ -47,7 +47,7 @@ class ToneImportPipelineTests(unittest.TestCase):
                 {'file': first + '\0other.wav', 'error': 'does not fit'},
             ]
             run = subprocess.run(['node', str(ROOT.parent / 'tests' / 'tone_import_pipeline_probe.cjs')],
-                                 input=json.dumps({'root': str(ROOT), 'source': str(UI / 'nam_import.js'),
+                                 input=json.dumps({'root': str(ROOT), 'source': str(UI / 'legacy' / 'nam_import.js'),
                                                    'python': sys.executable, 'scenarios': scenarios}),
                                  capture_output=True, text=True, encoding='utf-8', timeout=30)
             self.assertEqual(run.returncode, 0, run.stdout + run.stderr)

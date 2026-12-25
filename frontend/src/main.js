@@ -44,11 +44,19 @@ function loadConfig() {
 }
 
 function saveConfig(value) {
+  const target = configPath();
+  let temporary = null;
   try {
-    fs.mkdirSync(path.dirname(configPath()), { recursive: true });
-    fs.writeFileSync(configPath(), JSON.stringify(value, null, 2));
+    fs.mkdirSync(path.dirname(target), { recursive: true });
+    temporary = `${target}.${process.pid}.tmp`;
+    fs.writeFileSync(temporary, JSON.stringify(value, null, 2));
+    fs.renameSync(temporary, target);
+    temporary = null;
   } catch (error) {
-    log(`could not save ${configPath()}: ${error.message}`);
+    log(`could not save ${target}: ${error.message}`);
+    if (temporary) {
+      try { fs.unlinkSync(temporary); } catch (ignored) { /* the temporary file was never created */ }
+    }
   }
 }
 
@@ -78,8 +86,14 @@ function ensureResources(config) {
       title: APP_NAME,
       message: 'Find Line 6 HX Edit 3.82',
       detail: 'HX Edit Unbound reads the model catalog from Line 6 HX Edit 3.82 (HelixModelDefs.bin, HX_ModelCatalog.bin '
-        + 'and HelixControls.json).\n\nIt was not found in /Applications/Line6/HX Edit.app. Install HX Edit 3.82, or '
-        + 'choose its “res” folder (inside HX Edit.app › Contents › Resources) now.',
+        + 'and HelixControls.json).\n\n'
+        + (process.platform === 'darwin'
+          ? 'It was not found in /Applications/Line6/HX Edit.app. Install HX Edit 3.82, or choose its “res” folder '
+            + '(inside HX Edit.app › Contents › Resources) now.'
+          : process.platform === 'win32'
+            ? 'It was not found under C:\\Program Files (x86)\\Line6\\HX Edit\\res or '
+              + 'C:\\Program Files\\Line6\\HX Edit\\res. Install HX Edit 3.82, or choose its “res” folder now.'
+            : 'Install HX Edit 3.82, or choose its “res” folder now.'),
       buttons: ['Choose Folder…', 'Quit'],
       defaultId: 0,
       cancelId: 1,
@@ -279,9 +293,10 @@ function tool(work) {
     .catch(error => send(notice(error.message)));
 }
 
-function clickInPage(script) {
+function pageAction(name) {
   if (!mainWindow || mainWindow.isDestroyed()) return Promise.resolve();
-  return mainWindow.webContents.executeJavaScript(script, true).catch(error => log(`page script failed: ${error.message}`));
+  mainWindow.webContents.send('hx:action', name);
+  return Promise.resolve();
 }
 
 const actions = {
@@ -291,15 +306,15 @@ const actions = {
   importJson: () => tool(() => library.importJson()),
   exportPreset: () => tool(() => library.exportPreset()),
   exportHls: () => tool(() => library.exportHls()),
-  tuner: () => clickInPage("document.getElementById('tuner')?.click()"),
+  tuner: () => pageAction('tuner'),
   toneKey: () => openToneKeyWindow(),
   revealData: () => {
     const folder = paths.dataFolder();
     try { fs.mkdirSync(folder, { recursive: true }); } catch (error) { /* already there */ }
     shell.openPath(folder);
   },
-  nextPreset: () => clickInPage("window.chrome && window.chrome.webview && window.chrome.webview.postMessage(JSON.stringify({name: 'preset', value: 'next'}))"),
-  reloadFloor: () => clickInPage("window.chrome && window.chrome.webview && window.chrome.webview.postMessage(JSON.stringify({name: 'reload'}))"),
+  nextPreset: () => pageAction('nextPreset'),
+  reloadFloor: () => pageAction('reloadFloor'),
   openDocs: () => openExternal(DOCS_URL),
   openProject: () => openExternal(PROJECT_URL),
 };

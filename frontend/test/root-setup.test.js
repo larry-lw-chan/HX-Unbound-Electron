@@ -16,6 +16,10 @@ const setupScript = fs.readFileSync(path.join(ROOT, 'scripts', 'setup-dependenci
 
 test('root manifest wires one setup command', () => {
   assert.equal(manifest.workspaces, undefined);
+  assert.equal(manifest.version, frontendManifest.version);
+  for (const lock of ['package-lock.json', path.join('frontend', 'package-lock.json')]) {
+    assert.equal(JSON.parse(fs.readFileSync(path.join(ROOT, lock), 'utf8')).version, manifest.version);
+  }
   assert.equal(manifest.scripts.setup, 'node scripts/setup-dependencies.mjs');
   assert.equal(manifest.scripts.postinstall, 'node scripts/setup-dependencies.mjs');
   assert.equal(manifest.scripts['install:frontend'], 'node scripts/setup-dependencies.mjs --frontend-only');

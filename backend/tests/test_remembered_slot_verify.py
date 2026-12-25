@@ -17,7 +17,7 @@ UI = ROOT.parent.parent / 'frontend' / 'ui'          # the pages, their scripts 
 PLATFORM = Path(__file__).resolve().parents[2] / 'frontend' / 'platform' / 'windows'
 
 def _view_methods(*spans):
-    view = (UI / 'nam_view.js').read_text(encoding='utf-8')
+    view = (UI / 'legacy' / 'nam_view.js').read_text(encoding='utf-8')
     return '\n'.join(view[view.index(start):view.index(end)] for start, end in spans)
 
 def _run(code):
@@ -27,7 +27,7 @@ def _run(code):
 @unittest.skipUnless(shutil.which('node'), 'Node is required for the slot-check replay')
 class RememberedSlotIsNotProofTests(unittest.TestCase):
     def view_harness(self):
-        ledger = (UI / 'library_slot_state.js').read_text(encoding='utf-8')
+        ledger = (UI / 'legacy' / 'library_slot_state.js').read_text(encoding='utf-8')
         ledger = ledger[:ledger.index('// Attach the verifier only')]
         methods = _view_methods(('    acceptRememberedSlot(slot) {', '    invalidateVerifiedSlots('),
                                 ('    recordVerifiedSlot(', '    setDiscoveryLocked('),
@@ -133,7 +133,7 @@ assert.deepEqual(plans.map(p=>p.slot),[9,9,40,41]);
 automatic.requestVerification({fresh:true});automatic.invalidate();tick();tick(1501);tick();
 assert.equal(automatic.inspect().fresh,false);assert.deepEqual(plans.map(p=>p.slot),[9,9,40,41]);
 '''
-        source = (UI / 'automatic_slot_discovery.js').read_text(encoding='utf-8')
+        source = (UI / 'legacy' / 'automatic_slot_discovery.js').read_text(encoding='utf-8')
         code_ok, output = _run(source + '\n' + code)
         self.assertEqual(code_ok, 0, output)
 

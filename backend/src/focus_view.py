@@ -15,6 +15,7 @@ import msgpack
 
 import capture_icons
 import floor_store
+import helix_catalog
 import ui_assets
 
 ROOT = Path(__file__).resolve().parent
@@ -36,15 +37,6 @@ HIDDEN = ('@enabled', '@stereo', '@bypassvolume', '@type', '@model', '@position'
 LABEL_KEYS = {label: key for key, label in floor_store.CATEGORY_LABELS.items()}
 # The 800 x 480 backgrounds are already framed for the Floor: the gear's base is at 300 of 480.
 SMALL_SCENE = {'w': 800, 'h': 480, 'focus': [0.5, 0.625], 'zoom': 1.0, 'gain': 1.0}
-
-
-def _clean(value):
-    """The msgpack files end every string with a NUL."""
-    if isinstance(value, dict):
-        return {_clean(k): _clean(v) for k, v in value.items()}
-    if isinstance(value, list):
-        return [_clean(v) for v in value]
-    return value.rstrip('\0') if isinstance(value, str) else value
 
 
 def _control(controls, display):
@@ -445,8 +437,8 @@ def catalog(resources, settings=None):
      renders as "model:<HX Edit's picture file>", the capture pictures as "capture:<id>"),
      "nam_kinds": [{name, gears}]: the kinds of NAM capture, in the block picker's order (the last takes the rest)}"""
     resources = Path(resources)
-    definitions = _clean(msgpack.unpackb((resources / 'HelixModelDefs.bin').read_bytes()))
-    tree = _clean(msgpack.unpackb((resources / 'HX_ModelCatalog.bin').read_bytes()))
+    definitions = helix_catalog.load(resources / 'HelixModelDefs.bin', clean_strings=True)
+    tree = helix_catalog.load(resources / 'HX_ModelCatalog.bin', clean_strings=True)
     controls = json.loads((resources / 'HelixControls.json').read_text(encoding='utf-8', errors='replace'))
     folders = art_folders(resources, settings)
     from nam_catalog import real_gear_picture
@@ -575,7 +567,7 @@ def model_stereo_loads(resources):
 def _loads(resources):
     """{model: (its mono `load`, its stereo `load_stereo`)} of HelixModelDefs.bin, each None where HX Edit has none."""
     try:
-        definitions = _clean(msgpack.unpackb((Path(resources) / 'HelixModelDefs.bin').read_bytes()))
+        definitions = helix_catalog.load(Path(resources) / 'HelixModelDefs.bin', clean_strings=True)
     except (OSError, ValueError, msgpack.exceptions.ExtraData):
         return {}
 

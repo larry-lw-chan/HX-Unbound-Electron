@@ -228,3 +228,18 @@ test('an unknown choose kind is answered with a notice', async () => {
   assert.equal(messages[0].type, 'notice');
   assert.equal(dialog.calls.length, 0);
 });
+
+test('a failed library request reports the server status instead of parsing its body', async () => {
+  const folder = tempDir();
+  const capture = path.join(folder, 'Brit Gold.nam');
+  fs.writeFileSync(capture, '{"architecture":"WaveNet"}');
+  const dialog = fakeDialog({ open: [{ canceled: false, filePaths: [capture] }] });
+  let parsed = false;
+  const fetchImpl = async () => ({ ok: false, status: 503, headers: { get: () => null },
+    json: async () => { parsed = true; return []; } });
+  const library = createLibrary({ dialog, nativeImage: {}, baseUrl: 'http://127.0.0.1:9999/', fetchImpl });
+  const messages = await library.choose({ kind: 'nam' });
+  assert.equal(parsed, false);
+  assert.equal(messages[0].type, 'notice');
+  assert.match(messages[0].text, /503/);
+});

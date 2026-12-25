@@ -19,6 +19,7 @@ from pathlib import Path
 import floor_firmware
 import floor_usb
 import helix_blob
+import helix_catalog
 import workbench_demo
 
 # The unit's own block layouts (body key 9): what a block of each kind looks like. helix-lt-nam's hx_smoke.py names
@@ -86,11 +87,7 @@ def symbol_table(resources, identity=None):
 def model_defaults(resources):
     """{symbol: {parameter: default}} from HX Edit's HelixModelDefs.bin: every parameter a model has, including the
     ones the catalog hides (a time or rate control's SyncSelect and TempoSync switch)."""
-    import msgpack
-
-    import focus_view
-
-    definitions = focus_view._clean(msgpack.unpackb((Path(resources) / 'HelixModelDefs.bin').read_bytes()))
+    definitions = helix_catalog.load(Path(resources) / 'HelixModelDefs.bin', clean_strings=True)
     out = {}
     for model in definitions:
         if not isinstance(model, dict) or not model.get('symbolicID'):
@@ -162,7 +159,7 @@ class LiveSession(workbench_demo.DemoSession):
             return '', None
         models = self.catalog.get('models', {})
         if symbol in models:
-            return symbol, VARIANT_STEREO.get(symbol[-4:]) if symbol[-4:] in VARIANT_STEREO else None
+            return symbol, variant_of(symbol)[1]
         base, stereo = variant_of(symbol)
         return (base, stereo) if base in models else (symbol, None)
 

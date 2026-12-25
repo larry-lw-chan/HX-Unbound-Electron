@@ -116,3 +116,26 @@ test('malformed posts are ignored', () => {
     bridge.webview.postMessage(null);
   });
 });
+
+test('an HTTP error from the backend becomes a notice with its status', async () => {
+  let parsed = false;
+  const fetchImpl = async () => ({ ok: false, status: 500, json: async () => { parsed = true; return []; } });
+  const bridge = createBridge({ baseUrl: 'http://127.0.0.1:9999', invoke: async () => [], fetchImpl });
+  const got = [];
+  bridge.webview.addEventListener('message', event => got.push(event.data));
+  await bridge.action({ name: 'undo' });
+  assert.equal(parsed, false);
+  assert.equal(got[0].type, 'notice');
+  assert.match(got[0].text, /500/);
+});
+
+test('boot does not parse a failed backend response as state', async () => {
+  let parsed = false;
+  const fetchImpl = async () => ({ ok: false, status: 502, json: async () => { parsed = true; return []; } });
+  const bridge = createBridge({ baseUrl: 'http://127.0.0.1:9999', invoke: async () => [], fetchImpl });
+  const got = [];
+  bridge.webview.addEventListener('message', event => got.push(event.data));
+  await bridge.boot();
+  assert.equal(parsed, false);
+  assert.match(got[0].text, /502/);
+});

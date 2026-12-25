@@ -13,6 +13,7 @@ from urllib.error import HTTPError, URLError
 from urllib.parse import parse_qs, urlencode, urlsplit
 from urllib.request import HTTPRedirectHandler, Request, build_opener
 
+from atomic_write import write_json
 from nam_convert import IR_NAME_LIMIT, convert_batch
 
 
@@ -46,9 +47,7 @@ def remember_link(model_id, url):
         if links.get(str(int(model_id))) == url:
             return
         links[str(int(model_id))] = url
-        LINKS.parent.mkdir(parents=True, exist_ok=True)
-        LINKS.with_suffix('.tmp').write_text(json.dumps(links), encoding='utf-8')
-        LINKS.with_suffix('.tmp').replace(LINKS)
+        write_json(LINKS, links)
     except (OSError, ValueError) as error:          # the link is a convenience: auditions go on without it
         print(f'Could not remember the TONE3000 link: {error}')
 

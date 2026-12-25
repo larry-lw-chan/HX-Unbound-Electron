@@ -9,7 +9,7 @@ const context=vm.createContext({send:value=>sent.push(value),recv:(kind,fn)=>rec
   toneView:{openBrowser:(hwnd,options)=>{opened.push([hwnd,options]);return true;},
     makeNamBlock:gear=>{made.push(gear);return blockResult;},selectedIsNam:()=>blockReady,
     startChainDrag:id=>{started.push(id);return nativeOk;},chainDragTook:id=>taken.delete(id)},navigationBanner:{dockPanel:()=>42}});
-vm.runInContext(fs.readFileSync(path.join(root,'nam_sidebar.js'),'utf8'),context,{timeout:1000});
+vm.runInContext(fs.readFileSync(path.join(root,'legacy','nam_sidebar.js'),'utf8'),context,{timeout:1000});
 context.installNamSidebar(namView);
 sink({visible:true},window);sink({visible:true},window);
 assert.equal(sent.length,1,'Unchanged mouse/paint geometry does not republish');
@@ -74,7 +74,7 @@ assert.equal(sent.at(-1).type,'namSidebarResult');assert.equal(sent.at(-1).busy,
   namView.clickChain=click;run();
 }
 
-const source=fs.readFileSync(path.join(root,'nam_view.js'),'utf8');
+const source=fs.readFileSync(path.join(root,'legacy','nam_view.js'),'utf8');
 const begin=source.indexOf('  function sidebarPresentation()'),end=source.indexOf('  function pumpSidebarPresentation(',begin);
 const seen=new Map(),changes=[];
 const widget=id=>({id,isNull:()=>false});

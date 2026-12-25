@@ -33,13 +33,27 @@ function createBridge({ baseUrl, invoke, fetchImpl = (...args) => fetch(...args)
 
   const notice = text => [{ type: 'notice', text }];
 
+  const responseError = response => {
+    const error = new Error(response.status
+      ? `The local Workbench server returned HTTP ${response.status}.`
+      : 'The local Workbench server refused the request.');
+    error.httpStatus = response.status;
+    return error;
+  };
+  const readJson = async response => {
+    if (!response.ok) throw responseError(response);
+    return response.json();
+  };
+  const responseNotice = error => notice(error && error.httpStatus
+    ? error.message : 'The local Workbench server is not responding.');
+
   const postJson = async (route, body) => {
     const response = await fetchImpl(url(route), {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(body),
     });
-    return deliver(await response.json());
+    return deliver(await readJson(response));
   };
 
   // One request at a time, in order, as the browser demo's bridge did: a drag's begin/move/end must not overtake.
@@ -47,7 +61,7 @@ function createBridge({ baseUrl, invoke, fetchImpl = (...args) => fetch(...args)
     actionQueue = actionQueue
       .catch(() => {})
       .then(() => postJson('/api/action', request))
-      .catch(() => deliver(notice('The local Workbench server is not responding.')));
+      .catch(error => deliver(responseNotice(error)));
     return actionQueue;
   };
 
@@ -80,9 +94,9 @@ function createBridge({ baseUrl, invoke, fetchImpl = (...args) => fetch(...args)
 
   // workbench.html asks for its boot state once it has loaded: the demo session's catalog, preset, library, look...
   const boot = () => fetchImpl(url('/api/boot'))
-    .then(response => response.json())
+    .then(readJson)
     .then(deliver)
-    .catch(() => deliver(notice('The local Workbench server is not responding.')));
+    .catch(error => deliver(responseNotice(error)));
 
   return { action, boot, deliver, webview };
 }

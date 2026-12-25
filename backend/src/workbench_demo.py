@@ -1819,7 +1819,6 @@ def _demo_source(source: str) -> str:
     source = source.replace("Remove from Floor", "Remove from demo")
     source = source.replace("Versions \u00b7 Put on the Floor uses the ticked one", "Versions \u00b7 demo uses the selected one")
     source = source.replace("Put on the Floor uses the original", "Demo uses the original")
-    source = source.replace("verified ? 'Use on the selected block' : 'Put on the Floor'", "verified ? 'Use on selected block' : 'Add to demo chain'")
     source = source.replace("Captures and IRs share the Floor’s 128 IR slots.", "Captures and IRs share 128 demo slots.")
     return source
 
@@ -1901,24 +1900,40 @@ _LIVE_BANNER_JS = r"""
             banner.append(label);
             document.body.prepend(banner);
         }
+        const readJson = response => {
+            if (!response.ok) throw new Error(`HTTP ${response.status}`);
+            return response.json();
+        };
+        let refreshing = false, loading = false, pending = false;
         const loadState = () => {
             const receive = window.workbenchReceive || window.focusReceive;
             if (typeof receive !== 'function') { window.location.reload(); return; }
-            fetch('/api/boot').then(response => response.json()).then(messages => {
+            if (loading) { pending = true; return; }
+            loading = true;
+            const done = () => {
+                loading = false;
+                if (pending) { pending = false; loadState(); }
+            };
+            fetch('/api/boot').then(readJson).then(messages => {
                 for (const message of Array.isArray(messages) ? messages : []) receive(message);
-            }).catch(() => { window.location.reload(); });
+            }).catch(() => { window.location.reload(); }).finally(done);
         };
-        const refresh = () => fetch('/api/live').then(response => response.json()).then(status => {
-            if (status && status.live) {
-                label.className = 'live-label';
-                label.textContent = `LIVE · ${status.model || 'Helix'} · setlist ${(status.setlist || 0) + 1} preset ${(status.preset || 0) + 1}`
-                    + ` · ${status.name || '(unnamed)'}${status.modified ? ' · edited' : ''}`;
-                if (status.changed) loadState();             // (the unit's own preset switch or knob move: catch up)
-            } else {
-                label.className = 'live-label offline';
-                label.textContent = `NOT CONNECTED${status && status.error ? ' · ' + status.error : ''}`;
-            }
-        }).catch(() => { label.className = 'live-label offline'; label.textContent = 'NOT CONNECTED · the unit is not answering'; });
+        const refresh = () => {
+            if (refreshing) return;
+            refreshing = true;
+            fetch('/api/live').then(readJson).then(status => {
+                if (status && status.live) {
+                    label.className = 'live-label';
+                    label.textContent = `LIVE · ${status.model || 'Helix'} · setlist ${(status.setlist || 0) + 1} preset ${(status.preset || 0) + 1}`
+                        + ` · ${status.name || '(unnamed)'}${status.modified ? ' · edited' : ''}`;
+                    if (status.changed) loadState();         // (the unit's own preset switch or knob move: catch up)
+                } else {
+                    label.className = 'live-label offline';
+                    label.textContent = `NOT CONNECTED${status && status.error ? ' · ' + status.error : ''}`;
+                }
+            }).catch(() => { label.className = 'live-label offline'; label.textContent = 'NOT CONNECTED · the unit is not answering'; })
+                .finally(() => { refreshing = false; });
+        };
         refresh();
         setInterval(refresh, 5000);
     };
@@ -1931,26 +1946,23 @@ class DemoServer(ThreadingHTTPServer):
     allow_reuse_address = True
 
     def __init__(self, address, session: DemoSession, asset_folders: dict[str, Path], embedded: bool = False,
-                 live: bool = False):
+                 live: bool = False, live_error: str = ""):
         self.session = session
         self.asset_folders = asset_folders
         # (embedded: the desktop app serves the page: its preload script is the page's host, with no browser banner)
         self.embedded = embedded
         # (live: the session is a Helix on USB, floor_live.LiveSession; the page shows the unit's own words and a banner)
         self.live = live
+        self.live_error = live_error
         super().__init__(address, DemoHandler)
 
-
-def _live_status(server: "DemoServer") -> dict:
-    """What the live banner asks for: the unit and its preset when the session is live, else why it is not.
-    A live session's `changed` flag asks the banner to load the page's fresh state after a unit-side change."""
-    status = getattr(server.session, "device_status", None)
-    if callable(status):
-        return status()
-    return {"live": False, "error": getattr(server, "live_error", "") or "no Helix answered on USB"}
-
-
-DemoServer.live_status = lambda self: _live_status(self)
+    def live_status(self) -> dict:
+        """What the live banner asks for: the unit and its preset when the session is live, else why it is not.
+        A live session's `changed` flag asks the banner to load the page's fresh state after a unit-side change."""
+        status = getattr(self.session, "device_status", None)
+        if callable(status):
+            return status()
+        return {"live": False, "error": self.live_error or "no Helix answered on USB"}
 
 
 class DemoHandler(BaseHTTPRequestHandler):
@@ -2000,15 +2012,21 @@ class DemoHandler(BaseHTTPRequestHandler):
         else:
             self._static(path)
 
+    def _read_body(self, limit: int) -> bytes:
+        length = int(self.headers.get("Content-Length", "0"))
+        if not 0 < length <= limit:
+            raise ValueError("invalid request size")
+        return self.rfile.read(length)
+
+    def _read_json_body(self, limit: int):
+        return json.loads(self._read_body(limit))
+
     def do_POST(self):
         parsed = urlparse(self.path)
         route = parsed.path
         if route == "/api/native/import":
             try:
-                length = int(self.headers.get("Content-Length", "0"))
-                if not 0 < length <= 16 * 1024 * 1024:
-                    raise ValueError("invalid native size")
-                data = self.rfile.read(length)
+                data = self._read_body(16 * 1024 * 1024)
                 filename = parse_qs(parsed.query).get("name", ["preset.hls"])[0]
             except ValueError:
                 self._json(400, DemoSession._notice("Invalid or oversized Helix container."))
@@ -2017,10 +2035,7 @@ class DemoHandler(BaseHTTPRequestHandler):
             return
         if route == "/api/library/import":
             try:
-                length = int(self.headers.get("Content-Length", "0"))
-                if not 0 < length <= 64 * 1024 * 1024:
-                    raise ValueError("invalid NAM size")
-                data = self.rfile.read(length)
+                data = self._read_body(64 * 1024 * 1024)
                 filename = parse_qs(parsed.query).get("name", ["capture.nam"])[0]
             except ValueError:
                 self._json(400, DemoSession._notice("Invalid or oversized NAM file."))
@@ -2029,10 +2044,7 @@ class DemoHandler(BaseHTTPRequestHandler):
             return
         if route == "/api/library/picture":
             try:
-                length = int(self.headers.get("Content-Length", "0"))
-                if not 0 < length <= 6 * 1024 * 1024:
-                    raise ValueError("invalid picture size")
-                request = json.loads(self.rfile.read(length))
+                request = self._read_json_body(6 * 1024 * 1024)
             except (ValueError, json.JSONDecodeError):
                 self._json(400, DemoSession._notice("Invalid image."))
                 return
@@ -2042,11 +2054,7 @@ class DemoHandler(BaseHTTPRequestHandler):
             self._send(404, b"Not found", "text/plain; charset=utf-8")
             return
         try:
-            length = int(self.headers.get("Content-Length", "0"))
-            limit = 2 * 1024 * 1024 if route == "/api/preset" else 65536
-            if not 0 < length <= limit:
-                raise ValueError("invalid request size")
-            request = json.loads(self.rfile.read(length))
+            request = self._read_json_body(2 * 1024 * 1024 if route == "/api/preset" else 65536)
         except (ValueError, json.JSONDecodeError):
             self._json(400, DemoSession._notice("Invalid demo request."))
             return
@@ -2123,9 +2131,7 @@ def create_server(resources: Path, port: int = 0, *, embedded: bool = False, liv
         except Exception as failure:                                  # (no unit, HX Edit holding the interface, …)
             error = str(failure)
             session = DemoSession(catalog)
-    server = DemoServer(("127.0.0.1", port), session, folders, embedded=embedded, live=live)
-    server.live_error = error
-    return server
+    return DemoServer(("127.0.0.1", port), session, folders, embedded=embedded, live=live, live_error=error)
 
 
 # The desktop app reads this line on stdout to learn the address it listens on (frontend/src/backend.js).

@@ -50,7 +50,7 @@ CONVERTER_FILES = (
     "nam_lite.py", "nam_pack.py", "sasm.py", "ssim.py", "recips_table.json",
 )
 MANAGED = ("src", "ui", "platform", "lib", "runtime", "art")
-IGNORE = shutil.ignore_patterns("build", "__pycache__", "*.pyc", "*.pyo", "*.exe", "*.dll", "*.pdb", ".DS_Store")
+IGNORE = shutil.ignore_patterns("build", "legacy", "__pycache__", "*.pyc", "*.pyo", "*.exe", "*.dll", "*.pdb", ".DS_Store")
 
 
 def default_arch() -> str:

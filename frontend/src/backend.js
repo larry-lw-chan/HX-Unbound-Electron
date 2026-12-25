@@ -22,6 +22,27 @@ function parseReadyLine(line) {
   return { url: value.url, port: value.port };
 }
 
+/** Split a child stream's chunks into lines, keeping an unfinished final line for flush(). */
+function lineSplitter(onLine) {
+  let buffer = '';
+  return {
+    push(chunk) {
+      buffer += chunk.toString('utf8');
+      let cut;
+      while ((cut = buffer.indexOf('\n')) >= 0) {
+        const line = buffer.slice(0, cut).replace(/\r$/, '');
+        buffer = buffer.slice(cut + 1);
+        if (line) onLine(line);
+      }
+    },
+    flush() {
+      const line = buffer.replace(/\r$/, '');
+      buffer = '';
+      if (line) onLine(line);
+    },
+  };
+}
+
 class Backend extends EventEmitter {
   /**
    * @param {{command: string, args: string[], cwd: string, env?: Record<string,string>}} options
@@ -42,8 +63,6 @@ class Backend extends EventEmitter {
   start({ timeoutMs = 90000 } = {}) {
     return new Promise((resolve, reject) => {
       let settled = false;
-      let stdout = '';
-      let stderr = '';
       const stderrTail = [];
 
       const notes = () => (stderrTail.length ? '\n\n' + stderrTail.slice(-LOG_TAIL).join('\n') : '');
@@ -53,6 +72,18 @@ class Backend extends EventEmitter {
         if (stderrTail.length > LOG_TAIL) stderrTail.shift();
         this.emit('log', `backend: ${line}`);
       };
+
+      const stdoutLines = lineSplitter(line => {
+        const ready = parseReadyLine(line);
+        if (ready) {
+          this.url = ready.url;
+          this.port = ready.port;
+          finish(null, ready);
+        } else {
+          keep(line);
+        }
+      });
+      const stderrLines = lineSplitter(keep);
 
       let timer = null;
       const finish = (error, value) => {
@@ -82,33 +113,8 @@ class Backend extends EventEmitter {
         this.stop();
       }, timeoutMs);
 
-      child.stdout.on('data', chunk => {
-        stdout += chunk.toString('utf8');
-        let cut;
-        while ((cut = stdout.indexOf('\n')) >= 0) {
-          const line = stdout.slice(0, cut).replace(/\r$/, '');
-          stdout = stdout.slice(cut + 1);
-          if (!line) continue;
-          const ready = parseReadyLine(line);
-          if (ready) {
-            this.url = ready.url;
-            this.port = ready.port;
-            finish(null, ready);
-          } else {
-            keep(line);
-          }
-        }
-      });
-
-      child.stderr.on('data', chunk => {
-        stderr += chunk.toString('utf8');
-        let cut;
-        while ((cut = stderr.indexOf('\n')) >= 0) {
-          const line = stderr.slice(0, cut).replace(/\r$/, '');
-          stderr = stderr.slice(cut + 1);
-          if (line) keep(line);
-        }
-      });
+      child.stdout.on('data', chunk => stdoutLines.push(chunk));
+      child.stderr.on('data', chunk => stderrLines.push(chunk));
 
       child.on('error', error => {
         this.child = null;
@@ -116,7 +122,8 @@ class Backend extends EventEmitter {
       });
 
       child.on('close', (code, signal) => {
-        if (stderr.trim()) keep(stderr.trim());
+        stdoutLines.flush();
+        stderrLines.flush();
         const wasReady = this.url !== null;
         this.child = null;
         this.url = null;

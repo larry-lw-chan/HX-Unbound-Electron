@@ -10,10 +10,11 @@ UI = REPO / 'frontend' / 'ui'
 
 def test_gui_pages_scripts_and_pictures_live_in_frontend_ui():
     assert ui_assets.UI == UI
-    for name in ('workbench.html', 'focus_view.html', 'library_card.html', 'tone_card.html', 'tone_side.html',
-                 'workbench_layout.js', 'focus_view.js', 'tone_view.js', 'nam_view.js', 'floor_packs.js',
-                 'real_names.csv'):
+    for name in ('workbench.html', 'focus_view.html', 'workbench_layout.js', 'pane_controls.js', 'floor_packs.js',
+                 'library_card.html', 'real_names.csv'):
         assert (UI / name).is_file(), name
+    for name in ('tone_card.html', 'tone_side.html', 'focus_view.js', 'tone_view.js', 'nam_view.js'):
+        assert (UI / 'legacy' / name).is_file(), name
     for folder in ('helix_model_icons', 'focus_backgrounds', 'nam_capture_icons', 'nam_category_icons', 'nav_images'):
         assert (UI / folder).is_dir(), folder
 

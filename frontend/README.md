@@ -28,6 +28,7 @@ backend keeps the offline demo session and the page's banner says why.
 | TONE3000 key window | `src/key.html`, `src/key-preload.js` | save or remove the Publishable Key; a saved key is never shown again |
 | Bundler | `../scripts/bundle-backend.py` | builds `build/backend`: Python runtime, `backend/src` + `frontend/ui`, converter |
 | Packager | `../scripts/build-macos.sh`, `../scripts/build-windows.py`, `../scripts/after-pack.js` | `electron-builder` `.dmg` on macOS, the NSIS `.exe` on Windows (ad-hoc signed on macOS when no Developer ID is set) |
+| Legacy HX Edit views | `ui/legacy/` | Old injection-only pages kept for their guard tests; never loaded by the standalone app and excluded from bundles. `ui/library_card.html` is still the Python library template. |
 
 The electron-builder settings now live in the root `package.json`, with `../electron-builder.config.cjs` supplying the
 `afterPack` function; this folder's manifest only keeps the app metadata, dependencies and Electron's local

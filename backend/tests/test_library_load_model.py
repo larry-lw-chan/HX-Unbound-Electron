@@ -19,9 +19,9 @@ def run_node(script):
 
 class PresetTreeShape(unittest.TestCase):
     def setUp(self):
-        view = (UI / 'nam_view.js').read_text(encoding='utf-8')
+        view = (UI / 'legacy' / 'nam_view.js').read_text(encoding='utf-8')
         self.line = re.search(r'^\s*presetTree: (.+),\s*$', view, re.M).group(1)
-        tone = (UI / 'tone_view.js').read_text(encoding='utf-8')
+        tone = (UI / 'legacy' / 'tone_view.js').read_text(encoding='utf-8')
         self.bound = tone[tone.index('  function boundModel()'):tone.index('  function pickModel(')]
 
     def test_presetTree_returns_the_tree_and_boundModel_reads_the_model(self):

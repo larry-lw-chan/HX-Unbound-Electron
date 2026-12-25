@@ -625,3 +625,8 @@ def test_a_status_poll_that_cannot_reach_the_unit_says_so(live):
     live.editor.current = gone
     status = live.device_status()
     assert status == {'live': False, 'error': 'the unit is not answering'}
+
+
+def test_catalog_symbol_keeps_a_stereo_suffixed_catalog_model(live):
+    live.catalog['models']['HD2_ReverbHxSpringStereo'] = dict(live.catalog['models']['HD2_ReverbHxSpring'])
+    assert live.catalog_symbol(4) == ('HD2_ReverbHxSpringStereo', True)

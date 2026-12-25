@@ -13,6 +13,7 @@ from threading import Lock
 
 import base64
 import capture_icons
+from atomic_write import write_bytes
 import ui_assets
 from capture_icons import UPLOADED, icon_for, known_icons, pick as pick_icon, picker_groups, small_data_uri
 from nam_convert import IR_NAME_LIMIT, ascii_name, keep_end
@@ -561,10 +562,7 @@ class Library:
         path = self.pictures / f'{ident}.png'
         with self.lock:
             if not path.is_file():
-                self.pictures.mkdir(parents=True, exist_ok=True)
-                temporary = path.with_suffix('.tmp')
-                temporary.write_bytes(data)
-                temporary.replace(path)
+                write_bytes(path, data)
         self._publish(ident)
         return ident
 

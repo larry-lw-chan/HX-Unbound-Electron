@@ -15,6 +15,19 @@ const bridge = createBridge({
 // as if its host had sent them.
 ipcRenderer.on('hx:messages', (_event, messages) => bridge.deliver(messages));
 
+// Menu actions that belong to the page (Workbench > Tuner, Next Preset, Reload From Helix Floor) stay in the page's
+// own host protocol instead of main-process script injection.
+ipcRenderer.on('hx:action', (_event, action) => {
+  if (action === 'tuner') {
+    const button = document.getElementById('tuner');
+    if (button) button.click();
+  } else if (action === 'nextPreset') {
+    bridge.webview.postMessage(JSON.stringify({ name: 'preset', value: 'next' }));
+  } else if (action === 'reloadFloor') {
+    bridge.webview.postMessage(JSON.stringify({ name: 'reload' }));
+  }
+});
+
 const chrome = window.chrome || (window.chrome = {});
 chrome.webview = bridge.webview;
 

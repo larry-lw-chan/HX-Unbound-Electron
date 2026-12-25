@@ -23,8 +23,8 @@ const banner = fs.readFileSync(0, 'utf8');
   const window = { workbenchReceive: message => received.push(message) };
   const fetch = async url => {
     requests.push(url);
-    if (url === '/api/live') return { json: async () => status };
-    if (url === '/api/boot') return { json: async () => boot };
+    if (url === '/api/live') return { ok: true, json: async () => status };
+    if (url === '/api/boot') return { ok: true, json: async () => boot };
     throw new Error(url);
   };
   const setInterval = callback => { interval = callback; return 1; };

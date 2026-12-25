@@ -18,6 +18,8 @@ UI = SRC.parent.parent / 'frontend' / 'ui'
 def text(name):
     path = UI / name
     if not path.is_file():
+        path = UI / 'legacy' / name
+    if not path.is_file():
         path = SRC / name
     return path.read_text(encoding='utf-8')
 

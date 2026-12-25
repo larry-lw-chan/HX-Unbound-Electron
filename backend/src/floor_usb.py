@@ -342,7 +342,7 @@ class Channel:
             _a, _s, body = self._read_message(self.timeout)
             try:
                 got.append(msgpack.unpackb(body, raw=True, strict_map_key=False))
-            except Exception:
+            except (ValueError, TypeError):
                 got.append(body)
         return got
 
@@ -356,8 +356,8 @@ class Channel:
         try:
             self.stream.send(F_FIN)
             self.stream.sleep(0.2)
-        except Exception:
-            pass
+        except OSError as error:
+            self.trace(f'floor usb: could not close the stream ({error})')
 
 
 # ---- the USB link ------------------------------------------------------------------------------------------------
@@ -371,7 +371,7 @@ def libusb_library(resources=None):
         try:
             import libusb_package
             library = libusb_package.get_library_path()
-        except Exception:                      # (not installed: no live Workbench over USB, the demo still works)
+        except (ImportError, OSError):         # (not installed: no live Workbench over USB, the demo still works)
             return None
         return Path(library) if library else None
     if not resources:
@@ -409,7 +409,7 @@ def devices(resources=None, *, usb=None) -> list[dict]:
     for device in core.find(find_all=True, idVendor=VID_LINE6, backend=backend):
         try:
             serial = device.serial_number
-        except Exception:
+        except (OSError, ValueError, AttributeError):
             serial = ''
         found.append({'product': device.idProduct, 'model': PRODUCTS.get(device.idProduct, 'Line 6 device'),
                       'serial': str(serial or '').strip(), 'editable': device.idProduct in PRODUCTS})
@@ -425,7 +425,8 @@ def detect(resources=None, *, usb=None) -> dict | None:
 class UsbLink:
     """Interface 0 of one Helix: two bulk endpoints (MTU 512), claimed for this process."""
 
-    def __init__(self, product: int | None = None, resources=None, *, usb=None, timeout_ms: int = 1000):
+    def __init__(self, product: int | None = None, resources=None, *, usb=None, timeout_ms: int = 1000, trace=None):
+        self.trace = trace or (lambda *_: None)
         if usb is None:
             core, util, backend = _usb(resources)
         else:
@@ -484,12 +485,12 @@ class UsbLink:
     def close(self) -> None:
         try:
             self.util.release_interface(self.device, 0)
-        except Exception:
-            pass
+        except self.core.USBError as error:
+            self.trace(f'floor usb: could not release the interface ({error})')
         try:
             self.util.dispose_resources(self.device)
-        except Exception:
-            pass
+        except self.core.USBError as error:
+            self.trace(f'floor usb: could not dispose the USB resources ({error})')
 
 
 # ---- the editor service -------------------------------------------------------------------------------------------
@@ -499,8 +500,8 @@ class Editor:
 
     def __init__(self, link=None, *, product=None, resources=None, timeout: float = 3.0, notify: bool = True,
                  trace=None):
-        self.link = link if link is not None else UsbLink(product, resources)
         self.timeout, self.trace = timeout, trace or (lambda *_: None)
+        self.link = link if link is not None else UsbLink(product, resources, trace=self.trace)
         self.port = Port(self.link, self.trace)
         self.editor = Channel(self.port, timeout=timeout, trace=self.trace, **EDITOR)
         # HX Edit keeps the notify stream open and reads it: unread, notifications piled up in the unit and it hung
@@ -593,18 +594,18 @@ class Editor:
         if self.notify is not None:
             try:
                 self.notify.drain(0.2)
-            except Exception:
-                pass
+            except OSError as error:
+                self.trace(f'floor usb: could not drain notify while closing ({error})')
         for channel in (self._librarian, self.editor, self.notify):
             if channel is not None:
                 try:
                     channel.close()
-                except Exception:
-                    pass
+                except OSError as error:
+                    self.trace(f'floor usb: could not close a channel ({error})')
         try:
             self.link.close()
-        except Exception:
-            pass
+        except OSError as error:
+            self.trace(f'floor usb: could not close the USB link ({error})')
 
     def __enter__(self) -> 'Editor':
         return self

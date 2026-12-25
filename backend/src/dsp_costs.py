@@ -33,6 +33,8 @@ And so one bad reading cannot change the file:
 """
 import json
 import os
+
+from atomic_write import write_json
 import re
 from collections import Counter
 from pathlib import Path
@@ -284,13 +286,8 @@ class DspCosts:
     def _save(self):
         if not self.path:
             return
-        # (written beside it and then put in its place: a launcher stopped mid-write leaves the old file, not half of
-        # one that the next launch cannot read; review of PR #7)
-        part = self.path.with_name(self.path.name + '.part')
         try:
-            self.path.parent.mkdir(parents=True, exist_ok=True)
             data = {'costs': self.costs, **({'firmware': self.firmware} if self.firmware else {})}
-            part.write_text(json.dumps(data, indent=2, sort_keys=True) + '\n', encoding='utf-8')
-            os.replace(part, self.path)
+            write_json(self.path, data, sort_keys=True)
         except OSError:
             pass

@@ -31,12 +31,17 @@ function attachmentName(header) {
 function createLibrary({ dialog, nativeImage, baseUrl, window = null, fetchImpl = (...args) => fetch(...args) }) {
   const url = route => new URL(route, baseUrl).href;
 
+  const responseError = response => notice(response.status
+    ? `The local Workbench server returned HTTP ${response.status}.`
+    : 'The local Workbench server refused the request.');
+
   const postJson = async (route, body) => {
     const response = await fetchImpl(url(route), {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(body),
     });
+    if (!response.ok) return responseError(response);
     return messagesFrom(await response.json().catch(() => null));
   };
 
@@ -46,6 +51,7 @@ function createLibrary({ dialog, nativeImage, baseUrl, window = null, fetchImpl 
       headers: { 'Content-Type': 'application/octet-stream' },
       body: data,
     });
+    if (!response.ok) return responseError(response);
     return messagesFrom(await response.json().catch(() => null));
   };
 

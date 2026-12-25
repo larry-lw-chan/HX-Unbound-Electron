@@ -54,3 +54,14 @@ test('Backend emits its log lines to the app', async () => {
   await backend.stop({ graceMs: 1000 });
   assert.ok(lines.some(line => line.includes('hello from the backend')));
 });
+
+test('Backend reads the ready line when stdout closes without a trailing newline', async () => {
+  const backend = new Backend({
+    command: process.execPath,
+    args: ['-e', "process.stdout.write('HX_EDIT_UNBOUND_READY {\"url\":\"http://127.0.0.1:65535/\",\"port\":65535}')"],
+    cwd: os.tmpdir(),
+  });
+  const ready = await backend.start({ timeoutMs: 15000 });
+  assert.equal(ready.url, 'http://127.0.0.1:65535/');
+  assert.equal(ready.port, 65535);
+});
