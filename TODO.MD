@@ -61,10 +61,29 @@ Focus knob drags, preset next/previous and row selection, layout switching (Work
 look half/full and Art packs, NAM library / Demo slots, TONE3000 view and tray, mini-chain, and the Focus stage / Look
 panel / Floor preview. No runtime/console errors were seen.
 
+## Follow-up: remaining R5/R6 gaps closed
+
+- The provider's server snapshot is now the single owner. `WorkbenchContext` updates it from each host message before
+  the engine runs; the engine receives that object and has no local `catalog`, `state`, `dsp`, `options`, `costs`,
+  `look`, `lib`, `toneStatus`, `toneTray`, `pins`, `usage`, `previews`, `floorSnapshot` or `visible` copies. The
+  reducer keeps the UI/view state and bumps a server version so React renders the updated snapshot.
+- The tuner is `components/Tuner.jsx` plus `hooks/useTunerAudio.js` and `tuner-audio.js`; it opens from context state
+  and owns the Web Audio stream in its effect. The old body-appended tuner markup is gone.
+- The library drawer drag uses context state (`ui.libraryDrag`): the board renders the ghost, drop targets and
+  off-path/lifted classes, and the engine only computes the target from element geometry. The old DOM class writes
+  and body-appended ghost are gone.
+- `WorkbenchPage` derives the `.app lay-*`, `full`, `half` and `with-drawer` classes from the context view, and
+  `#app` is a plain height-setting React root. The TONE3000 timeout now publishes `ui.toneOpenError` and the view
+  renders its retry control; the engine no longer writes into the view's `.waiting` element.
+- Removed the unreachable DOM builders and the leftover `gather`, `image`, `el` helpers and no-op unmount stubs. The
+  engine now only reads DOM geometry (`getBoundingClientRect`, `elementFromPoint`) for sizing, drag hit-testing and
+  native tool placement; it does not create or mutate page markup.
+- An isolated demo Electron run after the cleanup checked `/`, `/focus`, tuner open/close (an audio-denial path),
+  all three layout switches, a capture drag-and-drop onto a free slot and preset next/previous, with no console errors.
+
 ## Notes
 
-- `engine.js` is the page's command model, not a DOM controller. The only imperative page code left in it is the
-  tuner's Web Audio/overlay and the library drawer's pointer-drag ghost; both use the existing APIs and do not own
-  model state.
+- `engine.js` is the page's command model, not a DOM controller. Its remaining page reads are geometry/hit-testing
+  and native-window placement; the tuner audio and drag feedback are React components/state.
 - The original architect brief and pre-refactor handoff remain available in git history (`TODO.MD` before this
   completion record).

@@ -29,8 +29,9 @@ test('the renderer is a React 19 application built with Vite', async () => {
 test('both pages use one React entry with grouped controller logic modules', () => {
   const workbench = fs.readFileSync(path.join(RENDERER, 'workbench.html'), 'utf8');
   const focus = fs.readFileSync(path.join(RENDERER, 'focus_view.html'), 'utf8');
+  assert.match(workbench, /<div id="app"><\/div>/);
+  assert.match(focus, /<div class="app empty" id="app"><\/div>/);
   for (const [html, page] of [[workbench, 'workbench'], [focus, 'focus']]) {
-    assert.match(html, /<div class="app[^"]*" id="app"><\/div>/);
     assert.match(html, new RegExp(`<body data-page="${page}">`));
     assert.match(html, /<script type="module" src="\.\/app\.jsx"><\/script>/);
     assert.ok(!html.includes('workbench_layout.js'));
@@ -127,8 +128,9 @@ test('Workbench state and page shell are React modules with the target feature f
     'components/WorkbenchConfirm.jsx', 'components/KnobDefs.jsx',
     'components/WorkbenchPicturePicker.jsx',
     'components/topbar/PresetBar.jsx',
+    'components/Tuner.jsx', 'tuner-audio.js',
     'hooks/useChainDrag.js', 'hooks/useSaveFlow.js', 'hooks/useRename.js',
-    'hooks/useSetlistBrowse.js',
+    'hooks/useSetlistBrowse.js', 'hooks/useTunerAudio.js',
   ];
   for (const name of files) assert.ok(fs.statSync(path.join(RENDERER, 'workbench', name)).isFile(), name);
   const hard = fs.readFileSync(path.join(RENDERER, 'workbench', 'components', 'topbar', 'WorkbenchHeader.jsx'), 'utf8');
@@ -145,7 +147,7 @@ test('Workbench state and page shell are React modules with the target feature f
   const engine = fs.readFileSync(path.join(RENDERER, 'workbench', 'engine.js'), 'utf8');
   assert.ok(!fs.existsSync(path.join(RENDERER, 'workbench', 'runtime.js')));
   assert.ok(!fs.existsSync(path.join(RENDERER, 'workbench', 'hooks', 'useWorkbenchRuntime.js')));
-  assert.match(engine, /export function startWorkbenchEngine\(bridge, onMessage, dispatch, confirm, actions\)/);
+  assert.match(engine, /export function startWorkbenchEngine\(bridge, onMessage, dispatch, confirm, actions, server\)/);
   assert.ok(!engine.includes('createRoot'));
   assert.ok(!engine.includes('actions.current'));
   for (const gone of ['drawLibrary', 'drawFloorSlots', 'drawPanel', 'drawChain', 'drawPath', 'drawPicker', 'drawEndpointPicker',
@@ -155,7 +157,7 @@ test('Workbench state and page shell are React modules with the target feature f
   for (const field of ['board', 'inspector', 'lookView', 'levelsView', 'libraryView', 'toneView']) {
     assert.ok(engine.includes(field), field);
   }
-  assert.match(context, /startWorkbenchEngine\(bridge, onServerMessage, dispatch, confirm, actions\)/);
+  assert.match(context, /startWorkbenchEngine\(bridge, onServerMessage, dispatch, confirm, actions, serverState.current\)/);
   assert.ok(context.includes('useReducer(reducer'));
   assert.match(context, /actions = useRef\(\{\}\)\.current/);
   const boardView = fs.readFileSync(path.join(RENDERER, 'workbench', 'components', 'chain', 'WorkbenchBoard.jsx'), 'utf8');
@@ -185,6 +187,15 @@ test('Workbench state and page shell are React modules with the target feature f
   assert.match(fs.readFileSync(path.join(RENDERER, 'workbench', 'components', 'topbar', 'PresetDropdown.jsx'), 'utf8'), /useSetlistBrowse\(\)/);
   assert.ok(!engine.includes('MutationObserver'));
   assert.ok(!engine.includes('document.querySelector(\'body > .modal'));
+  for (const gone of ['document.createElement', '.innerHTML', 'replaceChildren', 'insertAdjacentHTML',
+    '.classList.add(', '.classList.remove(', '.classList.toggle(']) assert.ok(!engine.includes(gone), gone);
+  assert.ok(!/^let (?:catalog|state|dsp|options|visible|costs|toneStatus|pins|look|lib|usage|previews|toneTray)\b/m.test(engine));
+  assert.match(context, /applyServerMessage\(serverState\.current, message\)/);
+  assert.match(page, /const appClass = 'app lay-'/);
+  assert.ok(page.includes('frame.full') && page.includes('frame.half') && page.includes('frame.drawer'));
+  assert.ok(boardView.includes('context.ui.libraryDrag'));
+  assert.match(fs.readFileSync(path.join(RENDERER, 'workbench', 'components', 'drawers', 'LibraryDrawer.jsx'), 'utf8'),
+    /actions\.drawerLift\(data\.which, row\.item, event\)/);
 });
 
 test('classic page scripts and window globals are gone', () => {

@@ -49,7 +49,7 @@ function classFor(data) {
   if (data.mode === 'picker') return 'insp pick';
   if (data.mode === 'edit') return 'insp edit' + (data.block && !data.block.isPlace && !data.block.enabled ? ' off' : '');
   return 'insp' + (data.view && data.view.isNam ? ' nam' : '') + (data.view && !data.view.enabled ? ' off' : '')
-    + (data.panelTab === 'controls' ? '' : ' tabbed');
+    + (data.panelTab === 'controls' ? '' : ' tabbed') + (data.coming ? ' coming' : '');
 }
 
 function contentFor(data, act, ask) {

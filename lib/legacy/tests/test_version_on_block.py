@@ -61,7 +61,7 @@ class VersionOnBlockTests(unittest.TestCase):
         self.assertIn('versionCaptures() {', view)
         self.assertIn("if (!capture || slot === AUDITION_SLOT || !capture.version) continue;", view)
         self.assertIn('state.versionCaptures = versionCaptures;', focus)
-        self.assertIn('(state.versionCaptures || []).find(c => c.slot === block.slot)', page)
+        self.assertIn('(server.state.versionCaptures || []).find(c => c.slot === block.slot)', page)
 
 
 

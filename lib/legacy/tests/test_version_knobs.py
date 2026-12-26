@@ -129,7 +129,7 @@ class SlotCountTests(unittest.TestCase):
         library = (UI / 'workbench' / 'components' / 'views' / 'LibraryView.jsx').read_text(encoding='utf-8')
         self.assertIn('const slotCount = workbenchSlotCount(state.captures, state.irs, state.otherCaptures);', library)
         self.assertIn('captures: slotCount.captures + (state.slot128 ? 1 : 0), irs: slotCount.irs,', library)
-        self.assertIn('const floorUsed = () => workbenchSlotCount(state.captures, state.irs, state.otherCaptures).used;', page)
+        self.assertIn('const floorUsed = () => workbenchSlotCount(server.state.captures, server.state.irs, server.state.otherCaptures).used;', page)
         self.assertNotIn('(state.captures || []).length + (state.otherCaptures || []).length', page)
 
 

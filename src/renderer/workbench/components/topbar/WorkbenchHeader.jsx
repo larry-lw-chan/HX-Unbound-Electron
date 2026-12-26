@@ -32,6 +32,7 @@ export default function WorkbenchHeader() {
     </div>
     <span className="grow"></span>
     <button className="icon tuner-btn" id="tuner" title="Tuner (microphone, or the Helix's USB input when the PC offers it)" aria-label="Tuner"
+      aria-pressed={!!ui.tunerOpen}
       onClick={() => actions && actions.toggleTuner && actions.toggleTuner()}><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"><path d="M2 11a6 6 0 0 1 12 0"/><path d="M8 11 5.5 5.5"/><path d="M8 2v1.5"/></svg><span>Tuner</span></button>
     <div className="tempo num" id="tempo" title="The preset's tempo" hidden={transport.tempo === null}><span id="tempoValue">{transport.tempo ?? ''}</span><small>bpm</small></div>
     <div className="view" role="group" aria-label="View"><button className="on" aria-pressed="true">Editor</button><button id="toFocus" aria-pressed="false" title="Focus Mode: the selected block, large, in its scene"

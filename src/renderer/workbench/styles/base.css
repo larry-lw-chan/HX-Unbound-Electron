@@ -4,6 +4,7 @@
     --din: Bahnschrift, 'DIN Alternate', 'Segoe UI Variable Text', 'Segoe UI', system-ui, sans-serif;
   }
   * { box-sizing: border-box; }
+  #app { height: 100%; }
   img, canvas { -webkit-user-drag: none; }
   html, body { height: 100%; margin: 0; background: var(--bg); color: var(--ink); font: 13px/1.25 var(--din); overflow: hidden;
                user-select: none; -webkit-user-select: none; }
@@ -19,4 +20,3 @@
   .app { height: 100%; display: grid; grid-template: 58px auto minmax(0, 1fr) / 68px auto minmax(0, 1fr); }
   .app > .top { grid-column: 1 / -1; }
   .app > .board { grid-column: 3; grid-row: 2; min-width: 0; } .app > .insp { grid-column: 3; grid-row: 3; min-width: 0; }
-

@@ -91,12 +91,16 @@ the unit changes.
   (picker, Look panel, selection tabs, Floor preview and toast). The stateful components under
   `focus/components/` are prop/context driven, with `useGearCutout` for the transparent image cutout and
   `useFocusLook` for the pure look helpers.
-* `src/renderer/workbench/WorkbenchContext.jsx` separates the host's server snapshot from page UI state in a
-  reducer and supplies `dispatch`, the bridge `ask`, and the message callback. The Workbench engine (`workbench/engine.js`)
-  is started once by the provider and publishes its view models into that context; `WorkbenchPage` mounts only React
-  components. The pure layout rules stay grouped in `workbench/logic/`; the feature folders under
-  `components/{topbar,chain,inspector,picker,drawers,views}` and the hooks in `workbench/hooks/` render and command
-  those models. There is no DOM builder or dedicated React root left in the Workbench path.
+* `src/renderer/workbench/WorkbenchContext.jsx` owns the host server snapshot as one provider-scoped object and keeps
+  the reducer's UI/view state beside it. `onServerMessage` updates that snapshot before the Workbench engine
+  (`workbench/engine.js`) runs its message logic; the engine receives the same object and publishes view models into
+  the context, so it has no second copy of catalog, preset, DSP, library, look, Floor, tone or pin state. The provider
+  starts the engine once and supplies `dispatch`, the bridge `ask`, and the message callback.
+  `WorkbenchPage` derives the `.app` frame classes from the context view, and all feature components under
+  `components/{topbar,chain,inspector,picker,drawers,views}` render and command their models without DOM builders or
+  dedicated React roots. The tuner overlay and library drawer drag ghost are React components; the engine only reads
+  element geometry for drop targets, chain sizing and native tool-window placement. The pure layout rules stay grouped
+  in `workbench/logic/`.
 * `src/renderer/floor_packs/` remains framework-free. Its wording, table cells, connection sheet, view models and
   legacy DOM builders are untouched so `lib/legacy/src/nam_library.py` still concatenates them into
   `library_card.html`'s inline script. The React app renders `ArtPacksView` and `FloorChip` from the pure

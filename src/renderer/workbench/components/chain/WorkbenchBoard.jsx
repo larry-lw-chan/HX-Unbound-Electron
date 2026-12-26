@@ -70,6 +70,7 @@ export default function WorkbenchBoard({data: given, actions, ask} = {}) {
     onMove: (block, target) => act.chainMove && act.chainMove(block, target),
     onMoveNode: (dsp, id, gap) => act.chainMoveNode && act.chainMoveNode(dsp, id, gap),
   });
+  const libraryDrag = context && context.ui.libraryDrag;
   if (!model) return <section className="board" id="board" aria-label="Signal chain" />;
   const data = model;
   const {layout, width, sizes} = data;
@@ -77,15 +78,18 @@ export default function WorkbenchBoard({data: given, actions, ask} = {}) {
   const two = YB => YB;
   const targetKey = t => t ? t.dsp + '|' + t.lane + '|' + t.place : '';
   const nowKey = data.nowKey;
-  const dragging = !!drag;
+  const dragging = !!drag || !!libraryDrag;
 
   const tile = (block, place, y, lane) => {
     if (!block) return null;
     const on = (block.block.dsp + '|' + block.block.id) === nowKey;
     const previewing = data.preview && data.preview.blockKey === block.block.dsp + '|' + block.block.id;
+    const libraryOver = libraryDrag && libraryDrag.target && libraryDrag.target.kind === 'tile'
+      && libraryDrag.target.dsp === block.block.dsp && libraryDrag.target.id === block.block.id;
     const className = 'tile' + (block.enabled ? '' : ' off') + (on ? ' on' : '') + (block.block.id === 'pending' ? ' coming' : '')
       + (previewing ? ' previewing' : '') + (layout === 'stage' && block.gear ? ' ' + block.gear.join(' ') : '')
-      + (block.isNam ? ' nam-drop' : '') + (/\bImpulseResponse/.test(block.block.model || '') ? ' ir-drop' : '');
+      + (block.isNam ? ' nam-drop' : '') + (/\bImpulseResponse/.test(block.block.model || '') ? ' ir-drop' : '')
+      + (libraryOver ? ' over' : '');
     return (
       <button key={block.block.id + '@' + place} className={className}
         style={{'--c': block.tint.join(' '), left: g.px(place) + 'px', top: y - sizes.TILE_TOP + 'px', width: g.tile + 'px', height: sizes.TILE_H + 'px'}}
@@ -105,8 +109,11 @@ export default function WorkbenchBoard({data: given, actions, ask} = {}) {
     const pick = data.pickingPlace;
     const picked = pick && pick.dsp === path.dsp && pick.lane === lane && pick.place === place;
     const target = drag && drag.target && drag.target.dsp === path.dsp && drag.target.lane === lane && drag.target.place === place;
+    const libraryTarget = libraryDrag && libraryDrag.target && libraryDrag.target.kind === 'slot'
+      && libraryDrag.target.dsp === path.dsp && libraryDrag.target.lane === lane && libraryDrag.target.place === place;
+    const offPath = libraryDrag && !libraryDrag.allowed.includes(path.dsp);
     return (
-      <button key={'slot' + path.dsp + ':' + lane + ':' + place} className={'slot spot' + (picked ? ' picking' : '') + (offered ? ' offered' : '') + (target ? ' over' : '')}
+      <button key={'slot' + path.dsp + ':' + lane + ':' + place} className={'slot spot' + (picked ? ' picking' : '') + (offered ? ' offered' : '') + (target || libraryTarget ? ' over' : '') + (offPath ? ' off-path' : '')}
         style={{left: g.px(place) + g.tile / 2 + 'px', top: y + 'px', visibility: offered && !dragging ? 'hidden' : undefined}}
         data-dsp={path.dsp} data-lane={lane} data-place={place}
         title={'Add a block here (Path ' + (path.dsp + 1) + ', lane ' + (lane ? 'B' : 'A') + ', place ' + (place + 1) + ')'}
@@ -191,7 +198,7 @@ export default function WorkbenchBoard({data: given, actions, ask} = {}) {
   });
 
   return (
-    <section className={'board' + (drag ? ' dragging' : '')} id="board" aria-label="Signal chain" style={{'--gh': sizes.TILE_TOP + 'px'}}>
+    <section className={'board' + (dragging ? ' dragging' : '') + (libraryDrag ? ' ' + libraryDrag.dragClass : '')} id="board" aria-label="Signal chain" style={{'--gh': sizes.TILE_TOP + 'px'}}>
       {data.preview ? <PreviewBanner preview={data.preview} actions={act} ask={send} /> : null}
       {layout === 'stage' ? <StageHead stage={data.stage} actions={act} /> : null}
       {layout === 'classicplus' ? <FlowHead dsp={data.dsp} /> : null}
@@ -200,6 +207,15 @@ export default function WorkbenchBoard({data: given, actions, ask} = {}) {
         <div className={'ghost' + (drag.target ? ' aimed' : '')} style={{'--c': (drag.block && drag.block.tint || []).join(' '),
           left: (drag.x - drag.grabX) + 'px', top: (drag.y - drag.grabY) + 'px'}}>
           <FallbackImage urls={drag.block && drag.block.pictures} alt="" />
+        </div>,
+        document.body,
+      )}
+      {libraryDrag && createPortal(
+        <div className={'ghost' + (libraryDrag.target ? ' aimed' : '')} style={{'--c': (libraryDrag.tint || []).join(' '),
+          left: (libraryDrag.x - 46) + 'px', top: (libraryDrag.y - 46) + 'px'}}>
+          {libraryDrag.which === 'captures'
+            ? <FallbackImage urls={libraryDrag.pictureUrls} alt="" />
+            : <span className="irwave" dangerouslySetInnerHTML={{__html: libraryDrag.irIcon}} />}
         </div>,
         document.body,
       )}

@@ -125,6 +125,8 @@ export default function Tone3000View({tone, ask, demo, onOpenLibrary, tray, acti
   const context = useOptionalWorkbench();
   const status = tone || (context && context.tone) || {};
   const send = ask || (context && context.ask);
+  const ui = context && context.ui;
+  const act = actions || (context && context.actions) || {};
   const isDemo = demo !== undefined ? demo : boot.demo;
   const main = (
     <div className="tonev" style={{maxWidth: 760, margin: '8px auto', padding: '8px 24px 24px',
@@ -134,7 +136,15 @@ export default function Tone3000View({tone, ask, demo, onOpenLibrary, tray, acti
         downloaded into your NAM library. Then open Library to put that capture on the Floor.</p>
       {status.running ? (
         <>
-          <div className="waiting">{status.text || 'Waiting for your choice on TONE3000…'}</div>
+          <div className="waiting">
+            {ui && ui.toneOpenError ? (
+              <div className="notopen">
+                <b>TONE3000 did not open.</b>
+                <span>{ui.toneOpenError}</span>
+                <button className="btn" onClick={() => act.toneRetry && act.toneRetry()}>Try again</button>
+              </div>
+            ) : status.text || 'Waiting for your choice on TONE3000…'}
+          </div>
           <button className="btn" onClick={() => send('tone', {do: 'cancel'})}>Cancel</button>
         </>
       ) : (

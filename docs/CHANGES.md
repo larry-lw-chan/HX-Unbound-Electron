@@ -19,6 +19,11 @@ script-based macOS/Windows launchers; those are retired and their old manuals ar
   dedicated React root are gone. The Workbench's pure layout modules and all six `floor_packs/` view-model modules
   remain framework-free, and `library_card.html` keeps using the inline concatenation path. React `ArtPacksView` and
   `FloorChip` render the same models in both pages.
+- The Workbench server snapshot now has one owner: the provider-scoped object is updated before the engine handles a
+  host message and is read by the engine and its React views alike; the engine no longer keeps catalog/state/DSP/
+  library/look/Floor/tone/pin copies. The `.app` layout, full and half classes are derived from context view state.
+  The tuner overlay and library drawer drag ghost are React-controlled, and the remaining dead DOM builders were
+  removed. The engine now only reads element geometry for drag targets, chain sizing and native tool placement.
 - The preload contracts (`#save`, `#tuner`, `window.hxWebview`, `window.__HX_BOOT__`) are unchanged, and the Node
   and Python guard suites were updated in lockstep with the removed sources.
 - Workbench CSS is split into feature sheets under `workbench/styles/`; `workbench.css` is an ordered `@import` sheet so
