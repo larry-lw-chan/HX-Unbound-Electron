@@ -1,4 +1,6 @@
-// Legacy imperative controller for the Workbench DOM. The React page mounts this shell after rendering.
+// Workbench's runtime adapter: the React page calls it once its shell is mounted, and the
+// reducer sees every host message before the DOM regions are repainted. It is being split
+// feature by feature into the components under workbench/components/.
 import {
   WORKBENCH_ADD_SELECT_MS,
   WORKBENCH_BACK_MS,
@@ -14,7 +16,6 @@ import {
   workbenchAddFollow,
   workbenchAddSelect,
   workbenchBackAsk,
-  workbenchFirmwareNote,
   workbenchFreeRanges,
   workbenchLayoutOf,
   workbenchLevelChanges,
@@ -62,9 +63,21 @@ import {
   workbenchVersionPlace,
   workbenchView,
 } from './logic/index.js';
-import { ArtPacks, FloorChip, tabDot } from '../floor_packs/index.js';
+import { tabDot } from '../floor_packs/index.js';
+import { createElement } from 'react';
+import { createRoot } from 'react-dom/client';
+import ArtPacksView from '../shared/components/FloorPacks/ArtPacksView.jsx';
+import FloorChip from '../shared/components/FloorPacks/FloorChip.jsx';
+import Tone3000View from './components/views/Tone3000View.jsx';
+import PresetGridView from './components/views/PresetGridView.jsx';
+import PresetDrawer from './components/drawers/PresetDrawer.jsx';
+import CaptureDrawer from './components/drawers/CaptureDrawer.jsx';
+import IrDrawer from './components/drawers/IrDrawer.jsx';
+import FloorLookView from './components/views/FloorLookView.jsx';
+import LevelsView from './components/views/LevelsView.jsx';
+import { createParamTools } from '../shared/controls/useParamDrag.js';
 
-export function initWorkbench() {
+export function initWorkbench(bridge, onMessage, dispatch, confirm, actions) {
 
 'use strict';
 const $ = id => document.getElementById(id);
@@ -72,13 +85,155 @@ const host = window.hxWebview;
 const HX_BOOT = window.__HX_BOOT__ || {demo: false, live: false};
 const modeWord = (floor, demo) => (HX_BOOT.demo ? demo : floor);
 let catalog = null, state = null, dsp = null, options = {}, visible = !host;
-// The classic pane_controls.js reads these page-level names. Modules do not put top-level lets on window.
-Object.defineProperties(window, {
-  catalog: { configurable: true, get: () => catalog },
-  state: { configurable: true, get: () => state },
-  ask: { configurable: true, get: () => ask },
-  slotLabel: { configurable: true, get: () => slotLabel },
+if (actions && actions.current) {
+  actions.current.setView = (...args) => setView(...args);
+  actions.current.snapshot = index => { if (!naming) ask('snapshot', index); };
+  actions.current.snapGroup = group => { snapGroup = group; drawBar(); };
+  actions.current.drawMini = () => drawMini();
+  actions.current.beginSnapshotRename = index => beginSnapshotRename(index);
+  actions.current.finishSnapshotRename = value => finishSnapshotRename(value, true);
+  actions.current.cancelSnapshotRename = () => finishSnapshotRename('', false);
+  actions.current.presetPrev = () => { closePresets(); loadPreset('previous'); };
+  actions.current.presetNext = () => { closePresets(); loadPreset('next'); };
+  actions.current.togglePresetList = () => {
+    if (!naming && !presetRename) presetListOpen ? closePresets() : openPresets();
+  };
+  actions.current.beginPresetRename = () => beginPresetRename();
+  actions.current.finishPresetRename = value => finishPresetRename(value, true);
+  actions.current.cancelPresetRename = () => finishPresetRename('', false);
+  actions.current.choosePreset = index => {
+    const target = presetTarget(index);
+    closePresets(typeof target === 'object');
+    if (index !== presetListAt()) loadPreset(target);
+  };
+  actions.current.lookAtSetlist = index => lookAtSetlist(index);
+  actions.current.retrySetlist = setlist => ask('setlist', {setlist});
+  actions.current.toggleMenu = () => menuOpen ? closeMenu() : openMenu();
+  actions.current.menuLayout = name => {
+    closeMenu();
+    if (name === 'classic') ask('menu', 'classic');
+    else if (name !== layout) setLayout(name, true);
+  };
+  actions.current.menuItem = id => {
+    closeMenu();
+    if (id === 'menuBar') ask('menuBar', !options.menuBar);
+    else if (id === 'realNames') ask('menu', 'realNames');
+    else if (id === 'toneKey') ask('menu', 'toneKey');
+    else if (id === 'checkSlots') ask('menu', 'checkSlots');
+  };
+  actions.current.undo = () => askUndo('undo');
+  actions.current.redo = () => askUndo('redo');
+  actions.current.toFocus = () => ask('menu', 'focus');
+  actions.current.gridQuery = text => {
+    gridQueryText = String(text || '');
+    gridQuery = gridQueryText.trim().toLowerCase();
+    drawPresetGrid();
+  };
+  actions.current.gridHideBlank = () => { hideBlank = !hideBlank; drawPresetGrid(); };
+  actions.current.gridPreset = number => { if (number !== presetListAt()) loadPreset(presetTarget(number)); };
+  actions.current.gridPin = number => pin(number, !isPinned(number, shownSetlist()), shownSetlist());
+  actions.current.gridMini = (dsp, id) => {
+    const block = state && state.blocks.find(b => b.dsp === dsp && b.id === id);
+    if (block) { setView('goto'); pickBlock(block); }
+  };
+  actions.current.gridSave = () => confirmSavePreset();
+  actions.current.gridCurrentPin = () => {
+    const number = state.preset && state.preset.number;
+    if (Number.isInteger(number)) pin(number, !isPinned(number));
+  };
+  actions.current.gridExport = what => ask('export', what);
+  actions.current.presetDrawerQuery = text => {
+    presetQueryText = String(text || '');
+    presetQuery = presetQueryText.trim().toLowerCase();
+    drawDrawer();
+  };
+  actions.current.presetDrawerChoose = index => { if (index !== presetListAt()) loadPreset(presetTarget(index)); };
+  actions.current.presetDrawerLookAt = index => lookAtSetlist(index);
+  actions.current.presetDrawerExpand = () => setView('expand', 'presets');
+  actions.current.presetDrawerRetry = setlist => ask('setlist', {setlist});
+  actions.current.drawerQuery = text => {
+    capQueryText = String(text || '');
+    capQuery = capQueryText.trim().toLowerCase();
+    drawDrawer();
+  };
+  actions.current.drawerChip = group => {
+    capKind = capKind === group && group ? '' : group;
+    drawDrawer();
+  };
+  actions.current.drawerLift = (which, capture, event, row) => liftLibrary(event, DRAWERS[which], capture, row);
+  actions.current.drawerManage = () => setView('open', 'library');
+  actions.current.floorAsk = (doing, more) => floorAsk(doing, more);
+  actions.current.lookScope = scope => { lookScope = scope; lookPart = 'scene'; shownLook = ''; drawLook(); };
+  actions.current.lookPart = part => { lookPart = part; shownLook = ''; drawLook(); };
+  actions.current.lookKind = kind => { lookKind = kind; shownLook = ''; drawLook(); };
+  actions.current.lookFind = text => { lookFind = String(text || ''); shownLook = ''; drawLook(); };
+  actions.current.lookDo = op => {
+    if (!op) return;
+    if (op.kind === 'scene') {
+      if (op.scope === 'block') ask('look', {scope: 'block', preset: presetRef(), key: lookBlockKey(lookBlock()), scene: op.name});
+      else if (op.scope === 'preset') ask('look', {scope: 'preset', preset: presetRef(), scene: op.name});
+      else if (op.scope === 'default') ask('look', {scope: 'default', category: op.category === undefined ? lookKind : op.category, scene: op.name});
+    } else if (op.kind === 'picture') {
+      const block = lookBlock();
+      if (!block) return;
+      ask('look', {scope: 'block', preset: presetRef(), key: lookBlockKey(block),
+        picture: op.id === null || op.id === undefined || op.id === ownPictureId(block) ? null : op.id});
+    } else if (op.kind === 'adoptPreset') ask('look', {scope: 'preset', preset: presetRef(), adopt: true});
+    else if (op.kind === 'clearPreset') ask('look', {scope: 'preset', preset: presetRef(), clear: true});
+    else if (op.kind === 'resetDefaults') ask('look', {scope: 'default', reset: true});
+    else if (op.kind === 'saveLook') ask('lookSave');
+  };
+  actions.current.levelPref = (key, value) => saveLevelPrefs({[key]: value});
+  actions.current.levelCustom = text => {
+    const value = parseFloat(String(text).replace(',', '.').replace('−', '-'));
+    saveLevelPrefs({custom: Number.isFinite(value) && value <= 0 && value >= -60 ? value : null});
+  };
+  actions.current.levelRange = (which, value) => {
+    const n = parseInt(value, 10);
+    if (which === 'from') levelFrom = n; else levelTo = n;
+    shownLevels = ''; drawLevels();
+  };
+  actions.current.levelScope = value => { levelScope = value; shownLevels = ''; drawLevels(); };
+  actions.current.levelScan = () => levelScan();
+  actions.current.levelCancel = () => ask('levels', {do: 'levelCancel'});
+  actions.current.levelApply = () => levelApply();
+  actions.current.levelUndo = () => levelUndo();
+  actions.current.levelRecordCurrent = () => {
+    const g = ((leveling && leveling.guitars) || []).find(x => x.id === levelSignal());
+    levelRecord(g ? g.name : '');
+  };
+  actions.current.levelRemoveGuitar = async () => {
+    const guitar = ((leveling && leveling.guitars) || []).find(x => x.id === levelSignal());
+    if (!guitar) return;
+    if (await confirmBox('Delete the recording “' + guitar.name + '”? Scans cannot use it afterwards. Presets already leveled with it keep their levels.', 'Delete')) {
+      saveLevelPrefs({signal: ''});
+      ask('levels', {do: 'levelGuitarRemove', arg: guitar.id});
+    }
+  };
+  actions.current.levelOffset = (key, value) => {
+    const row = workbenchLevelPlan((leveling && leveling.rows) || [], levelChoice()).find(r => r.key === key);
+    if (row) setOffset(row, value);
+  };
+  actions.current.levelOffsetStep = (key, delta) => {
+    const row = workbenchLevelPlan((leveling && leveling.rows) || [], levelChoice()).find(r => r.key === key);
+    if (row) setOffset(row, row.offset + delta);
+  };
+  actions.current.levelSkip = preset => {
+    if (levelSkipped.has(preset)) levelSkipped.delete(preset); else levelSkipped.add(preset);
+    shownLevels = ''; drawLevels();
+  };
+  actions.current.savePreset = () => confirmSavePreset();
+  actions.current.toggleTuner = () => tuner.toggle();
+}
+const tools = createParamTools({
+  getCatalog: () => catalog, getState: () => state, ask: (name, value) => ask(name, value), slotLabel: v => slotLabel(v),
 });
+const { held, valueOf, setValue, synced, notes, ownValueAt, valueAt, wireControl } = tools;
+const positions = p => tools.positions(p);
+const shown = (p, v) => tools.shown(p, v);
+const turn = (p, v) => tools.turn(p, v);
+const text = p => tools.text(p);
+const position = p => tools.position(p);
 let costs = {};          // each model's DSP as the Floor's meter measured it ({type: "dspCosts"}, workbench.py)
 // A model's DSP: as measured on the Floor where it has been, else HX Edit's estimate (catalog.loads). NaN: unknown.
 // A NAM block (NAM A2 Lite, NAM Pedal) always costs the Floor firmware's declared figure (catalog.loads: this copy's
@@ -143,7 +298,7 @@ let editAskedAt = 0;
 const ask = (name, value) => {
   if (EDIT_ASKS.has(name)) editAskedAt = Date.now();
   if (name === 'undo' || name === 'redo') addFollow = null;       // (an add undone before it showed: nothing to pick)
-  if (host) host.postMessage(JSON.stringify({name, value: value === undefined ? null : value}));
+  bridge.ask(name, value);
 };
 const el = (tag, cls, words) => { const node = document.createElement(tag); if (cls) node.className = cls; if (words !== undefined) node.textContent = words; return node; };
 // Floor look's Art packs (floor_packs/), in every layout: its fourth tab, after a divider (what HX Edit and the Floor
@@ -151,10 +306,40 @@ const el = (tag, cls, words) => { const node = document.createElement(tag); if (
 // look changed: Apply now, behind). The same in every Floor look (Focus Mode's Change look and the classic Floor look
 // page too). One state from the launcher, {type: "floor"}; clicks go back as "floor" {do, variant?, choice?}.
 const floorAsk = (doing, more) => ask('floor', {do: doing, ...(more || {})});
-const packsBox = ArtPacks(floorAsk), floorChip = FloorChip(floorAsk, {openPacks: () => { lookScope = 'packs'; shownLook = ''; drawLook(); }});
+let floorSnapshot = null, packsRoot = null, packsHost = null, chipRoot = null, chipHost = null;
+function renderPacks() {
+  if (packsRoot) packsRoot.render(createElement(ArtPacksView, {send: floorAsk, state: floorSnapshot}));
+}
+function unmountPacks() {
+  if (packsRoot) packsRoot.unmount();
+  packsRoot = null; packsHost = null;
+}
+function mountPacks(host) {
+  if (packsHost !== host) unmountPacks();
+  packsHost = host;
+  if (!packsRoot) packsRoot = createRoot(host);
+  renderPacks();
+}
+function renderChip() {
+  if (chipRoot) chipRoot.render(createElement(FloorChip, {
+    send: floorAsk, state: floorSnapshot, id: 'lookChip',
+    onOpenPacks: () => { lookScope = 'packs'; shownLook = ''; drawLook(); },
+  }));
+}
+function unmountChip() {
+  if (chipRoot) chipRoot.unmount();
+  chipRoot = null; chipHost = null;
+}
+function mountChip(host) {
+  if (chipHost !== host) unmountChip();
+  chipHost = host;
+  if (!chipRoot) chipRoot = createRoot(host);
+  renderChip();
+}
 const packsDot = el('span', 'ap-tabdot'); packsDot.hidden = true;
 function floorState(floor) {
-  packsBox.set(floor); floorChip.set(floor);
+  floorSnapshot = floor;
+  renderPacks(); renderChip();
   packsDot.hidden = !tabDot(floor);
 }
 const svg = inner => '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">' + inner + '</svg>';
@@ -1696,103 +1881,82 @@ function sliderRow(p) {
 
 // ---- the top bar ---------------------------------------------------------------------------------------------------
 let snapGroup = null;                                         // which four snapshots show: 0 (1-4) or 1 (5-8)
+let snapRename = null;
+let presetRename = null;
 function drawBar() {
   const preset = state.preset;
-  $('presetNum').textContent = preset ? String(preset.number).padStart(3, '0') : '';
-  $('presetName').textContent = preset ? presetShownName() : 'Waiting for HX Edit';
-  $('presetName').title = pendingHere() ? 'Renamed here: the Floor gets this name at the next Save' : '';
-  $('setlist').textContent = preset && Number.isInteger(preset.setlist) ? setlistName(preset.setlist) :' ';
-  $('edited').hidden = !changedHere();
   // (the setlist's own name over the preset's: "USER 1"; the list once the loaded setlist's names or the setlists are known)
   const listed = !!preset && (!!loadedPresets() || setlistNames().length > 0);
-  $('presetButton').disabled = !listed;
-  $('presetButton').title = listed ? 'Choose a preset' : '';
-  $('presetPrev').disabled = $('presetNext').disabled = !preset;
-  $('presetRename').disabled = !preset;
+  dispatch?.({type: 'preset-bar', bar: {
+    hasPreset: !!preset, listed,
+    number: preset ? String(preset.number).padStart(3, '0') : '',
+    name: preset ? presetShownName() : 'Waiting for HX Edit',
+    nameTitle: pendingHere() ? 'Renamed here: the Floor gets this name at the next Save' : '',
+    setlist: preset && Number.isInteger(preset.setlist) ? setlistName(preset.setlist) :' ',
+    edited: changedHere(),
+  }});
   // (a name box open on a preset or a snapshot that is gone: it closes, keeping the old name)
   if (naming && (naming.preset !== presetWord() || (naming.what === 'snapshot' && typeof (state.snapshots || [])[naming.index] !== 'string'))) naming.done(false);
-  if (!listed) closePresets(); else if (!$('presetList').hidden) fillPresets();
+  if (!listed) closePresets(); else if (presetListOpen) fillPresets();
   // Undo and Redo as HX Edit's own Edit menu offers them (state.undo / state.redo, target_binding canUndo / canRedo):
   // HX Edit empties its history on a preset load, so no other preset's step is offered, and the steps made on this
   // preset before the Workbench first saw it (in Classic, Focus Mode) stay undoable. The steps seen made here
   // (ownSteps, redoTrack) only where HX Edit's answer could not be read (workbenchUndoRedo).
   const can = workbenchUndoRedo(state.undo, state.redo, ownSteps, redoTrack);
-  $('undo').disabled = !can.undo;
-  $('redo').disabled = !can.redo;
-  // (an Undo or Redo asked: its button shows it until HX Edit's reading moves, S5)
-  $('undo').classList.toggle('busy', !!undoBusy && undoBusy.action === 'undo');
-  $('redo').classList.toggle('busy', !!undoBusy && undoBusy.action === 'redo');
-  $('tempo').hidden = typeof state.tempo !== 'number';
-  if (typeof state.tempo === 'number') $('tempoValue').textContent = state.tempo.toFixed(1);
+  dispatch?.({type: 'transport', transport: {
+    undoDisabled: !can.undo, redoDisabled: !can.redo,
+    // (an Undo or Redo asked: its button shows it until HX Edit's reading moves, S5)
+    undoBusy: !!undoBusy && undoBusy.action === 'undo', redoBusy: !!undoBusy && undoBusy.action === 'redo',
+    tempo: typeof state.tempo === 'number' ? state.tempo.toFixed(1) : null,
+  }});
   // the snapshots as buttons: four at a time, the other four behind one more
   const names = state.snapshots || [], on = Number.isInteger(state.snapshot) ? state.snapshot : -1;
-  $('snaps').hidden = !names.length;
   if (naming && naming.what === 'snapshot') return;              // (the name box stays as it is while it is open)
   const group = snapGroup ?? (on >= 4 ? 1 : 0), first = group * 4;
-  const buttons = names.slice(first, first + 4).map((saved, i) => {
-    const index = first + i, button = el('button', index === on ? 'on' : ''), name = snapshotShown(index, saved);
-    const pen = el('i', 'pen'); pen.innerHTML = PEN; pen.title = 'Rename this snapshot';
-    pen.onclick = e => { e.stopPropagation(); startRename('snapshot', index); };
-    button.append(el('b', 'num', String(index + 1)), el('span', '', name || 'Snapshot ' + (index + 1)), pen);
-    button.dataset.index = index;
-    button.title = 'Snapshot ' + (index + 1) + (name ? ': ' + name : '') + ' (double-click to rename)';
-    button.onclick = () => { if (!naming) ask('snapshot', index); };
-    button.ondblclick = () => startRename('snapshot', index);
-    return button;
-  });
-  if (names.length > 4) {
-    const other = el('button', 'grp'); other.append(el('b', '', group ? '1–4' : '5–' + Math.min(8, names.length)));
-    other.title = 'Show snapshots ' + (group ? '1 to 4' : '5 to ' + Math.min(8, names.length));
-    other.onclick = () => { snapGroup = group ? 0 : 1; drawBar(); };
-    buttons.push(other);
-  }
-  $('snaps').replaceChildren(...buttons);
+  dispatch?.({type: 'snapshots', snapshots: {
+    hidden: !names.length, group,
+    items: names.slice(first, first + 4).map((saved, i) => {
+      const index = first + i, name = snapshotShown(index, saved);
+      return {index, name: name || 'Snapshot ' + (index + 1), on: index === on};
+    }),
+    more: names.length > 4,
+    otherLabel: group ? '1–4' : '5–' + Math.min(8, names.length),
+    otherTitle: 'Show snapshots ' + (group ? '1 to 4' : '5 to ' + Math.min(8, names.length)),
+  }});
 }
-let shownPresets = '';
+let shownPresets = '', presetListOpen = false;
+const presetListAt = () => lookingAt() === null && state && state.preset ? state.preset.number : -1;
 function fillPresets() {
   // The setlists beside the presets (Batch 3): a click on a setlist only shows its presets; the dot is the loaded
   // preset's setlist. Without the setlists' names (setlists.js did not install), the loaded setlist's presets alone.
-  const list = $('presetList'), lists = setlistNames(), shown = shownSetlist(), read = namesIn(shown), names = read.names;
-  const at = lookingAt() === null && state.preset ? state.preset.number : -1, top = pinnedIn(shown, names);
+  if (!presetListOpen) return;
+  const lists = setlistNames(), shown = shownSetlist(), read = namesIn(shown), names = read.names;
+  const at = presetListAt(), top = pinnedIn(shown, names);
   const key = JSON.stringify([at, top, names, lists, shown, setlistOf(), read.state, lists.map((n, i) => workbenchSetlistCount(seenNames[i]))]);
-  list.style.left = $('presetButton').offsetLeft + 'px';
-  if (key === shownPresets && list.childElementCount) return;
+  if (key === shownPresets) return;
   shownPresets = key;
-  const row = (index, pinned) => {
-    const button = el('button', (index === at ? 'cur' : '') + (pinned ? ' pinned' : ''));
-    button.append(el('span', 'num', String(index).padStart(3, '0')), el('span', '', pendingRow(index, names)));
-    if (pinned) button.title = 'Pinned';
-    // (the target first: a row of a setlist looked at loads that setlist's preset, and the list closes without letting
-    // that look go, or the way back would make the click a preset of the loaded setlist; live check 2026-11-24 10:40)
-    button.onclick = () => { const target = presetTarget(index); closePresets(typeof target === 'object'); if (index !== at) loadPreset(target); };
-    return button;
-  };
+  const row = (index, pinned) => ({
+    index, pinned: !!pinned, current: index === at,
+    number: String(index).padStart(3, '0'), name: pendingRow(index, names), title: pinned ? 'Pinned' : '',
+  });
   // (the pinned ones first, then every preset in order)
-  const rows = [...top.map(index => row(index, true)), ...(top.length ? [el('hr')] : []), ...names.map((name, index) => row(index, false))];
-  if (!lists.length) { list.classList.remove('two'); list.replaceChildren(...rows); }
-  else {
-    list.classList.add('two');
-    const sl = el('div', 'sl'), pl = el('div', 'pl'), head = el('h6');
-    sl.append(el('h6', '', 'Setlists'));
-    lists.forEach((name, index) => {
-      const button = el('button', index === shown ? 'here' : '');
-      button.append(el('span', '', workbenchSetlistName(lists, index)), index === setlistOf() ? el('i', 'dot') : el('em', '', workbenchSetlistCount(seenNames[index])));
-      button.title = index === setlistOf() ? 'The loaded preset is in this setlist' : 'Show ' + workbenchSetlistName(lists, index) + '’s presets (nothing is loaded)';
-      button.onclick = () => lookAtSetlist(index);
-      sl.append(button);
-    });
-    sl.append(el('p', '', 'Looking at a setlist changes nothing. The dot is the setlist the loaded preset is in.'));
-    head.append(el('b', '', setlistName(shown)), el('span', '', 'click a preset to load it'));
-    pl.append(head, ...(read.state === 'ok' ? rows : [lookWait(shown, read.state)]));
-    list.replaceChildren(sl, pl);
-  }
-  list.querySelectorAll('hr').forEach(line => { line.style.cssText = 'border:0;border-top:1px solid var(--line);margin:6px 4px'; });
+  dispatch?.({type: 'preset-list', list: {
+    left: $('presetButton').offsetLeft, two: lists.length > 0,
+    pinnedRows: top.map(index => row(index, true)),
+    rows: names.map((name, index) => row(index, false)),
+    setlists: lists.map((name, index) => ({
+      index, name: workbenchSetlistName(lists, index), shown: index === shown,
+      loaded: index === setlistOf(), count: index === setlistOf() ? null : workbenchSetlistCount(seenNames[index]),
+    })),
+    shownName: setlistName(shown), shownIndex: shown, readState: read.state,
+    wait: read.state === 'ok' ? null : {failed: read.state === 'failed'},
+  }});
 }
 function openPresets() {
-  closeMenu(); shownPresets = ''; fillPresets();
-  $('presetList').hidden = false; $('presetButton').setAttribute('aria-expanded', 'true');
+  closeMenu(); shownPresets = ''; presetListOpen = true;
+  dispatch?.({type: 'preset-list-open', open: true});
+  fillPresets();
   syncTool();
-  centerIn($('presetList'), $('presetList').querySelector('.cur:not(.pinned)'));
 }
 // A row in the middle of its own list: only the list scrolls (scrollIntoView also scrolled the drawer around it, which
 // hid its search box, seen live 2026-11-23)
@@ -1802,7 +1966,8 @@ function centerIn(list, row) {
   list.scrollTop = Math.max(0, top - (list.clientHeight - row.offsetHeight) / 2);
 }
 function closePresets(keepLook) {
-  $('presetList').hidden = true; $('presetButton').setAttribute('aria-expanded', 'false');
+  presetListOpen = false;
+  dispatch?.({type: 'preset-list-open', open: false});
   syncTool();
   // (closed, it no longer looks at another setlist, unless the Presets drawer or view still shows it, or a preset of
   // that setlist is being loaded from it: keepLook)
@@ -1828,69 +1993,60 @@ const pendingHere = () => workbenchPendingHere(pendingName, presetWord());
 const presetShownName = () => { const p = pendingHere(); return p ? p.name : String((state && state.preset && state.preset.name) || ''); };
 // (a row of the preset lists for the loaded preset: its pending name, marked as not saved)
 const pendingRow = (index, names) => lookingAt() === null && pendingHere() && state.preset && index === state.preset.number ? pendingHere().name + ' (not saved)' : names[index];
-const PEN = '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M10.5 2.5l3 3-8 8H2.5v-3z"/><path d="M9 4l3 3"/></svg>';
-function nameHint(anchor, parts) {
-  const top = $('top'), hint = el('div', 'namehint');
-  hint.innerHTML = parts.join('');
-  hint.style.left = Math.max(8, anchor.getBoundingClientRect().left - top.getBoundingClientRect().left) + 'px';
-  top.append(hint);
-  return hint;
-}
-const kbdHint = (key, words) => '<span><kbd>' + key + '</kbd>' + words + '</span>';
-const textHint = words => { const span = el('span', '', words); return span.outerHTML; };
 function startRename(what, index) {
   if (!visible || !state || !state.preset || naming || leaving) return;
-  const limit = WORKBENCH_NAME_LIMITS[what];
-  const before = what === 'preset' ? presetShownName() : (state.snapshots || [])[index];
+  if (what === 'snapshot') { beginSnapshotRename(index); return; }
+  if (what === 'preset') { beginPresetRename(); return; }
+}
+function beginSnapshotRename(index) {
+  if (!visible || !state || !state.preset || naming || snapRename || leaving) return;
+  const limit = WORKBENCH_NAME_LIMITS.snapshot, before = (state.snapshots || [])[index];
   if (!limit || typeof before !== 'string') return;
-  const button = what === 'snapshot' ? $('snaps').querySelector('button[data-index="' + index + '"]') : $('presetButton');
-  if (!button) return;
   closePresets(); closeMenu();
-  const input = el('input'), count = el('em');
-  input.value = workbenchNameTyped(before, limit); input.maxLength = limit; input.spellcheck = false; input.setAttribute('aria-label', what === 'preset' ? 'Preset name' : 'Snapshot ' + (index + 1) + ' name');
-  const counted = () => { count.textContent = input.value.length + '/' + limit; };
-  input.oninput = () => {
-    const kept = workbenchNameTyped(input.value, limit);
-    if (kept !== input.value) { const at = Math.max(0, (input.selectionStart || 0) - (input.value.length - kept.length)); input.value = kept; input.setSelectionRange(at, at); }
-    counted();
-  };
-  counted();
-  let hint = null, box = null;
-  const done = keep => {
-    if (!naming || naming.input !== input) return;
-    naming = null;
-    if (hint) hint.remove();
-    if (box) { box.remove(); $('presetName').hidden = false; button.classList.remove('naming'); }
-    const name = keep ? workbenchNameDone(input.value, before, limit) : null;
-    if (name && what === 'snapshot') {
-      renamed = {index, name, preset: presetWord(), until: Date.now() + RENAME_WAIT_MS};
-      ask('rename', {what: 'snapshot', index, name});
+  snapRename = {index, before, limit, preset: presetWord()};
+  dispatch?.({type: 'snapshot-rename', rename: {
+    index, value: workbenchNameTyped(before, limit), limit,
+  }});
+}
+function finishSnapshotRename(value, keep) {
+  const pending = snapRename;
+  if (!pending) return;
+  snapRename = null;
+  dispatch?.({type: 'snapshot-rename', rename: null});
+  if (keep) {
+    const name = workbenchNameDone(value, pending.before, pending.limit);
+    if (name) {
+      renamed = {index: pending.index, name, preset: presetWord(), until: Date.now() + RENAME_WAIT_MS};
+      ask('rename', {what: 'snapshot', index: pending.index, name});
       setTimeout(() => { if (state) drawBar(); }, RENAME_WAIT_MS + 100);
-    } else if (name && state.presetRenameReady !== true) toast(PRESET_RENAME_UNAVAILABLE);
-    else if (name) pendingName = workbenchPendingNamed(presetWord(), name, state.preset.name);   // (the stored name again: nothing pending)
-    if (name) { shownPresets = ''; shownDrawer = ''; shownGrid = ''; render(); }
-    if (state) drawBar();
-  };
-  input.onkeydown = e => {
-    e.stopPropagation();
-    if (e.key === 'Enter') { e.preventDefault(); done(true); }
-    else if (e.key === 'Escape') { e.preventDefault(); done(false); }
-  };
-  input.onblur = () => done(false);
-  input.onclick = input.onpointerdown = input.ondblclick = e => e.stopPropagation();
-  naming = {what, index, input, preset: presetWord(), done};
-  if (what === 'preset') {
-    box = el('span', 'namebox'); box.style.cssText = 'max-width:none;overflow:visible'; box.append(input, count);
-    button.classList.add('naming'); $('presetName').hidden = true; $('presetName').after(box);
-    hint = nameHint(input, [kbdHint('Enter', 'rename'), kbdHint('Esc', 'keep the old name'),
-      textHint(state.presetRenameReady === true ? 'The Floor shows it once you Save the preset. It is not an Undo step.' : 'This copy cannot rename a preset.')]);
-  } else {
-    button.classList.add('naming');
-    button.replaceChildren(el('b', 'num', String(index + 1)), input, count);
-    hint = nameHint(button, [kbdHint('Enter', 'rename'), kbdHint('Esc', 'keep “' + (before || 'Snapshot ' + (index + 1)) + '”'),
-      textHint('Saved with the preset. Undo takes it back.')]);
+      shownPresets = ''; shownDrawer = ''; shownGrid = '';
+      render();
+    }
   }
-  input.focus(); input.select();
+  if (state) drawBar();
+}
+function beginPresetRename() {
+  if (!visible || !state || !state.preset || naming || presetRename || leaving) return;
+  const limit = WORKBENCH_NAME_LIMITS.preset, before = presetShownName();
+  if (!limit || typeof before !== 'string') return;
+  closePresets(); closeMenu();
+  presetRename = {before, limit, preset: presetWord()};
+  dispatch?.({type: 'preset-rename', rename: {
+    preset: presetWord(), value: workbenchNameTyped(before, limit), limit,
+  }});
+}
+function finishPresetRename(value, keep) {
+  const pending = presetRename;
+  if (!pending) return;
+  presetRename = null;
+  dispatch?.({type: 'preset-rename', rename: null});
+  if (keep) {
+    const name = workbenchNameDone(value, pending.before, pending.limit);
+    if (name && state.presetRenameReady !== true) toast(PRESET_RENAME_UNAVAILABLE);
+    else if (name) pendingName = workbenchPendingNamed(presetWord(), name, state.preset.name);
+    if (name) { shownPresets = ''; shownDrawer = ''; shownGrid = ''; render(); }
+  }
+  if (state) drawBar();
 }
 // The name the page shows for a snapshot: the one just asked for, until HX Edit's reading has it; after
 // RENAME_WAIT_MS without it, HX Edit's own name again and a word that it did not take.
@@ -2026,53 +2182,24 @@ function loadPreset(target) {
   document.body.append(shade);
   save.focus();
 }
+let menuOpen = false;
 function openMenu() {
   closePresets();
-  const TICK = '<svg viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 7.5l3 3 6-7"/></svg>';
-  const menu = $('menu'), item = (words, note, mark, onclick) => {
-    const button = el('button'), text = el('span', '', words);
-    if (!onclick) { text.append(el('em', '', 'later')); button.disabled = true; }
-    if (note) text.append(el('small', '', note));
-    button.append(text);
-    if (mark) button.insertAdjacentHTML('beforeend', mark);
-    button.onclick = () => { closeMenu(); onclick(); };
-    return button;
-  };
-  // Layout (Batch 4): four cards, each a small picture, its name and one line; the tick on the one shown. Workbench,
-  // Classic+ and Rig on stage are arrangements of this page (setLayout: at once, nothing restarts); Classic is HX Edit's
-  // own screen (the page steps aside; HX Edit's Unbound menu > Workbench comes back to the layout chosen before). A
-  // layout not built yet says "later" and cannot be picked (WORKBENCH_LAYOUTS). The tools are on the rail and Focus
-  // Mode on the Editor | Focus switch, so the menu does not repeat them.
-  const card = (name, words, tag, onclick) => {
-    const ready = name === 'classic' || WORKBENCH_LAYOUTS[name].built, on = name === layout;
-    const button = el('button', 'lay' + (on ? ' on' : '')), text = el('span'), head = el('b', '', LAYOUT_NAMES[name]);
-    if (tag) head.append(el('em', '', tag));
-    if (!ready) { head.append(el('em', '', 'later')); button.disabled = true; }
-    text.append(head, el('small', '', words));
-    button.insertAdjacentHTML('beforeend', layoutThumb(name));
-    button.append(text);
-    if (on) button.insertAdjacentHTML('beforeend', TICK); else button.append(el('i'));
-    button.setAttribute('aria-pressed', on);
-    button.onclick = () => { closeMenu(); if (!on) onclick(); };
-    return button;
-  };
-  menu.classList.add('lay4');
-  menu.replaceChildren(
-    el('h6', '', 'Layout'),
-    card('workbench', 'A rail of tools, a big chain, knobs underneath.', 'Default', () => setLayout('workbench', true)),
-    card('classicplus', 'HX Edit’s own arrangement in the new look: lists on the left, the model list and sliders below.', '', () => setLayout('classicplus', true)),
-    card('stage', 'Your gear standing on its scene, as Focus Mode shows it, with the controls docked below.', '', () => setLayout('stage', true)),
-    card('classic', 'HX Edit exactly as Line 6 made it.', '', () => ask('menu', 'classic')),
-    el('p', 'same', 'Every layout has the same tools and does the same things. Focus Mode is the same from all of them.'),
-    // (HX Edit's own menu row can be taken away while the Workbench is shown, where this build can keep its commands
-    // working without it: options.menuRow. It stays by default, drawn dark; window_frame.py keeps the window's height
-    // right from one launch to the next when it is away.)
-    ...(options.menuRow ? [el('hr'), item("Show HX Edit's menu bar", 'File, Edit, Snapshots, Window, Help, Devices', '<i class="sw' + (options.menuBar ? ' on' : '') + '"></i>', () => ask('menuBar', !options.menuBar))] : []),
-    el('hr'), item('Real gear names', 'Amps and effects by the gear they model. Applies the next time you start the editor.', '<i class="sw' + (options.realNames ? ' on' : '') + '"></i>', () => ask('menu', 'realNames')),
-    // (R8: slots this PC remembers are shown at once but read back before Use on Floor; this reads every one now)
-    el('hr'), item('TONE3000 key', 'Change or remove the saved publishable key', '', () => ask('menu', 'toneKey')),
-    item(modeWord('Check Floor slots', 'Check Demo slots'), 'Read every slot back from the Floor, ignoring what this PC remembers', '', () => ask('menu', 'checkSlots')));
-  menu.hidden = false; $('menuButton').setAttribute('aria-expanded', 'true');
+  menuOpen = true;
+  const layouts = [
+    ['workbench', 'A rail of tools, a big chain, knobs underneath.', 'Default'],
+    ['classicplus', 'HX Edit’s own arrangement in the new look: lists on the left, the model list and sliders below.', ''],
+    ['stage', 'Your gear standing on its scene, as Focus Mode shows it, with the controls docked below.', ''],
+    ['classic', 'HX Edit exactly as Line 6 made it.', ''],
+  ].map(([name, words, tag]) => ({
+    name, label: LAYOUT_NAMES[name], words, tag,
+    ready: name === 'classic' || WORKBENCH_LAYOUTS[name].built,
+    on: name === layout, thumb: layoutThumb(name),
+  }));
+  dispatch?.({type: 'app-menu', menu: {
+    layouts, menuRow: !!options.menuRow, menuBar: !!options.menuBar, realNames: !!options.realNames,
+    checkLabel: modeWord('Check Floor slots', 'Check Demo slots'),
+  }});
   syncTool();
 }
 // ---- the layouts (Batch 4): this page arranged three ways (workbench/logic/layout.js) ---------------------------------
@@ -2091,7 +2218,7 @@ function setLayout(name, mine) {
   if (picking && picking.block && layout === 'classicplus') picking = false;
   const app = $('app');
   for (const key of Object.keys(LAYOUT_NAMES)) app.classList.toggle('lay-' + key, key === layout);
-  shownRail = ''; shownDrawer = ''; shownFrame = ''; shownChain = ''; shownPanel = ''; $('drawer').replaceChildren();
+  shownRail = ''; shownDrawer = ''; shownFrame = ''; shownChain = ''; shownPanel = ''; unmountPresetDrawer(); unmountLibraryDrawer(); $('drawer').replaceChildren();
   // (Classic+'s own Presets list closes as Classic+ is left; one the player opened stays: workbenchSwitchSide, Q4)
   const switched = workbenchSwitchSide(view, from, layout, sideAuto);
   sideAuto = switched.auto;
@@ -2166,23 +2293,16 @@ function stageScene() {
 const stageKey = () => [stageScene(), !!look, scenePinned()];
 let shownScene = '';
 function syncStage() {
-  const box = $('stageScene'), on = layout === 'stage' && !!catalog;
-  box.hidden = !on;
-  if (!on) return;
+  const on = layout === 'stage' && !!catalog;
+  if (!on) {
+    if (shownScene !== '') { shownScene = ''; dispatch?.({type: 'stage', stage: null}); }
+    return;
+  }
   const name = state ? stageScene() : null, sc = name && catalog.scenes[name];
   const picture = sc ? sc.pictures[0] : '', key = picture + '|' + (sc && sc.focus || '');
   if (key === shownScene) return;
-  const first = !shownScene;
   shownScene = key;
-  // A soft change of scene (R3): two plates, the new one fades in over the old as Focus Mode's do (.plate: opacity .55s
-  // ease); none with reduced motion (CSS). The first scene shows at once.
-  if (box.childElementCount < 2) box.replaceChildren(el('i', 'plate'), el('i', 'plate'));
-  const [a, b] = box.children, next = a.classList.contains('on') ? b : a, last = next === a ? b : a;
-  next.style.backgroundImage = picture ? `url("${picture}")` : '';
-  // (where the gear stands in the scene, as Focus Mode places it)
-  next.style.backgroundPosition = sc && Array.isArray(sc.focus) ? `${(100 * sc.focus[0]).toFixed(1)}% ${(100 * sc.focus[1]).toFixed(1)}%` : '';
-  if (first) { next.classList.add('now'); setTimeout(() => next.classList.remove('now'), 60); }
-  next.classList.add('on'); last.classList.remove('on');
+  dispatch?.({type: 'stage', stage: {on: true, key, picture, focus: sc && Array.isArray(sc.focus) ? sc.focus : null}});
 }
 function stageHead() {
   const head = el('div', 'stagehead'), name = state ? stageScene() : null, button = el('button', 'glassbtn');
@@ -2215,33 +2335,20 @@ function layoutThumb(kind) {
   }[kind];
   return `<svg class="th" viewBox="0 0 96 58" aria-hidden="true">${body}</svg>`;
 }
-function closeMenu() { $('menu').hidden = true; $('menuButton').setAttribute('aria-expanded', 'false'); syncTool(); }
-let toastTimer = 0;
+function closeMenu() { menuOpen = false; dispatch?.({type: 'app-menu', menu: null}); syncTool(); }
 // A word that stays on screen until OK (the launcher no longer shows a box of its own for the Workbench's session): a
 // Clear that did not happen, what a preview left behind. A newer word replaces it.
 function stickyNote(words) {
   const text = String(words || '').trim();
   if (!text) return;
-  let note = document.querySelector('.sticky');
-  if (!note) {
-    note = el('div', 'sticky'); note.setAttribute('role', 'alert');
-    const ok = el('button', 'btn sm', 'OK'); ok.onclick = () => note.remove();
-    note.append(el('span'), ok); document.body.append(note);
-  }
-  note.querySelector('span').textContent = text;
+  dispatch?.({type: 'sticky', text});
 }
 let seenClearNote = 0;
 // The Floor did not say which firmware it runs this launch (options.firmwareNotice, workbench.firmware_notice): one line
 // until its OK. Not a ".sticky": a docked tool's window need not step aside for it (topMenuOpen).
-let fwDismissed = '';
-function drawFirmwareNote() {
-  const text = workbenchFirmwareNote(options, fwDismissed), note = $('fwnote');
-  note.querySelector('span').textContent = text; note.hidden = !text;
-}
 function toast(words) {
-  const line = $('toast');
-  line.textContent = String(words || ''); line.hidden = !line.textContent;
-  clearTimeout(toastTimer); toastTimer = setTimeout(() => { line.hidden = true; }, 6000);
+  const text = String(words || '').trim();
+  if (text) dispatch?.({type: 'toast', text});
 }
 
 // ---- the library rail and its drawers: Captures, IRs ---------------------------------------------------------------
@@ -2300,7 +2407,7 @@ const DRAWERS = {
 // ---- the three sizes: a drawer beside the chain, a tool in the lower half, a full view (workbenchView) ---------------
 // view: what is open ({drawer, half, full}); the rail, the expand buttons, Close, Back to the chain and Esc change it.
 let view = {drawer: '', half: '', full: ''};
-let capKind = '', capQuery = '', shownDrawer = '', shownRail = '', presetQuery = '';
+let capKind = '', capQuery = '', capQueryText = '', shownDrawer = '', shownRail = '', presetQuery = '', presetQueryText = '';
 // Each thing's words. half: the line under its name in the lower half's card; shrink: the full view's button back.
 // What Levels is for, in one plain line first (S6; Nick: "this levels, or normalizes, the volume of your presets and
 // snapshots"): the head of its panel and its empty state
@@ -2336,7 +2443,7 @@ function commitView(next, relaid) {
   // (relaid: the layout changed: everything is drawn again in its new place, even with the same things open)
   const before = view;
   view = next;
-  if (view.drawer !== before.drawer) { capKind = ''; capQuery = ''; presetQuery = ''; $('drawer').replaceChildren(); shownDrawer = ''; }   // (each drawer its own search)
+  if (view.drawer !== before.drawer) { capKind = ''; capQuery = ''; capQueryText = ''; presetQuery = ''; presetQueryText = ''; unmountPresetDrawer(); unmountLibraryDrawer(); $('drawer').replaceChildren(); shownDrawer = ''; }   // (each drawer its own search)
   if (!relaid && ['drawer', 'half', 'full'].every(size => view[size] === before[size])) return;
   shownRail = '';
   drawFrames(); drawRail(); drawDrawer();
@@ -2346,7 +2453,7 @@ function commitView(next, relaid) {
   syncStage();
   syncTool(); syncLevels();
   // (Floor look opened, in any layout: Art packs and the chip ask what the Floor has now)
-  if ([view.half, view.full].includes('look') && ![before.half, before.full].includes('look')) packsBox.refresh();
+  if ([view.half, view.full].includes('look') && ![before.half, before.full].includes('look')) floorAsk('refresh');
   letLookGo();                                                    // (the Presets drawer or view left: HX Edit's list goes back)
 }
 // A block picked in the chain: HX Edit selects it (its own click on the chain); Levels in the lower half gives way to
@@ -2385,6 +2492,14 @@ function markComing() {
   $('insp').classList.toggle('coming', !!localPick);
 }
 let shownFrame = '';
+function dispatchViewHeader(full, sub) {
+  if (!full) { dispatch?.({type: 'view-header', header: null}); return; }
+  const thing = THINGS[full], more = workbenchSizes(layout)[full].length > 1;
+  dispatch?.({type: 'view-header', header: {
+    title: thing.title, sub: sub === undefined ? thing.sub : sub, canShrink: more,
+    shrinkWords: thing.shrink || '', shrinkIcon: ICON.shrink, backIcon: ICON.back,
+  }});
+}
 function drawFrames() {
   const app = $('app'), places = workbenchPlaces(layout, view), full = places.full, half = places.half;
   app.classList.toggle('full', !!full); app.classList.toggle('half', !!half);
@@ -2394,14 +2509,15 @@ function drawFrames() {
   const key = JSON.stringify([full, half]);
   if (key === shownFrame) return;
   shownFrame = key;
+  if (full !== 'tone') unmountTone();
+  if (full !== 'presets') unmountPresetGrid();
+  if (full !== 'look') unmountLookView();
+  if (full !== 'level') unmountLevelsView();
+  if (!full) dispatchViewHeader(null);
   if (full) {
-    const thing = THINGS[full], head = $('vhead'), more = workbenchSizes(layout)[full].length > 1;
-    const button = (icon, words, onclick, title) => { const b = el('button', 'btn'); b.innerHTML = ICON[icon]; b.append(words); b.onclick = onclick; if (title) b.title = title; return b; };
-    head.replaceChildren(el('h2', '', thing.title), el('span', 'sub', thing.sub), el('span', 'sp'), el('div', 'mini'),
-      ...(more ? [button('shrink', thing.shrink, () => setView('shrink'))] : []),
-      button('back', 'Back to the chain', () => setView('back'), 'Back to the chain (Esc)'));
+    const thing = THINGS[full];
+    dispatchViewHeader(full);
     shownMini = '';
-    drawMini();
     $('vbody').replaceChildren(...(OLD_PAGES.has(full) ? [el('div', 'waiting', 'Opening ' + thing.title + '…')] : []));
     if (full === 'presets') { shownGrid = ''; drawPresetGrid(); }
     if (full === 'look') { shownLook = ''; drawLook(); }
@@ -2502,7 +2618,7 @@ function send2page(why, said) {
 // dialogs or notices (the "has unsaved changes" question, Save, a confirmation, a notice to OK: ".modal", ".sticky"):
 // the docked tool's window would cover it (a window cannot go under the page), so it steps aside until it closes (U5,
 // V2: live 2026-11-25 the unsaved question opened under docked TONE3000 and could not be answered).
-const topMenuOpen = () => !$('presetList').hidden || !$('menu').hidden || !!document.querySelector('body > .modal, body > .sticky');
+const topMenuOpen = () => presetListOpen || menuOpen || !!document.querySelector('body > .modal, body > .sticky');
 new MutationObserver(() => { if (toolShown && !toolPopped) syncTool(); }).observe(document.body, {childList: true});
 function frameRect() {
   const body = view.full ? $('vbody').querySelector('.t3web') || $('vbody') : $('toolBody'), r = body.getBoundingClientRect(), k = window.devicePixelRatio || 1;
@@ -2543,36 +2659,22 @@ function toolClosed() {
   if (was) setView('close', was);
 }
 let toneStatus = null;
+let toneRoot = null, toneHost = null;
+function unmountTone() {
+  if (toneRoot) toneRoot.unmount();
+  toneRoot = null; toneHost = null;
+}
 function drawTone() {
   if (view.full !== 'tone') return;
-  const body = $('vbody'), state = toneStatus || {};
-  const box = el('div', 'tonev');
-  box.style.cssText = 'max-width:760px;margin:8px auto;padding:8px 24px 24px;display:grid;gap:14px;align-content:start';
-  box.append(el('h2', '', 'TONE3000'),
-    el('p', '', 'TONE3000 opens in your browser. Sign in there, choose an A2 tone and the first compatible model is '
-      + 'downloaded into your NAM library. Then open Library to put that capture on the Floor.'));
-  if (state.running) {
-    box.append(el('div', 'waiting', state.text || 'Waiting for your choice on TONE3000…'));
-    const cancel = el('button', 'btn', 'Cancel');
-    cancel.onclick = () => ask('tone', {do: 'cancel'});
-    box.append(cancel);
-  } else {
-    const browse = el('button', 'btn pri', 'Browse TONE3000…');
-    browse.onclick = () => ask('tone', {do: 'choose'});
-    box.append(browse);
-    if (state.error) box.append(el('p', 'note2', state.error));
-    if (state.done && state.identity) {
-      box.append(el('p', 'note2', 'Added to the NAM library: ' + (state.model_name || state.tone_name || state.identity)
-        + (state.model_id ? ' · model ' + state.model_id : '')));
-      const library = el('button', 'btn', 'Open the NAM library');
-      library.onclick = () => setView('open', 'library');
-      box.append(library);
-    } else if (!state.done) {
-      box.append(el('p', 'note2', 'A saved Publishable Key is needed. Use Workbench → TONE3000 Publishable Key… '
-        + 'to add or replace it.'));
-    }
+  if (!toneRoot || !toneHost || !toneHost.isConnected) {
+    unmountTone();
+    toneHost = el('div', 'tone-view-root');
+    $('vbody').replaceChildren(toneHost);
+    toneRoot = createRoot(toneHost);
   }
-  body.replaceChildren(box);
+  toneRoot.render(createElement(Tone3000View, {
+    tone: toneStatus || {}, ask, demo: HX_BOOT.demo, onOpenLibrary: () => setView('open', 'library'),
+  }));
 }
 
 function drawRail() {
@@ -2580,146 +2682,130 @@ function drawRail() {
   if (key === shownRail) return;
   shownRail = key;
   const button = (name, words, icon, cls, title) => {
-    const on = workbenchRailOn(view, name, layout), b = el('button', [cls, on ? 'on' : ''].join(' ').trim());
-    b.innerHTML = RAIL_ICON[icon]; b.append(words); b.title = title; b.setAttribute('aria-pressed', on);
-    b.onclick = () => setView('rail', name);
-    if (name === 'tone' && toolPopped) { b.classList.add('out'); b.title = 'TONE3000 is in its own window. Click to bring it back here, with what you heard.'; }
-    return b;
+    const on = workbenchRailOn(view, name, layout);
+    const out = name === 'tone' && toolPopped;
+    return {name, words, icon: RAIL_ICON[icon], cls: [cls, on ? 'on' : '', out ? 'out' : ''].join(' ').trim(),
+      title: out ? 'TONE3000 is in its own window. Click to bring it back here, with what you heard.' : title,
+      on: !!on};
   };
-  $('toolbox').hidden = layout !== 'classicplus';
   if (layout === 'classicplus') {
     // Classic+: the lists as the sidebar's tabs, the tools in a box at its foot (the same buttons, the same views)
-    $('rail').setAttribute('aria-label', 'Lists');
-    $('rail').replaceChildren(button('presets', 'Presets', 'presets', '', 'The setlist’s presets'),
-      button('captures', 'Captures', 'capture', '', DRAWERS.captures.hint), button('irs', 'IRs', 'ir', '', DRAWERS.irs.hint));
-    const tools = [button('tone', 'TONE3000', 'cloud', 'plain', 'Find captures on TONE3000'),
-      button('look', 'Floor look', 'floor', '', 'Floor look: in place of the Edit area'),
-      ...(options.level ? [button('level', 'Levels', 'level', '', 'Levels: in place of the Edit area')] : []),
-      button('library', 'Library', 'library', '', 'The NAM library: every capture you have')];
-    $('toolbox').replaceChildren(el('h3', '', 'Tools'), ...tools);
+    dispatch?.({type: 'rail', rail: {ariaLabel: 'Lists', hidden: false,
+      items: [button('presets', 'Presets', 'presets', '', 'The setlist’s presets'),
+        button('captures', 'Captures', 'capture', '', DRAWERS.captures.hint),
+        button('irs', 'IRs', 'ir', '', DRAWERS.irs.hint)],
+      tools: [button('tone', 'TONE3000', 'cloud', 'plain', 'Find captures on TONE3000'),
+        button('look', 'Floor look', 'floor', '', 'Floor look: in place of the Edit area'),
+        ...(options.level ? [button('level', 'Levels', 'level', '', 'Levels: in place of the Edit area')] : []),
+        button('library', 'Library', 'library', '', 'The NAM library: every capture you have')]}});
     return;
   }
-  $('rail').setAttribute('aria-label', 'Library');
-  $('rail').replaceChildren(
-    button('presets', 'Presets', 'presets', '', 'The setlist’s presets, beside the chain'),
-    button('captures', 'Captures', 'capture', '', DRAWERS.captures.hint), button('irs', 'IRs', 'ir', '', DRAWERS.irs.hint), el('div', 'sep'),
-    button('tone', 'TONE3000', 'cloud', '', 'Find captures on TONE3000 (the whole work area)'), el('div', 'sep'),
-    button('look', 'Floor look', 'floor', 'un', 'Floor look: under the chain'),
-    ...(options.level ? [button('level', 'Levels', 'level', 'un', 'Levels: under the chain')] : []),
-    button('library', 'Library', 'library', 'un', 'The NAM library: every capture you have (the whole work area)'));
+  dispatch?.({type: 'rail', rail: {ariaLabel: 'Library', hidden: true, tools: null,
+    items: [button('presets', 'Presets', 'presets', '', 'The setlist’s presets, beside the chain'),
+      button('captures', 'Captures', 'capture', '', DRAWERS.captures.hint),
+      button('irs', 'IRs', 'ir', '', DRAWERS.irs.hint), {sep: true},
+      button('tone', 'TONE3000', 'cloud', '', 'Find captures on TONE3000 (the whole work area)'), {sep: true},
+      button('look', 'Floor look', 'floor', 'un', 'Floor look: under the chain'),
+      ...(options.level ? [button('level', 'Levels', 'level', 'un', 'Levels: under the chain')] : []),
+      button('library', 'Library', 'library', 'un', 'The NAM library: every capture you have (the whole work area)')]}});
+}
+let libraryDrawerRoot = null;
+function unmountLibraryDrawer() {
+  if (libraryDrawerRoot) libraryDrawerRoot.unmount();
+  libraryDrawerRoot = null;
 }
 function drawDrawer() {
   const box = $('drawer'), drawer = workbenchPlaces(layout, view).drawer, kind = DRAWERS[drawer];
   box.hidden = !drawer;
-  if (drawer === 'presets') { if (catalog && state) drawPresetDrawer(box); return; }
-  if (!kind || !catalog || !state) return;
+  if (drawer === 'presets') { unmountLibraryDrawer(); if (catalog && state) drawPresetDrawer(box); return; }
+  unmountPresetDrawer();
+  if (!kind || !catalog || !state) { unmountLibraryDrawer(); return; }
   box.setAttribute('aria-label', kind.title + ' on the Floor');
   const all = kind.items().filter(c => c && Number.isInteger(c.slot)).slice().sort((a, b) => a.slot - b.slot);
   const now = current(), inUse = now && kind.fits(now) ? now.slot : null;
-  const key = JSON.stringify([drawer, all.map(c => [c.slot, c.name, c.icon, c.gear]), capKind, capQuery, inUse, drawer === 'captures' && lib && lib.problem]);
-  if (key === shownDrawer) return;
+  const key = JSON.stringify([drawer, all.map(c => [c.slot, c.name, c.icon, c.gear]), capKind, capQuery, capQueryText, inUse, drawer === 'captures' && lib && lib.problem]);
+  if (key === shownDrawer && libraryDrawerRoot) return;
   shownDrawer = key;
   const groupOf = c => kind.kinds ? namKind(c) : '';
   const groups = kind.kinds ? namKinds().map(k => k.name) : [''];
   const counts = new Map(); for (const c of all) counts.set(groupOf(c), (counts.get(groupOf(c)) || 0) + 1);
   if (capKind && !counts.has(capKind)) capKind = '';
-  // The drawer's frame is made once: the search box stays where it is (and keeps the caret) while the count, the
-  // chips and the list are redrawn.
-  if (!box.querySelector('.find')) {
-    const find = el('label', 'find'); find.innerHTML = ICON.search;
-    const input = el('input'); input.type = 'search'; input.placeholder = kind.search; input.setAttribute('aria-label', kind.search);
-    input.oninput = () => { capQuery = input.value.trim().toLowerCase(); drawDrawer(); };
-    find.append(input);
-    box.replaceChildren(el('h3'), find, el('div', 'kindchips'), el('div', 'caplist'), el('div', 'dfoot', kind.foot));
-  }
-  const head = el('h3', '', kind.title); head.append(el('span', '', all.length + modeWord(' on the Floor', ' in the demo')));
-  if (drawer === 'captures') head.lastChild.append(expander('Manage them in the NAM library', () => setView('open', 'library')));
-  const chips = el('div', 'kindchips');
-  const chip = (words, group, count) => {
-    const b = el('button', capKind === group ? 'on' : '', words); b.append(el('b', 'num', String(count)));
-    b.onclick = () => { capKind = capKind === group && group ? '' : group; drawDrawer(); };
-    return b;
-  };
-  if (kind.kinds) chips.append(chip('All', '', all.length), ...groups.filter(g => counts.has(g)).map(g => chip(g, g, counts.get(g))));
-  const list = el('div', 'caplist');
   const shown = all.filter(c => (!capKind || groupOf(c) === capKind) && (!capQuery || String(c.name).toLowerCase().includes(capQuery)));
-  for (const group of groups) {
+  const rowData = c => {
+    const [name, sub] = kind.words(c);
+    return {item: c, name, sub, on: c.slot === inUse, slotText: c.slot === inUse ? 'in use' : 'slot ' + c.slot,
+      title: name + ' (IR slot ' + c.slot + ')', pictureUrls: drawer === 'captures' ? captureUrls(c) : []};
+  };
+  const sections = groups.map(group => {
     const rows = shown.filter(c => groupOf(c) === group);
-    if (!rows.length) continue;
-    if (group) list.append(el('div', 'grp', group));
-    for (const c of rows) list.append(libraryRow(kind, c, c.slot === inUse));
-  }
-  // (the library's trouble, not "No captures on the Floor yet", while it cannot be used: v0.7.2)
+    return rows.length ? {group: group || '', rows: rows.map(rowData)} : null;
+  }).filter(Boolean);
   const said = workbenchLibraryWords(drawer === 'captures' ? lib : null, all.length, shown.length, kind);
-  if (said.trouble) list.prepend(el('div', 'none libtrouble', said.trouble));
-  if (said.empty) list.append(el('div', 'none', said.empty));
-  const scroll = box.querySelector('.caplist').scrollTop;
-  reusable = gather(box);
-  try {
-    box.querySelector('h3').replaceWith(head); box.querySelector('.kindchips').replaceWith(chips); box.querySelector('.caplist').replaceWith(list);
-  } finally { reusable = null; }
-  list.scrollTop = scroll;                                      // (a reading of HX Edit does not move the list)
+  const data = {
+    which: drawer, title: kind.title, countText: all.length + modeWord(' on the Floor', ' in the demo'),
+    search: kind.search, query: capQueryText, kinds: kind.kinds,
+    chips: kind.kinds ? [{group: '', label: 'All', count: all.length, on: !capKind},
+      ...groups.filter(g => counts.has(g)).map(g => ({group: g, label: g, count: counts.get(g), on: capKind === g}))] : [],
+    rows: sections, trouble: said.trouble || '', empty: said.empty || '', foot: kind.foot,
+    canManage: drawer === 'captures', expandIcon: ICON.expand, irIcon: RAIL_ICON.ir,
+  };
+  dispatch?.({type: 'drawer', drawer: data});
+  if (!libraryDrawerRoot) { box.replaceChildren(); libraryDrawerRoot = createRoot(box); }
+  const Drawer = drawer === 'captures' ? CaptureDrawer : IrDrawer;
+  libraryDrawerRoot.render(createElement(Drawer, {data, actions: actions && actions.current}));
 }
+
 // A drawer's expand button: to the thing's full view
 function expander(title, onclick) {
   const b = el('button', 'xb'); b.innerHTML = ICON.expand; b.title = title; b.setAttribute('aria-label', title); b.onclick = onclick;
   return b;
 }
 // The Presets drawer: the loaded setlist's names (state.presets, as the top bar's list); a click loads one the same way.
+let presetDrawerRoot = null;
+function unmountPresetDrawer() {
+  if (presetDrawerRoot) presetDrawerRoot.unmount();
+  presetDrawerRoot = null;
+}
 function drawPresetDrawer(box) {
   box.setAttribute('aria-label', 'Presets');
   // (Batch 3: a small chooser of the setlists; another setlist's presets shown under a strip, nothing loaded)
   const lists = setlistNames(), shown = shownSetlist(), read = namesIn(shown), names = read.names;
-  const at = lookingAt() === null && state.preset ? state.preset.number : -1;
-  const key = JSON.stringify(['presets', names, at, presetQuery, state.preset && state.preset.setlist, pins, lists, shown, read.state, state.preset && state.preset.name]);
-  if (key === shownDrawer) return;
-  const first = shownDrawer === '' || !shownDrawer.startsWith('["presets"');
+  const at = presetListAt();
+  const key = JSON.stringify(['presets', names, at, presetQuery, presetQueryText, state.preset && state.preset.setlist, pins, lists, shown, read.state, state.preset && state.preset.name]);
+  if (key === shownDrawer && presetDrawerRoot) return;
+  const first = !presetDrawerRoot;
   shownDrawer = key;
-  if (!box.querySelector('.find')) {
-    const find = el('label', 'find'); find.innerHTML = ICON.search;
-    const input = el('input'); input.type = 'search'; input.placeholder = 'Search presets'; input.setAttribute('aria-label', 'Search presets');
-    input.oninput = () => { presetQuery = input.value.trim().toLowerCase(); drawDrawer(); };
-    find.append(input);
-    box.replaceChildren(el('h3'), find, el('div'), el('div', 'prows'), el('div', 'dfoot', 'Click a preset to load it, as the list under the preset’s name does.'));
-  }
-  const head = el('h3', '', 'Presets'), side = el('span', '', lists.length ? '' : state.preset && Number.isInteger(state.preset.setlist) ? setlistName(state.preset.setlist) : '');
-  if (WORKBENCH_SIZES.presets.includes('full') && THINGS.presets.ready) side.append(expander('The whole setlist on one screen', () => setView('expand', 'presets')));
-  head.append(side);
-  const bar = el('div', 'slbar');
-  if (lists.length) {
-    const pick = el('select', 'slpick');
-    lists.forEach((name, index) => { const option = el('option', '', workbenchSetlistName(lists, index) + (index === setlistOf() ? '  • loaded' : '')); option.value = String(index); pick.append(option); });
-    pick.value = String(shown); pick.title = 'Show another setlist’s presets (nothing is loaded)'; pick.setAttribute('aria-label', 'Setlist');
-    pick.onchange = () => lookAtSetlist(Number(pick.value));
-    bar.append(pick);
-  }
-  const strip = elsewhereStrip(true);
-  if (strip) bar.append(strip);
-  if (bar.childElementCount) bar.style.cssText = 'display:grid;gap:6px;margin:0 10px 8px';
-  const list = el('div', 'prows'), query = presetQuery;
+  const top = pinnedIn(shown, names), query = presetQuery;
   const row = (index, pinned) => {
     const name = names[index], number = String(index).padStart(3, '0');
-    if (query && !String(name).toLowerCase().includes(query) && !number.includes(query)) return;
-    const button = el('button', 'prow' + (index === at ? ' cur' : '') + (isBlank(name) ? ' blank' : '') + (pinned ? ' pinned' : ''));
-    button.append(el('span', 'num', number), el('span', '', pendingRow(index, names)));
-    if (pinned) button.firstChild.classList.add('pinmark');                    // (a pinned one's number is gold)
-    button.title = number + ' ' + name + (isPinned(index, shown) ? ' (pinned)' : '');
-    button.onclick = () => { if (index !== at) loadPreset(presetTarget(index)); };
-    list.append(button);
+    if (query && !String(name).toLowerCase().includes(query) && !number.includes(query)) return null;
+    return {index, number, name: pendingRow(index, names), current: index === at, blank: isBlank(name),
+      pinned: isPinned(index, shown), title: number + ' ' + name + (isPinned(index, shown) ? ' (pinned)' : '')};
   };
-  // (the pinned ones first, then every preset in order)
-  const top = pinnedIn(shown, names);
-  top.forEach(index => row(index, true));
-  if (top.length && list.childElementCount) { const line = el('div', 'grp', 'All presets'); line.style.cssText = 'padding:8px 10px 4px;color:var(--faint);font-size:11px;letter-spacing:.04em;text-transform:uppercase'; list.append(line); }
-  names.forEach((name, index) => row(index, false));
-  if (read.state !== 'ok') list.append(lookWait(shown, read.state));
-  else if (!list.childElementCount) list.append(el('div', 'none', names.length ? 'No preset matches.' : 'Waiting for the setlist from HX Edit.'));
-  const scroll = box.querySelector('.prows').scrollTop;
-  box.querySelector('h3').replaceWith(head); box.querySelector('.prows').replaceWith(list);
-  box.children[2].replaceWith(bar);
-  list.scrollTop = scroll;
-  if (first) centerIn(list, list.querySelector('.cur:not(.pinned)'));
+  const pinnedRows = top.map(index => row(index, true)).filter(Boolean);
+  const rows = names.map((name, index) => row(index, false)).filter(Boolean);
+  const stripAt = lookingAt();
+  const strip = stripAt === null || !state.preset ? null : {
+    lookedAtName: setlistName(stripAt), loadedName: number3(state.preset.number) + ' ' + (state.preset.name || ''),
+    loadedSetlistName: setlistName(setlistOf()), backLabel: 'Back to ' + setlistName(setlistOf()), backIndex: setlistOf(),
+  };
+  const data = {
+    headerSide: lists.length ? '' : state.preset && Number.isInteger(state.preset.setlist) ? setlistName(state.preset.setlist) : '',
+    canExpand: WORKBENCH_SIZES.presets.includes('full') && THINGS.presets.ready,
+    expandIcon: ICON.expand,
+    setlists: lists.map((name, index) => ({index, label: workbenchSetlistName(lists, index) + (index === setlistOf() ? '  • loaded' : '')})),
+    shownSetlist: shown, shownName: setlistName(shown), setlistExists: !!lists.length,
+    query: presetQueryText, rows, pinnedRows, readState: read.state,
+    wait: read.state === 'failed',
+    emptyText: read.state === 'ok' && !rows.length && !pinnedRows.length
+      ? (names.length ? 'No preset matches.' : 'Waiting for the setlist from HX Edit.') : '',
+    strip, center: first,
+  };
+  dispatch?.({type: 'preset-drawer', drawer: data});
+  if (!presetDrawerRoot) { box.replaceChildren(); presetDrawerRoot = createRoot(box); }
+  presetDrawerRoot.render(createElement(PresetDrawer, {data, actions: actions && actions.current}));
 }
+
 // ---- Presets: pins, and the whole setlist on one screen ------------------------------------------------------------
 // A pin is the editor's own setting (settings.json "presetPins": "setlist:number", workbench.py), never the browser's:
 // pinned presets sit at the top of the list under the preset's name and of the Presets drawer.
@@ -2735,7 +2821,7 @@ function pin(number, on, setlist = setlistOf()) {
   const key = setlist + ':' + number;
   pins = on ? pins.concat(pins.includes(key) ? [] : [key]) : pins.filter(k => k !== key);   // (shown at once; the editor's answer follows)
   ask('pin', {setlist, number, on});
-  shownGrid = ''; shownDrawer = ''; shownPresets = ''; render(); if (!$('presetList').hidden) fillPresets();
+  shownGrid = ''; shownDrawer = ''; shownPresets = ''; render(); if (presetListOpen) fillPresets();
 }
 // ---- setlists (Batch 3) ---------------------------------------------------------------------------------------------
 // The Floor's setlists by their own names (state.setlists: the names HX Edit's own chooser holds, setlists.js). Looking
@@ -2767,7 +2853,7 @@ function lookAtSetlist(index) {
   const looked = state.looking, there = looked && looked.setlist === index && looked.state !== 'failed' && state.setlists.shown === index;
   if (lookAt === null) settleLook(true); else if (!there) ask('setlist', {setlist: index});
   shownPresets = ''; shownDrawer = ''; shownGrid = ''; render();
-  if (!$('presetList').hidden) fillPresets();
+  if (presetListOpen) fillPresets();
 }
 let backTries = {word: '', count: 0};
 function settleLook(now) {
@@ -2792,7 +2878,7 @@ const HOLD_LOOK_MS = 8000;
 // Nothing shows another setlist any more (the top bar's list closed, the Presets drawer and view not open): it is let go
 // and HX Edit's list asked back at once. True when it was let go.
 function letLookGo() {
-  if (lookAt === null || !$('presetList').hidden || view.full === 'presets' || view.drawer === 'presets') return false;
+  if (lookAt === null || presetListOpen || view.full === 'presets' || view.drawer === 'presets') return false;
   if (leaving || Date.now() < holdLookUntil) return false;
   lookAt = null; shownPresets = ''; shownDrawer = ''; shownGrid = '';
   settleLook(true);
@@ -2822,113 +2908,81 @@ function lookWait(setlist, how) {
 const presetTarget = number => lookingAt() === null ? number : {setlist: lookingAt(), number};
 const isBlank = name => /^new preset$/i.test(String(name || '').trim());
 const number3 = n => String(n).padStart(3, '0');
-let gridQuery = '', hideBlank = false, shownGrid = '';
+let gridQuery = '', gridQueryText = '', hideBlank = false, shownGrid = '';
+let gridRoot = null, gridHost = null;
+function unmountPresetGrid() {
+  if (gridRoot) gridRoot.unmount();
+  if (gridHost && gridHost.parentNode) gridHost.remove();
+  gridRoot = null; gridHost = null;
+}
 function drawPresetGrid() {
-  const body = $('vbody');
   if (view.full !== 'presets' || !catalog || !state) return;
-  // (Batch 3: the setlists as tabs over it; another setlist's presets under a strip, nothing loaded until a click)
   const lists = setlistNames(), shown = shownSetlist(), read = namesIn(shown), names = read.names, setlist = setlistOf();
-  const at = lookingAt() === null && state.preset ? state.preset.number : -1;
-  const rows = miniRows(), now = current();
+  const at = presetListAt(), rows = miniRows(), now = current();
   const key = JSON.stringify([names, at, setlist, pins, gridQuery, hideBlank, state.preset && state.preset.name, unsaved(), state.snapshots, state.snapshot, dsp, miniKey(rows), now && [now.dsp, now.id],
                               lists, shown, read.state]);
-  if (key === shownGrid && body.querySelector('.pv')) return;
+  if (key === shownGrid) return;
   shownGrid = key;
-  // The frame is made once: the search box keeps its caret while the cards and the side are redrawn.
-  if (!body.querySelector('.pv')) {
-    const pv = el('div', 'pv'), main = el('div', 'main'), head = el('div', 'head');
-    const find = el('label', 'search'); find.innerHTML = ICON.search;
-    const input = el('input'); input.type = 'search'; input.placeholder = 'Search presets'; input.setAttribute('aria-label', 'Search presets'); input.spellcheck = false;
-    input.oninput = () => { gridQuery = input.value.trim().toLowerCase(); drawPresetGrid(); };
-    find.append(input);
-    const blank = el('button', 'btn', 'Hide empty'); blank.title = 'Hide the presets still called New Preset';
-    blank.onclick = () => { hideBlank = !hideBlank; drawPresetGrid(); };
-    head.append(el('span', 'setname'), find, blank, el('span', 'sp'), el('span', 'note2 count'));
-    head.querySelector('.sp').style.flex = '1';
-    main.append(el('div', 'sltabs'), head, el('div', 'elsewhere'), el('div', 'banks'));
-    pv.append(main, el('aside', 'pd'));
-    body.replaceChildren(pv);
-  }
-  const main = body.querySelector('.pv .main'), tabs = el('div', 'sltabs'), strip = elsewhereStrip(false) || el('div', 'elsewhere');
-  lists.forEach((name, index) => {
-    const tab = el('button', index === shown ? 'on' : '', workbenchSetlistName(lists, index));
-    if (index === setlist) { const dot = el('i'); dot.title = 'The loaded preset is here'; tab.append(dot); }
-    tab.title = index === setlist ? 'The loaded preset’s setlist' : 'Show ' + workbenchSetlistName(lists, index) + '’s presets (nothing is loaded)';
-    tab.onclick = () => lookAtSetlist(index);
-    tabs.append(tab);
-  });
-  tabs.hidden = !lists.length; strip.hidden = lookingAt() === null;
-  main.querySelector('.sltabs').replaceWith(tabs); main.querySelector('.elsewhere').replaceWith(strip);
-  main.className = 'main' + (lists.length ? ' t' : '') + (lists.length && !strip.hidden ? ' s' : '');
   const used = names.filter(n => !isBlank(n)).length;
-  body.querySelector('.setname').textContent = lists.length || setlist === null ? '' : setlistName(setlist);
-  body.querySelector('.setname').hidden = !!lists.length;
-  body.querySelector('.count').textContent = read.state === 'reading' ? 'Reading ' + setlistName(shown) + ' from the Floor…' :
-    read.state === 'failed' ? 'HX Edit did not give ' + setlistName(shown) + '’s presets' :
-    names.length ? used + ' of ' + names.length + ' in use' : 'Waiting for the setlist from HX Edit';
-  body.querySelector('.head .btn').setAttribute('aria-pressed', hideBlank);
-  $('vhead').querySelector('.sub').textContent = THINGS.presets.sub + (names.length ? ' · ' + used + ' of ' + names.length + ' in use' : '');
-  // the cards: bank by bank (four presets each), two banks a row
-  const card = number => {
-    const name = names[number], blank = isBlank(name), q = gridQuery;
-    const hit = q && (String(name).toLowerCase().includes(q) || number3(number).includes(q));
-    if (hideBlank && blank && number !== at) return null;
-    const b = el('button', 'pc' + (blank ? ' blank' : '') + (number === at ? ' on' : '') + (hit ? ' hit' : ''));
-    if (q && !hit) b.style.opacity = '.3';
-    b.append(el('small', 'num', number3(number)), el('b', '', pendingRow(number, names)));
-    b.title = number3(number) + ' ' + name + (number === at ? ' (loaded)' : ': click to load it');
-    const mark = el('span', 'pin' + (isPinned(number, shown) ? '' : ' off')); mark.innerHTML = STAR;
-    mark.title = isPinned(number, shown) ? 'Pinned: click to unpin' : 'Pin it (it then sits at the top of the preset lists)';
-    mark.onclick = event => { event.stopPropagation(); pin(number, !isPinned(number, shown), shown); };
-    b.append(mark);
-    b.onclick = () => { if (number !== at) loadPreset(presetTarget(number)); };
-    return b;
+  dispatchViewHeader('presets', THINGS.presets.sub + (names.length ? ' · ' + used + ' of ' + names.length + ' in use' : ''));
+  const cards = [];
+  names.forEach((name, number) => {
+    const blank = isBlank(name), q = gridQuery;
+    if (hideBlank && blank && number !== at) return;
+    const hit = !!q && (String(name).toLowerCase().includes(q) || number3(number).includes(q));
+    cards.push({
+      number, number3: number3(number), name: pendingRow(number, names), blank, on: number === at,
+      hit, dim: !!q && !hit, pinned: isPinned(number, shown),
+      title: number3(number) + ' ' + name + (number === at ? ' (loaded)' : ': click to load it'),
+      pinTitle: isPinned(number, shown) ? 'Pinned: click to unpin' : 'Pin it (it then sits at the top of the preset lists)',
+    });
+  });
+  const banks = [[], []];
+  for (const card of cards) banks[Math.floor(card.number / 4) % 2].push(card);
+  const tabs = lists.map((name, index) => ({
+    index, label: workbenchSetlistName(lists, index), on: index === shown, loaded: index === setlist,
+    title: index === setlist ? 'The loaded preset’s setlist' : 'Show ' + workbenchSetlistName(lists, index) + '’s presets (nothing is loaded)',
+  }));
+  const lookAt = lookingAt(), preset = state.preset;
+  const strip = lookAt === null || !preset ? null : {
+    lookedAtName: setlistName(lookAt), loadedName: number3(preset.number) + ' ' + (preset.name || ''),
+    loadedSetlistName: setlistName(setlistOf()), backLabel: 'Back to ' + setlistName(setlistOf()), backIndex: setlistOf(),
   };
-  const banks = el('div', 'banks'), sides = [el('div', 'bank'), el('div', 'bank')];
-  names.forEach((name, number) => { const item = card(number); if (item) sides[Math.floor(number / 4) % 2].append(item); });
-  banks.append(...sides);
-  const scroll = body.querySelector('.banks').scrollTop;
-  body.querySelector('.banks').replaceWith(banks);
-  banks.scrollTop = scroll;
-  // the loaded preset: its chain, DSP, snapshots
-  const side = el('aside', 'pd'), preset = state.preset;
+  const grid = {
+    listsPresent: !!lists.length, tabs, tabsHidden: !lists.length,
+    setname: lists.length || setlist === null ? '' : setlistName(setlist), setnameHidden: !!lists.length,
+    mainClass: 'main' + (lists.length ? ' t' : '') + (lists.length && strip ? ' s' : ''),
+    query: gridQueryText, hideBlank, countText: read.state === 'reading' ? 'Reading ' + setlistName(shown) + ' from the Floor…' :
+      read.state === 'failed' ? 'HX Edit did not give ' + setlistName(shown) + '’s presets' :
+      names.length ? used + ' of ' + names.length + ' in use' : 'Waiting for the setlist from HX Edit',
+    strip, banks, starIcon: STAR,
+  };
   if (preset) {
-    const top = el('div'), h = el('h3');
-    top.append(el('h5', '', 'Loaded now' + (setlist === null ? '' : ' · ' + setlistName(setlist))));
-    h.append(el('b', 'num', number3(preset.number)), el('span', '', presetShownName() + (pendingHere() ? ' (not saved)' : '')));
-    if (changedHere()) { const dot = el('u'); dot.title = 'Changed, and not saved to the Floor'; h.append(dot); }
-    top.append(h); side.append(top);
-    reusable = gather(body.querySelector('.pd'));
-    try {
-      for (const r of rows) { const m = el('div', 'mini'); m.append(el('small', '', 'Path ' + (r.dsp + 1)), ...r.blocks.map(block => miniButton(block, now))); if (!r.blocks.length) m.append(el('span', 'note2', 'Empty')); side.append(m); }
-    } finally { reusable = null; }
-    const meters = el('div', 'dsps');
-    for (const k of [0, 1]) {
-      const v = dsp && dsp[k], share = v && typeof v.used === 'number' && v.budget ? Math.round(100 * v.used / v.budget) : null, line = el('span', '', 'DSP ' + (k + 1) + ' · ');
-      line.append(el('b', 'num', share === null ? '—' : share + '%')); line.lastChild.style.color = 'var(--ink)';
-      const bar = el('u'), fill = el('i'); fill.style.width = Math.min(100, share || 0) + '%'; bar.append(fill); line.append(bar);
-      meters.append(line);
-    }
-    side.append(meters);
-    const snaps = el('div'), list = el('div', 'snl');
-    snaps.style.cssText = 'display:grid;gap:7px';
-    (state.snapshots || []).forEach((name, i) => { const s = el('span', i === state.snapshot ? 'on' : ''); s.append(el('b', 'num', String(i + 1)), el('span', '', name || 'Snapshot ' + (i + 1))); list.append(s); });
-    if ((state.snapshots || []).length) { snaps.append(el('h5', '', 'Snapshots'), list); side.append(snaps); }
-    const acts = el('div', 'acts'), save = el('button', 'btn pri wide'), star = el('button', 'btn');
-    save.innerHTML = $('save').innerHTML; save.append('Save'); save.title = $('save').title; save.onclick = confirmSavePreset;
-    const pinned = isPinned(preset.number);
-    star.innerHTML = STAR; star.append(pinned ? 'Unpin' : 'Pin'); star.title = pinned ? 'Take it off the top of the preset lists' : 'Keep it at the top of the preset lists';
-    star.onclick = () => pin(preset.number, !pinned);
-    // (HX Edit's own File > Export Preset / Export Setlist: its save dialog opens; nothing on the Floor changes)
-    const exporter = (what, words, title) => { const b = el('button', 'btn', words); b.title = title; b.onclick = () => ask('export', what); return b; };
-    acts.append(save, star,
-      exporter('preset', 'Export preset…', "Save this preset to a file (HX Edit's File > Export Preset)"),
-      exporter('setlist', 'Export setlist…', "Save the whole setlist to a file (HX Edit's File > Export Setlist)"));
-    side.append(acts);
-    side.append(el('span', 'note2', 'Click a preset to load it. A star pins it: pinned presets sit at the top of the list under the preset’s name and of the Presets drawer.'));
-  } else side.append(el('span', 'note2', 'Waiting for a preset from HX Edit.'));
-  body.querySelector('.pd').replaceWith(side);
+    grid.preset = {
+      number: number3(preset.number), setlistName: setlist === null ? null : setlistName(setlist),
+      name: presetShownName() + (pendingHere() ? ' (not saved)' : ''), changed: changedHere(),
+      paths: rows.map(r => ({dsp: r.dsp, blocks: r.blocks.map(b => ({
+        dsp: b.dsp, id: b.id, title: title(b), tint: tint(b), images: pictures(b), off: !b.enabled,
+        on: same(b, now), target: same(b, toneTarget()),
+      }))})),
+      meters: [0, 1].map(k => {
+        const v = dsp && dsp[k], share = v && typeof v.used === 'number' && v.budget ? Math.round(100 * v.used / v.budget) : null;
+        return {share, width: Math.min(100, share || 0)};
+      }),
+      snapshots: (state.snapshots || []).map((name, i) => ({index: i, name: name || 'Snapshot ' + (i + 1), on: i === state.snapshot})),
+      pinned: isPinned(preset.number), pinIcon: STAR,
+    };
+  }
+  dispatch?.({type: 'preset-grid', grid});
+  if (!gridRoot || !gridHost || !gridHost.isConnected) {
+    unmountPresetGrid();
+    gridHost = el('div', 'pv-root');
+    $('vbody').replaceChildren(gridHost);
+    gridRoot = createRoot(gridHost);
+  }
+  gridRoot.render(createElement(PresetGridView, {grid, actions: actions && actions.current}));
 }
+
 // ---- Floor look: the picked block on its scene, and who the look is for ---------------------------------------------
 // It works as Focus Mode's Change look does (Nick, 2026-11-23: the grid of kinds read as confusing next to it): the
 // block picked in the chain shown on its scene, then This block | This preset | Defaults with a sentence saying who
@@ -3025,7 +3079,10 @@ function lookPanel() {
     seg.append(b);
   }
   top.append(seg, el('span', 'sp'));
-  if (lookScope === 'packs') { const box = el('div', 'flpacks'); box.append(packsBox.el); return [top, box]; }
+  if (lookScope === 'packs') {
+    const box = el('div', 'flpacks'), host = el('div', 'flpacks-host');
+    box.append(host); mountPacks(host); return [top, box];
+  }
   const button = (words, onclick) => { const b = el('button', 'btn', words); b.onclick = onclick; return b; };
   const perPreset = 'Focus Mode shows this at once. The Floor takes this preset’s background when HX Edit closes.';
   const perBlock = 'Focus Mode shows this at once. The Floor can’t show one block’s own look yet: it shows the preset’s or the default.';
@@ -3117,8 +3174,94 @@ function lookPanel() {
     }
     foot.textContent = perBlock;
   }
-  top.append(floorChip.el);
+  { const host = el('span'); top.append(host); mountChip(host); }
   return [top, say, what, grid, foot];
+}
+function sceneGridData(now, scope, extra = {}) {
+  const cells = [];
+  if (extra.none) cells.push({name: null, label: extra.none, current: !now, marked: false, mark: '', title: '', thumb: ''});
+  for (const name of Object.keys(catalog.scenes)) {
+    const marked = name === extra.marked;
+    cells.push({name, label: sceneName(name), current: name === now, marked,
+      mark: marked ? (extra.mark || 'Default') : '',
+      title: marked ? sceneName(name) + ' (' + (extra.mark || 'Default').toLowerCase() + ')' : sceneName(name),
+      thumb: sceneThumb(name)});
+  }
+  return {type: 'scenes', scope, category: extra.category === undefined ? null : extra.category,
+    key: extra.key || null, none: extra.none || null, now, marked: extra.marked || null, mark: extra.mark || 'Default', cells};
+}
+function buildLookModel() {
+  const block = lookBlock(), mine = presetLook(), whole = mine && usableScene(mine.scene), scope = lookScope;
+  const say = [], topActions = [], foot = {text: ''};
+  let what = null, grid = null, adoptName = '', moved = 0, types = null;
+  const presetWords = () => number3(state.preset.number) + ' ' + (state.preset.name || '');
+  if (scope === 'defaults') {
+    const label = kindLabel(lookKind), now = defaultSceneOf(lookKind), starting = factoryOf(lookKind);
+    say.push({b: lookKind === 'default' ? 'Every other kind of block' : 'Every ' + label + ' block'},
+      {t: ', in every preset, unless a preset or a block has a look of its own. These are what the Floor shows.'});
+    types = lookKinds().map(([key, words]) => {
+      const changed = !!usableScene(factoryOf(key)) && defaultSceneOf(key) !== factoryOf(key);
+      if (changed) moved++;
+      return {key, label: words, on: key === lookKind, changed, title: changed ? 'Changed from ' + sceneName(factoryOf(key)) : ''};
+    });
+    what = {type: 'kinds', items: types};
+    grid = sceneGridData(now, 'default', {category: lookKind, marked: usableScene(starting)});
+    topActions.push({label: modeWord('Save for the Floor', 'Keep in demo session'), primary: true, op: {kind: 'saveLook'},
+      title: 'Writes the file the Floor’s picture tool reads: the default backgrounds and the capture pictures'});
+    foot.text = 'Save for the Floor writes these to a file. The Floor takes them when HX Edit closes; Art packs says what it has.';
+    if (moved) foot.action = {label: 'Put every default back', op: {kind: 'resetDefaults'}};
+  } else if (!presetKey()) {
+    say.push({t: 'HX Edit has not said which preset this is yet.'});
+  } else if (scope === 'preset') {
+    const kept = keptLook(), cur = presetLook(), selected = cur && usableScene(cur.scene);
+    say.push({b: presetWords()}, {t: '. Every block in this preset that has no look of its own.'});
+    if (kept && !cur) adoptName = kept.name;
+    what = {type: 'preset', whole: !!selected, background: selected ? sceneThumb(selected) : '', label: selected ? sceneName(selected) : 'By kind of block'};
+    grid = sceneGridData(selected, 'preset', {none: 'By kind of block'});
+    if (cur) topActions.push({label: 'Put this preset back on the defaults', op: {kind: 'clearPreset'}});
+    foot.text = 'Focus Mode shows this at once. The Floor takes this preset’s background when HX Edit closes.';
+  } else if (!block) {
+    say.push({t: 'Click a block in the chain to change its look.'});
+  } else {
+    const m = model(block), from = blockScene(block), given = givenPicture(block), shownId = given || ownPictureId(block);
+    say.push({b: title(block)}, {t: ' in ' + presetWords() + '. Only this block, only in this preset. Everything else keeps its look.'});
+    what = {type: 'parts', items: [
+      {id: 'scene', words: 'Background', now: sceneName(from.name), changed: from.from === 'own', background: sceneThumb(from.name)},
+      {id: 'picture', words: 'Picture', now: given ? catalog.pictures[given].name : title(block), changed: !!given, urls: lookPictures(block)},
+    ]};
+    if (lookPart === 'scene') {
+      grid = sceneGridData(from.name, 'block', {key: lookBlockKey(block), marked: whole || defaultSceneOf(kindKeyOf(block)),
+        mark: whole ? 'Preset' : 'Default'});
+      if (from.from === 'own') topActions.push({label: whole ? 'Use the preset’s' : 'Use the default',
+        op: {kind: 'scene', scope: 'block', name: null, key: lookBlockKey(block)}});
+    } else {
+      const query = lookFind.trim().toLowerCase(), group = isNam(block) ? 'NAM' : m.category;
+      const all = Object.entries(catalog.pictures || {}).filter(([, p]) => !query || p.name.toLowerCase().includes(query));
+      const list = (query ? all : all.filter(([id, p]) => p.group === group || id === shownId)).slice(0, 80);
+      grid = {type: 'pictures', query: lookFind, empty: !list.length,
+        cells: list.map(([id, p]) => ({id, name: p.name, urls: p.urls, on: id === shownId}))};
+      if (given) topActions.push({label: 'Use its own', op: {kind: 'picture', id: null}});
+    }
+    foot.text = 'Focus Mode shows this at once. The Floor can’t show one block’s own look yet: it shows the preset’s or the default.';
+  }
+  const byKind = scope === 'defaults', fits = block && (!byKind || kindFor(block) === lookKind);
+  const scene = byKind ? defaultSceneOf(lookKind) : block ? blockScene(block).name : (mine && usableScene(mine.scene)) || defaultSceneOf('default');
+  const pic = fits ? {urls: lookPictures(block), name: title(block)} : byKind ? kindPicture(lookKind) : {urls: [], name: ''};
+  const sc = catalog.scenes[scene];
+  const captures = (state.captures || []).filter(c => c.icon);
+  return {
+    scope, part: lookPart, say, what, grid, topActions, foot, adoptName, scopes: ['block', 'preset', 'defaults', 'packs'],
+    floor: floorSnapshot, packsDot: tabDot(floorSnapshot),
+    stage: {background: sc ? 'url("' + sc.pictures[sc.pictures.length - 1] + '")' : '', pictureUrls: pic.urls,
+      title: pic.name || 'No block picked', sub: fits ? kindLabel(kindFor(block)) : byKind ? sceneName(scene) : ''},
+    capturePictures: {count: captures.length, items: captures.slice(0, 10).map(c => ({slot: c.slot, name: c.name, urls: captureUrls(c)}))},
+  };
+}
+let lookRoot = null, lookHost = null;
+function unmountLookView() {
+  if (lookRoot) lookRoot.unmount();
+  if (lookHost && lookHost.parentNode) lookHost.remove();
+  lookRoot = null; lookHost = null;
 }
 function drawLook() {
   const full = view.full === 'look', half = !view.full && view.half === 'look';
@@ -3127,10 +3270,22 @@ function drawLook() {
   if (!look) { if (!body.querySelector('.waiting')) body.replaceChildren(el('div', 'waiting', 'Reading the looks…')); return; }
   followBlock();
   const now = current();
-  const key = JSON.stringify([full, lookScope, lookPart, lookKind, look, presetKey(), state.preset && state.preset.name, state.blocks.map(b => [b.dsp, b.id, b.model, b.slot]),
+  const key = JSON.stringify([full, lookScope, lookPart, lookKind, lookFind, look, presetKey(), state.preset && state.preset.name, state.blocks.map(b => [b.dsp, b.id, b.model, b.slot]),
                               now && [now.dsp, now.id], (state.captures || []).map(c => [c.slot, c.icon])]);
   if (key === shownLook && body.firstChild && !body.querySelector('.waiting')) return;
   shownLook = key;
+  unmountPacks(); unmountChip();
+  if (full) {
+    const data = buildLookModel();
+    if (!lookRoot || !lookHost || !lookHost.isConnected) {
+      unmountLookView();
+      lookHost = el('div', 'look-view-root');
+      body.replaceChildren(lookHost);
+      lookRoot = createRoot(lookHost);
+    }
+    lookRoot.render(createElement(FloorLookView, {data, actions: actions && actions.current}));
+    return;
+  }
   const typing = document.activeElement && document.activeElement.id === 'lookSearch';
   const list = body.querySelector('.flgrid, .flpics .cells'), scrolled = list ? list.scrollTop : 0;
   const panel = el('div', 'flpanel' + (lookScope === 'packs' ? ' packs' : ''));
@@ -3165,22 +3320,8 @@ function drawLook() {
 // ---- a question before something is done --------------------------------------------------------------------------
 // (resolves true, the typed text with withInput, or false)
 function confirmBox(words, ok, withInput) {
-  return new Promise(resolve => {
-    const shade = el('div', 'modal'), box = el('div'), row = el('div', 'btnrow');
-    const input = withInput !== undefined ? el('input') : null;
-    if (input) { input.value = withInput || ''; input.maxLength = 40; input.spellcheck = false; }
-    const done = answer => { shade.remove(); removeEventListener('keydown', keys, true); resolve(answer); };
-    const yes = el('button', 'btn pri', ok), no = el('button', 'btn', 'Cancel');
-    yes.style.setProperty('--c', '176 112 224');
-    yes.onclick = () => done(input ? input.value.trim() : true); no.onclick = () => done(false);
-    const keys = e => { if (e.key === 'Escape') { e.stopPropagation(); done(false); } else if (e.key === 'Enter') { e.stopPropagation(); yes.click(); } };
-    addEventListener('keydown', keys, true);
-    row.append(no, yes);
-    box.append(el('p', '', words), ...(input ? [input] : []), row);
-    shade.append(box);
-    document.body.append(shade);
-    (input || yes).focus();
-  });
+  if (typeof confirm === 'function') return confirm(words, ok, withInput);
+  return Promise.resolve(false);
 }
 
 // ---- Levels: bring presets and snapshots to one loudness ------------------------------------------------------------
@@ -3348,6 +3489,104 @@ function levelChartRow(row, scale, full, running) {
   }
   return line;
 }
+function levelRowModel(row, scale, full, running) {
+  const kind = row.held ? 'held' : row.change ? (row.change > 0 ? 'up' : 'dn') : 'same';
+  const numbers = row.snapshots || [row.snapshot];
+  let labelMain, labelSmall = '', labelTitle = '';
+  if (numbers.length === 1) labelMain = row.snapName || 'Snapshot ' + row.snapshot;
+  else {
+    const run = numbers.every((n, i) => i === 0 || n === numbers[i - 1] + 1);
+    labelMain = 'Snapshots ' + (run ? numbers[0] + '–' + numbers[numbers.length - 1] : numbers.join(', '));
+    labelSmall = ' · sound alike';
+  }
+  if (row.varies) { labelSmall += ' · varies ±' + row.varies.toFixed(1); labelTitle = 'Its loudness moves on its own: measured several times, the middle reading counts.'; }
+  let changeText, changeTitle = '', changeSmall = '';
+  if (row.held) { changeText = row.held; changeTitle = row.held; }
+  else if (!row.change) changeText = 'on target';
+  else {
+    changeText = signed1(row.change) + ' dB';
+    if (Number.isFinite(row.level)) changeSmall = ' → ' + signed1(row.output);
+    changeTitle = "The output block's Level in HX Edit: " + (Number.isFinite(row.level) ? signed1(row.level) + ' → ' + signed1(row.output) + ' dB' : signed1(row.change) + ' dB');
+  }
+  return {
+    key: row.key, kind, off: levelSkipped.has(row.preset), labelMain, labelSmall, labelTitle,
+    bar: row.change && Number.isFinite(row.now) && row.after != null
+      ? {left: scale.x(Math.min(row.now, row.after)), width: scale.x(Math.max(row.now, row.after)) - scale.x(Math.min(row.now, row.after))} : null,
+    nowLeft: Number.isFinite(row.now) ? scale.x(row.now) : null,
+    afterLeft: row.change && row.after != null ? scale.x(row.after) : null,
+    trackTitle: Number.isFinite(row.now) && row.after != null ? 'Now ' + row.now.toFixed(1) + ' ' + levelUnit() + ', target ' + row.after.toFixed(1) : '',
+    measured: Number.isFinite(row.now) ? row.now.toFixed(1) : '—', changeText, changeSmall, changeTitle,
+    offset: row.offset, offsetText: row.offset ? signed1(row.offset).replace('.0', '') : '',
+    offsetDisabled: !!running || !Number.isFinite(row.now),
+  };
+}
+function buildLevelsModel(full) {
+  if (!leveling) return {waiting: levelText || 'Opening Levels…', full};
+  const rows = leveling.rows || [], running = levelRunning();
+  const choice = levelChoice(), plan = workbenchLevelPlan(rows, choice), target = workbenchLevelTarget(rows, choice);
+  const current = leveling.current && leveling.current.preset;
+  if (levelFrom === null && current) levelFrom = levelTo = current.preset;
+  const presetsScanned = [...new Set(rows.map(r => r.preset))];
+  const options = [['middle', 'The middle of the scan'], ...presetsScanned.map(n => ['preset:' + n, 'As loud as ' + number3(n) + ' ' + ((rows.find(r => r.preset === n) || {}).name || '')]), ['custom', 'My own level']];
+  const center = target.value != null ? target.value : (() => {
+    const values = rows.map(r => r[levelPrefs.metric]).filter(Number.isFinite);
+    return values.length ? values.reduce((a, b) => a + b) / values.length : -14;
+  })();
+  const lo = Math.floor(center - 10), hi = lo + 16;
+  const scale = {target: target.value, x: v => Math.max(0, Math.min(100, (v - lo) / (hi - lo) * 100))};
+  const ticks = [lo, lo + 4, lo + 8, lo + 12, hi].map(v => ({text: String(v), left: scale.x(v)}));
+  if (target.value != null) ticks.push({text: 'Target ' + target.value.toFixed(1) + ' ' + levelUnit(), left: scale.x(target.value), target: true});
+  const groups = [...new Set(plan.map(r => r.preset))].map(number => {
+    const mine = plan.filter(r => r.preset === number), last = (leveling.leveled || {})[[mine[0].setlist ?? '', number, mine[0].name || ''].join(':')];
+    const left = (leveling.skipped || {})[number] || [];
+    return {
+      number, numText: number3(number), name: mine[0].name || '', current: current && current.preset === number,
+      skipped: levelSkipped.has(number), snapshotCount: mine.reduce((n, r) => n + (r.snapshots || [r.snapshot]).length, 0),
+      lastLeveledText: last ? 'last leveled ' + new Date(last.when).toLocaleDateString(undefined, {month: 'short', day: 'numeric'}) + (last.with ? ' with ' + last.with : '') : '',
+      canSkip: presetsScanned.length > 1, skipLabel: levelSkipped.has(number) ? 'Include' : 'Skip',
+      notScanned: left.length ? 'Not scanned: snapshot' + (left.length === 1 ? ' ' : 's ') + left.join(', ') + '. Choose All in use to include ' + (left.length === 1 ? 'it' : 'them') + '.' : '',
+      rows: mine.map(row => levelRowModel(row, scale, full, running)),
+    };
+  });
+  const guitars = leveling.guitars || [], signal = levelSignal(), guitar = guitars.find(g => g.id === signal);
+  const chosen = plan.filter(r => r.use), chosenPresets = new Set(chosen.map(r => r.preset));
+  const lastUndo = leveling.undo;
+  const count = Math.max(1, levelPresets().length);
+  return {
+    full, waiting: null, message: levelText, ready: levelReady(), running,
+    targetOptions: options.map(([value, label]) => ({value, label})),
+    targetValue: options.some(([value]) => value === levelPrefs.target) ? levelPrefs.target : 'middle',
+    custom: levelPrefs.custom == null ? '' : String(levelPrefs.custom), customVisible: levelPrefs.target === 'custom',
+    metric: levelPrefs.metric, snapshots: levelPrefs.snapshots,
+    guitars: guitars.map(g => ({id: g.id, name: g.name})), namAvailable: !!leveling.nam, signal,
+    recordLabel: guitar ? 'Record again…' : 'Record my guitar…', recordPrimary: !guitars.length,
+    recordDisabled: !!running || levelBusy, recordHidden: signal === 'nam',
+    removeVisible: !!guitar, removeDisabled: !!running || levelBusy,
+    scanLabel: rows.length ? 'Scan again' : 'Scan', scanDisabled: !!running || levelBusy || !levelReady(),
+    scanTitle: levelReady() ? 'Measure the chosen presets and snapshots. Nothing changes until you Apply.' : 'First, record your guitar: 10 seconds of normal playing.',
+    cancelVisible: running === 'scan' || running === 'guitar',
+    progress: running ? {text: leveling.progress || '', fraction: Number.isFinite(leveling.fraction) ? Math.round(100 * Math.max(0, Math.min(1, leveling.fraction))) : null}
+      : {text: !levelReady() ? 'First, record your guitar: 10 seconds of normal playing.' : levelEstimate(count) + (levelPresets().length > 1 ? ' for ' + levelPresets().length + ' presets' : ' for this preset') + '.', hint: true},
+    applyLabel: !chosen.length ? 'Apply' : 'Apply ' + chosen.length + ' change' + (chosen.length === 1 ? '' : 's') + (chosenPresets.size > 1 ? ' to ' + chosenPresets.size + ' presets' : ''),
+    applyDisabled: !!running || levelBusy || !chosen.length,
+    applyTitle: 'Set each output Level as shown. The current preset is changed but not saved; other presets are changed and saved (the old levels are kept for Undo).',
+    undoLabel: lastUndo ? 'Undo last Apply (' + lastUndo.presets.map(number3).join(', ') + (lastUndo.saved ? ', saved' : '') + ')' : 'Undo last Apply',
+    undoDisabled: !lastUndo || !!running || levelBusy,
+    scope: levelScope, rangeFrom: levelFrom ?? '', rangeTo: levelTo ?? '', rangeHidden: levelScope !== 'range',
+    setlistLabel: state.preset && Number.isInteger(state.preset.setlist) ? 'in ' + setlistName(state.preset.setlist) : '',
+    axis: {title: target.value != null ? target.why : '', ticks, targetLeft: target.value != null ? scale.x(target.value) : null},
+    groups, empty: !rows.length,
+    emptyTitle: running ? 'Scanning…' : 'Nothing measured yet',
+    emptyText: 'Choose the presets and snapshots on the left, then Scan. The amp stays silent: the Floor plays to USB only while it measures. Nothing changes until you Apply.',
+    levelsWhat: LEVELS_WHAT,
+  };
+}
+let levelsRoot = null, levelsHost = null;
+function unmountLevelsView() {
+  if (levelsRoot) levelsRoot.unmount();
+  if (levelsHost && levelsHost.parentNode) levelsHost.remove();
+  levelsRoot = null; levelsHost = null;
+}
 function drawLevels() {
   const full = view.full === 'level', half = !view.full && view.half === 'level';
   if ((!full && !half) || !catalog || !state) return;
@@ -3358,6 +3597,17 @@ function drawLevels() {
   const typing = document.activeElement && body.contains(document.activeElement) && document.activeElement.tagName === 'INPUT' ? document.activeElement.dataset.id : '';
   const scroll = body.querySelector('.rows2') ? body.querySelector('.rows2').scrollTop : 0;
   const box = el('div', 'lvl' + (full ? '' : ' half'));
+  if (full) {
+    const data = buildLevelsModel(true);
+    if (!levelsRoot || !levelsHost || !levelsHost.isConnected) {
+      unmountLevelsView();
+      levelsHost = el('div', 'levels-view-root');
+      body.replaceChildren(levelsHost);
+      levelsRoot = createRoot(levelsHost);
+    }
+    levelsRoot.render(createElement(LevelsView, {data, actions: actions && actions.current}));
+    return;
+  }
   if (!leveling) {
     box.append(el('div', 'waiting', levelText || 'Opening Levels…'));
     body.replaceChildren(box); return;
@@ -3509,33 +3759,7 @@ function libFromWords(row) {
   return source === 'file' ? 'file' : source ? 'other' : '';
 }
 function picturePicker(row) {
-  const shade = el('div', 'modal'), box = el('div', 'wide'), picks = el('div', 'picks'), close = () => shade.remove();
-  const head = el('div', 'lkrow'), title = el('b', '', 'Picture for ' + row.name); title.style.fontSize = '16px';
-  const upload = el('button', 'btn', 'Upload a picture…'); upload.title = 'A picture of your own from this PC (made 256 px; kept in the library)';
-  upload.onclick = () => { close(); ask('choose', {kind: 'picture', id: row.id}); };
-  const auto = el('button', 'btn', 'Automatic'); auto.title = 'The picture picked from its name and kind';
-  auto.onclick = () => { close(); libAsk('icon', row, ''); };
-  const cancel = el('button', 'btn', 'Cancel'); cancel.onclick = close;
-  const sp = el('span'); sp.style.flex = '1';
-  head.append(title, sp, upload, auto, cancel);
-  for (const group of (lib && lib.groups) || []) {
-    const grid = el('div', 'grid');
-    for (const ident of group.ids) {
-      const b = el('button', ident === row.icon && row.iconChosen ? 'on' : '');
-      b.title = ident; b.append(image(libPicture(ident), '', true, true));
-      b.onclick = () => { close(); libAsk('icon', row, ident); };
-      if (group.uploaded) {
-        const x = el('i', '', '×'); x.title = 'Delete this uploaded picture (captures using it go back to their automatic one)';
-        x.onclick = async e => { e.stopPropagation(); close(); if (await confirmBox('Delete this uploaded picture? Captures that use it go back to their automatic picture.', 'Delete')) ask('library', {do: 'iconDelete', id: null, value: ident}); };
-        b.append(x);
-      }
-      grid.append(b);
-    }
-    picks.append(el('h6', '', group.label), grid);
-  }
-  box.append(head, picks); shade.append(box);
-  shade.onclick = e => { if (e.target === shade) close(); };
-  document.body.append(shade);
+  dispatch?.({type: 'picture-picker', row});
 }
 // Putting a capture on the Floor: the library page's own actions in the session (stage 5 part 2), for the NAM block
 // selected in HX Edit (the session is bound to it). Load: into the lowest empty slot, then on that block. Use: the
@@ -4067,7 +4291,7 @@ function drawFloorSlots() {
     side.append(hero, inner, foot);
   } else side.append(el('div'), el('div', 'body', 'Nothing on the Floor yet.'));
   body.querySelector('.fs .side').replaceWith(side);
-  $('vhead').querySelector('.sub').textContent = 'What is in each of the Floor’s 128 slots';
+  dispatchViewHeader(view.full, 'What is in each of the Floor’s 128 slots');
 }
 // What the library page says where it lists no capture (workbenchLibraryWords; the Captures drawer has its own, DRAWERS)
 const LIBRARY_WORDS = {empty: 'No captures yet. Import .nam files, or find some on TONE3000.', none: 'No capture matches.'};
@@ -4175,7 +4399,7 @@ function drawLibrary() {
     body.querySelector('.cd').replaceWith(libSide(all.find(r => r.id === libSelected)));
   } finally { reusable = null; }
   list.scrollTop = scroll;
-  $('vhead').querySelector('.sub').textContent = THINGS.library.sub + ' · ' + (said.trouble ? 'not available right now' : all.length + ' capture' + (all.length === 1 ? '' : 's'));
+  dispatchViewHeader('library', THINGS.library.sub + ' · ' + (said.trouble ? 'not available right now' : all.length + ' capture' + (all.length === 1 ? '' : 's')));
 }
 // ---- TONE3000's tray: what you chose on the site and where it is now (stage 6) -------------------------------------
 // The TONE3000 window's own session tells it ({type: "session", kind: "tone"}: tone_preview browse's tray) while the
@@ -4397,6 +4621,7 @@ function render() {
 }
 function receive(message) {
   if (!message || typeof message !== 'object') return;
+  onMessage?.(message);
   if (message.type === 'catalog') { catalog = message.catalog; shownChain = ''; shownPanel = ''; }
   else if (message.type === 'state') {
     const before = state && state.preset ? state.preset.setlist + ':' + state.preset.number : '', undoBefore = state && state.undoAt;
@@ -4459,7 +4684,7 @@ function receive(message) {
     options = message.options || {};
     // (the kept layout; an answer to an earlier pick that crosses a newer one is not followed)
     if (!(layoutAsked && Date.now() - layoutAsked.at < 2000 && options.layout !== layoutAsked.name)) setLayout(options.layout, false);
-    drawFirmwareNote(); drawRail(); return;
+    drawRail(); return;
   }
   else if (message.type === 'notice') {                         // (a change refused: shown as it is)
     addFollow = null; swapAsked = null; replaced = null; toast(message.text);
@@ -4468,7 +4693,7 @@ function receive(message) {
   else if (message.type === 'shown') {
     // (hidden, a tool's window goes back over HX Edit's own panel: shown again, it is placed over its frame again)
     visible = message.shown === true; toolShown = '';
-    if (!visible) { closePresets(); closeMenu(); $('toast').hidden = true; } else { render(); syncTool(); syncLevels(); }
+    if (!visible) { closePresets(); closeMenu(); dispatch?.({type: 'clear-toast'}); } else { render(); syncTool(); syncLevels(); }
     return;
   }
   else if (message.type === 'toolClosed') { toolClosed(); return; }
@@ -4491,20 +4716,12 @@ function receive(message) {
   else if (message.type === 'floor') { floorState(message.floor); return; }
   else if (message.type === 'usage') { usage = Array.isArray(message.usage) ? message.usage : []; shownSlots = ''; }
   else if (message.type === 'previews') { previews = Array.isArray(message.previews) ? message.previews : []; shownSlots = ''; }
-  else if (message.type === 'pins') { pins = Array.isArray(message.pins) ? message.pins.filter(k => typeof k === 'string') : []; shownGrid = ''; shownDrawer = ''; shownPresets = ''; if (!$('presetList').hidden) fillPresets(); }
+  else if (message.type === 'pins') { pins = Array.isArray(message.pins) ? message.pins.filter(k => typeof k === 'string') : []; shownGrid = ''; shownDrawer = ''; shownPresets = ''; if (presetListOpen) fillPresets(); }
   else return;
   render();
 }
-if (host) host.addEventListener('message', event => receive(event.data));
-addEventListener('dragstart', event => event.preventDefault());
-window.workbenchReceive = receive;                              // (tests and the preview feed the page through this)
-document.body.insertAdjacentHTML('beforeend', '<svg class="kg-defs" width="0" height="0" aria-hidden="true"><defs><radialGradient id="kg" cx="35%" cy="28%" r="80%"><stop offset="0" stop-color="#4a4f5b"/><stop offset=".55" stop-color="#23262e"/><stop offset="1" stop-color="#15171c"/></radialGradient></defs></svg>');
+bridge.setReceiver(receive);
 
-$('undo').onclick = () => askUndo('undo');
-$('fwnoteOk').onclick = () => { fwDismissed = String(options.firmwareNotice || ''); drawFirmwareNote(); };
-$('redo').onclick = () => askUndo('redo');
-$('save').onclick = confirmSavePreset;
-$('toFocus').onclick = () => ask('menu', 'focus');
 // Tuner: pitch of an audio input the PC offers (the Helix's USB input when it is listed), shown as note and cents.
 // The Floor's USB input has several channels: the loudest one is the one tuned.
 const tuner = (() => {
@@ -4611,16 +4828,9 @@ const tuner = (() => {
   };
   return { toggle, close };
 })();
-$('tuner').onclick = tuner.toggle;
-$('presetPrev').onclick = () => { closePresets(); loadPreset('previous'); };
-$('presetNext').onclick = () => { closePresets(); loadPreset('next'); };
-$('presetButton').onclick = () => { if (!naming) $('presetList').hidden ? openPresets() : closePresets(); };
-$('presetButton').ondblclick = () => startRename('preset');
-$('presetRename').onclick = () => startRename('preset');
-$('menuButton').onclick = () => $('menu').hidden ? openMenu() : closeMenu();
 addEventListener('pointerdown', e => {
-  if (!$('presetList').hidden && !e.target.closest('#presetList, #presetButton')) closePresets();
-  if (!$('menu').hidden && !e.target.closest('#menu, #menuButton')) closeMenu();
+  if (presetListOpen && !e.target.closest('#presetList, #presetButton')) closePresets();
+  if (menuOpen && !e.target.closest('#menu, #menuButton')) closeMenu();
 });
 addEventListener('keydown', e => {
   if ((e.key === 'Delete' || e.key === 'Backspace') && visible && !e.target.closest('input')) {
@@ -4630,12 +4840,12 @@ addEventListener('keydown', e => {
   }
   if (e.key === 'F2' && visible && !e.target.closest('input, textarea')) { e.preventDefault(); startRename('preset'); return; }
   // (the click rule: Enter replaces with what is lined up)
-  if (e.key === 'Enter' && visible && lined && !naming && !e.target.closest('input, textarea, select')) { e.preventDefault(); replaceLined(); return; }
+  if (e.key === 'Enter' && visible && lined && !naming && !presetRename && !e.target.closest('input, textarea, select')) { e.preventDefault(); replaceLined(); return; }
   // Ctrl+S in the pane: the Workbench's own Save (HX Edit's Save, then a pending preset name; the pane's browser keys are
   // off, so nothing else takes it). HX Edit's own Ctrl+S and File > Save Preset do not rename a pending name.
-  if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && String(e.key).toLowerCase() === 's' && visible && !naming && !leaving) { e.preventDefault(); confirmSavePreset(); return; }
+  if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && String(e.key).toLowerCase() === 's' && visible && !naming && !presetRename && !leaving) { e.preventDefault(); confirmSavePreset(); return; }
   if (e.key !== 'Escape' || !visible) return;
-  if (!$('presetList').hidden) closePresets(); else if (!$('menu').hidden) closeMenu(); else if (picking && !view.full) closePicker();
+  if (presetListOpen) closePresets(); else if (menuOpen) closeMenu(); else if (picking && !view.full) closePicker();
   else if (view.full || view.half) setView('escape');
 });
 drawRail(); drawDrawer();

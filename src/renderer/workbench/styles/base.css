@@ -1,0 +1,22 @@
+  :root {
+    --bg: #0c0d10; --panel: #14161b; --raise: #1c1f26; --raise2: #252933; --line: #2a2e38;
+    --ink: #eceef2; --dim: #8d93a0; --faint: #5a606c; --unbound: #b070e0;
+    --din: Bahnschrift, 'DIN Alternate', 'Segoe UI Variable Text', 'Segoe UI', system-ui, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  img, canvas { -webkit-user-drag: none; }
+  html, body { height: 100%; margin: 0; background: var(--bg); color: var(--ink); font: 13px/1.25 var(--din); overflow: hidden;
+               user-select: none; -webkit-user-select: none; }
+  button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
+  button:disabled { cursor: default; }
+  button:focus-visible, [tabindex]:focus-visible { outline: 2px solid #fff; outline-offset: 2px; border-radius: 6px; }
+  [hidden] { display: none !important; }
+  .num { font-variant-numeric: tabular-nums; }
+  .pic { display: block; object-fit: contain; }
+  .led { width: 7px; height: 7px; border-radius: 50%; background: rgb(var(--c)); box-shadow: 0 0 8px rgb(var(--c) / .9); flex: none; }
+  .led.off { background: #3a3e48; box-shadow: none; }
+
+  .app { height: 100%; display: grid; grid-template: 58px auto minmax(0, 1fr) / 68px auto minmax(0, 1fr); }
+  .app > .top { grid-column: 1 / -1; }
+  .app > .board { grid-column: 3; grid-row: 2; min-width: 0; } .app > .insp { grid-column: 3; grid-row: 3; min-width: 0; }
+

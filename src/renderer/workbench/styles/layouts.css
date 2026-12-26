@@ -1,0 +1,203 @@
+  /* ================= Batch 4: the layouts (workbench/logic/layout.js WORKBENCH_LAYOUTS) ================= */
+  /* (the rail and the drawer are the page's grid items in the Workbench; Classic+'s sidebar holds them) */
+  .app > .side { display: contents; }
+  .app.full .drawer { display: none; }
+  .app.lay-classicplus.full .drawer:not([hidden]) { display: grid; }
+
+  /* ---- Classic+: HX Edit's own arrangement (batch4-classic-plus.png) ---- */
+  .app.lay-classicplus { grid-template: 58px auto minmax(0, 1fr) / 304px minmax(0, 1fr); }
+  .lay-classicplus > .side { display: grid; grid-column: 1; grid-row: 2 / 4; grid-template-rows: auto minmax(0, 1fr) auto; gap: 10px; padding: 10px 0 10px 10px; min-height: 0; }
+  .lay-classicplus > .board, .lay-classicplus > .insp, .lay-classicplus > .tool { grid-column: 2; }
+  .lay-classicplus > .vw { grid-column: 2; margin: 10px; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+  .lay-classicplus .rail { grid-column: auto; grid-row: auto; display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 2px; padding: 3px; border: 1px solid var(--line); border-radius: 9px; background: var(--panel); align-content: stretch; }
+  .lay-classicplus .rail button { height: 30px; padding: 0; display: grid; place-items: center; border-radius: 6px; font-size: 13px; }
+  .lay-classicplus .rail button svg { display: none; }
+  .lay-classicplus .rail button.on { background: var(--raise2); color: var(--ink); font-weight: 600; box-shadow: 0 1px 0 rgb(255 255 255 / .06) inset; }
+  .lay-classicplus .drawer { grid-column: auto; grid-row: auto; width: auto; border: 1px solid var(--line); border-radius: 10px; background: var(--panel); padding-top: 10px; overflow: hidden; }
+  .lay-classicplus .drawer h3 { font-size: 15px; }
+  .toolbox { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; padding: 8px; border: 1px solid var(--line); border-radius: 10px; background: var(--panel); }
+  .toolbox h3 { grid-column: 1 / -1; margin: 0 0 2px; padding: 0 4px; font-size: 12px; font-weight: 500; color: var(--dim); }
+  .toolbox button { height: 32px; border-radius: 7px; background: var(--raise); border: 1px solid var(--line); display: flex; align-items: center; gap: 8px; padding: 0 10px; color: #c99cf0; font-size: 12.5px; white-space: nowrap; overflow: hidden; }
+  .toolbox button svg { width: 15px; height: 15px; flex: none; }
+  .toolbox button:hover { border-color: #4a5060; }
+  .toolbox button.on { background: rgb(176 112 224 / .16); border-color: #b070e0; color: var(--ink); }
+  .toolbox button.plain { color: var(--ink); }
+  .lay-classicplus > .board { margin: 10px 10px 0; padding: 0 12px 8px; gap: 4px; border: 1px solid var(--line); border-radius: 10px; background: radial-gradient(120% 140% at 50% 0%, #171a21 0%, #101216 70%); }
+  .flowhead { display: flex; align-items: center; gap: 18px; height: 30px; margin: 0 -12px; padding: 0 14px; color: var(--dim); font-size: 12px; border-bottom: 1px solid rgb(255 255 255 / .04); }
+  .flowhead .sp { flex: 1; }
+  .flowhead .dspm { display: flex; align-items: center; gap: 7px; white-space: nowrap; }
+  .flowhead .dspm b { color: var(--ink); font-weight: 600; }
+  .flowhead .meter { width: 60px; }
+  .lay-classicplus .path .tag { display: none; }
+  .lay-classicplus .tile:not(.io) { background: none; border-color: transparent; padding-top: 4px; }
+  .lay-classicplus button.tile:not(.io):hover { border-color: rgb(var(--c) / .45); }
+  .lay-classicplus .tile:not(.io) .strip { background: none; border-top: 0; color: rgb(var(--c)); margin-top: 2px; padding-top: 0; }
+  .lay-classicplus .tile:not(.io) .strip small { display: none; }
+  .lay-classicplus .tile.off .strip { color: var(--faint); }
+  .lay-classicplus .tile.on { background: rgb(var(--c) / .08); border-color: rgb(var(--c)); box-shadow: 0 0 18px rgb(var(--c) / .25); }
+  .lay-classicplus .tile .led { display: none; }
+  .lay-classicplus > .insp, .lay-classicplus > .tool { margin: 0 10px 10px; }
+  /* the Edit area: the tabs, then the categories, the model list and the block's controls as sliders */
+  .insp.edit { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: 44px minmax(0, 1fr); min-height: 0; }
+  .insp.edit > .tabs { padding: 0 6px; }
+  .insp.edit > .tabview { padding: 12px 0; }
+  .ecols { display: grid; grid-template-columns: 196px 232px minmax(0, 1fr); gap: 10px; padding: 10px 0 0; min-height: 0; }
+  .ecols.nodecols { grid-template-columns: 250px minmax(0, 1fr); }   /* (not "node": the chain's split/mixer circles' class, L1) */
+  .ecols > .card { border: 1px solid var(--line); border-radius: 10px; overflow-y: auto; }
+  .ebox { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; min-height: 0; min-width: 0; overflow: hidden; display: grid; grid-template-rows: auto minmax(0, 1fr); }
+  .ebox > h3 { margin: 0; padding: 9px 12px 7px; font-size: 12px; font-weight: 500; color: var(--dim); display: flex; justify-content: space-between; align-items: center; gap: 8px; min-width: 0; }
+  .ebox .erows { overflow-y: auto; min-height: 0; padding: 0 0 8px; scrollbar-width: thin; scrollbar-color: #444 transparent; }
+  .erow { display: flex; width: calc(100% - 8px); align-items: center; gap: 10px; height: 22px; padding: 0 12px; margin: 0 4px; border-radius: 6px; color: rgb(var(--c)); text-align: left; white-space: nowrap; }
+  .erow > span:not(.led) { overflow: hidden; text-overflow: ellipsis; }
+  .erow:hover { background: var(--raise); }
+  .erow.on { background: var(--raise2); color: var(--ink); box-shadow: inset 2px 0 0 rgb(var(--c)); }
+  .erow .led { width: 6px; height: 6px; box-shadow: none; }
+  .erow b { margin-left: auto; font-weight: 400; color: var(--faint); font-size: 11.5px; }
+  .erow.remove { color: var(--faint); } .erow.remove:hover { color: #ff8a80; }
+  .ebox hr { border: 0; border-top: 1px solid var(--line); margin: 5px 12px; }
+  .ebox .erows h6 { margin: 8px 12px 3px; font-size: 11px; font-weight: 500; color: var(--faint); }
+  .ebox .erows p { margin: 8px 12px; color: var(--dim); font-size: 12.5px; line-height: 1.45; }
+  .mrow { display: grid; grid-template-columns: 24px minmax(0, 1fr) auto; width: calc(100% - 8px); align-items: center; gap: 10px; height: 25px; padding: 0 10px; margin: 0 4px; border-radius: 6px; text-align: left; }
+  .mrow img { width: 22px; height: 22px; object-fit: contain; }
+  .mrow span { font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .mrow i { font-style: normal; font-size: 11px; color: var(--faint); }
+  .mrow:hover { background: var(--raise); }
+  .mrow.on { background: var(--raise2); box-shadow: inset 2px 0 0 rgb(var(--c)); }
+  .mrow.on i { color: rgb(var(--c)); }
+  .mrow.full { opacity: .5; } .mrow.full i { color: #e2483c; }
+  .ebox .ehead { display: grid; gap: 6px; padding: 8px 8px 6px; border-bottom: 1px solid var(--line); margin-bottom: 4px; }
+  .ebox .ehead .seg2 { justify-self: start; max-width: 100%; flex-wrap: wrap; row-gap: 2px; }   /* (NAM captures: six kind tabs in a narrow column) */
+  .ebox .ehead .seg2 button { height: 22px; padding: 0 8px; font-size: 12px; }
+  .ebox .ehead .search { width: auto; height: 28px; }
+  .ebox .ehead .room { color: var(--faint); font-size: 11.5px; padding: 0 4px; }
+  .ebox .ehead .room b { color: var(--dim); font-weight: 600; margin-left: 4px; }
+  /* the block's controls as sliders */
+  .params { grid-template-rows: auto auto minmax(0, 1fr); }
+  .params > h3 { padding: 10px 16px 10px 18px; color: var(--ink); font-size: 15px; font-weight: 600; }
+  .params > h3 em { font-style: normal; display: flex; align-items: center; gap: 10px; min-width: 0; }
+  .params > h3 em span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .params > h3 em small { color: rgb(var(--c)); font-size: 12px; font-weight: 400; white-space: nowrap; }
+  .params > h3 em img { width: 28px; height: 28px; object-fit: contain; flex: none; }
+  .params > h3 .acts2 { display: flex; gap: 6px; flex: none; }
+  .params > h3 .acts2 .btn { height: 28px; padding: 0 8px; }
+  .params .capline { margin: 0 18px 8px; padding: 7px 10px; border-radius: 8px; background: rgb(176 112 224 / .08); border: 1px solid rgb(176 112 224 / .3); color: var(--dim); font-size: 12px; display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+  .params .capline b { color: var(--ink); font-weight: 600; max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .params .capline button { color: var(--dim); text-decoration: underline; text-underline-offset: 3px; }
+  .params .capline .sp { flex: 1; }
+  .sliders { overflow-y: auto; min-height: 0; padding: 0 18px 10px; scrollbar-width: thin; scrollbar-color: #444 transparent; }
+  .srow { display: grid; grid-template-columns: minmax(80px, 120px) minmax(0, 1fr) 76px; align-items: center; gap: 14px; min-height: 31px; }
+  .srow > label { color: var(--dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: flex; align-items: center; gap: 6px; }
+  .srow > label .snapmark { font-style: normal; font-size: 10px; line-height: 14px; padding: 0 4px; border-radius: 4px; color: rgb(var(--c)); border: 1px solid rgb(var(--c) / .6); flex: none; }
+  .srow .track { position: relative; height: 22px; cursor: pointer; touch-action: none; border-radius: 4px; }
+  .srow .track::before { content: ''; position: absolute; left: 0; right: 0; top: 8px; height: 6px; border-radius: 3px; background: #252932; }
+  .srow .track i { position: absolute; left: 0; top: 8px; height: 6px; border-radius: 3px; background: rgb(var(--c) / .85); }
+  .srow .track u { position: absolute; top: 4px; width: 14px; height: 14px; margin-left: -7px; border-radius: 50%; background: #f2f3f6; box-shadow: 0 1px 4px rgb(0 0 0 / .6); }
+  .srow.live .track u { box-shadow: 0 0 0 4px rgb(var(--c) / .3), 0 1px 4px rgb(0 0 0 / .6); }
+  .srow output { text-align: right; color: var(--ink); background: var(--raise); border-radius: 6px; padding: 3px 8px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-variant-numeric: tabular-nums; }
+  .srow .tail { display: flex; gap: 6px; align-items: center; justify-content: flex-end; min-width: 0; }
+  .srow .sync { position: static; flex: none; }
+  .srow.syncs { grid-template-columns: minmax(80px, 120px) minmax(0, 1fr) 120px; }
+  .srow select.pick { height: 28px; border-radius: 7px; background: var(--raise2); border: 1px solid #3a3f4b; color: var(--ink); font: inherit; padding: 0 8px; min-width: 0; max-width: 320px; }
+  .srow .lever { width: 44px; height: 24px; border-radius: 12px; background: #0b0c0f; border: 1px solid var(--line); position: relative; transition: background .15s; }
+  .srow .lever::after { content: ''; position: absolute; top: 3px; left: 3px; width: 16px; height: 16px; border-radius: 50%; background: #d7dae1; transition: left .15s; }
+  .srow .lever.up { background: rgb(var(--c) / .75); border-color: transparent; }
+  .srow .lever.up::after { left: 23px; }
+  .insp.off .srow output { color: var(--dim); }
+  .ecols .empty { border: 1px solid var(--line); border-radius: 10px; background: var(--panel); }
+
+  /* ---- Rig on stage: the gear on the preset's scene (batch4-rig-on-stage.png, -drawer.png) ---- */
+  .app.lay-stage { position: relative; grid-template: 58px minmax(0, 1fr) auto / minmax(0, 1fr); }
+  .app > .scene { position: absolute; inset: 0; z-index: 0; background: #07070a center / cover no-repeat; }
+  /* the scene's two plates: the new one fades in over the old (R3, Focus Mode's own timing: .55s ease) */
+  .app > .scene > .plate { position: absolute; inset: 0; background: center / cover no-repeat; opacity: 0; transition: opacity .55s ease; }
+  .app > .scene > .plate.on { opacity: 1; }
+  .app > .scene > .plate.now { transition: none; }
+  @media (prefers-reduced-motion: reduce) { .app > .scene > .plate { transition: none; } }
+  .app > .scene::after { content: ''; position: absolute; inset: 0; background: linear-gradient(180deg, rgb(0 0 0 / .3), transparent 22%, transparent 58%, rgb(0 0 0 / .62)); }
+  .lay-stage > .top { background: linear-gradient(180deg, rgb(8 9 12 / .82), rgb(8 9 12 / .35)); border-bottom-color: rgb(255 255 255 / .08); }
+  .lay-stage > .top .icon, .lay-stage > .top .tempo, .lay-stage > .top .snaps, .lay-stage > .top .view { background: rgb(12 13 17 / .6); border-color: rgb(255 255 255 / .14); backdrop-filter: blur(10px); }
+  .lay-stage .rail { grid-column: 1; grid-row: 2; align-self: start; justify-self: start; position: relative; z-index: 4; margin: 14px 0 0 14px; width: 86px; padding: 6px; gap: 2px;
+                     border: 1px solid rgb(255 255 255 / .12); border-radius: 14px; background: rgb(10 11 14 / .66); backdrop-filter: blur(14px); }
+  .lay-stage .rail button { height: 50px; padding: 0; align-content: center; gap: 3px; border-radius: 9px; color: #c4c8d2; font-size: 11px; }
+  .lay-stage .rail button svg { width: 18px; height: 18px; }
+  .lay-stage .rail button.un { color: #c99cf0; }
+  .lay-stage .rail button.on { background: rgb(255 255 255 / .12); color: #fff; }
+  .lay-stage .rail .sep { background: rgb(255 255 255 / .12); margin: 4px 8px; }
+  .lay-stage .drawer { grid-column: 1; grid-row: 2; justify-self: start; position: relative; z-index: 4; width: 286px; margin: 14px 0 14px 110px; padding-top: 12px; border: 1px solid rgb(255 255 255 / .14);
+                       border-radius: 14px; background: rgb(10 11 14 / .8); backdrop-filter: blur(18px); overflow: hidden; }
+  .lay-stage .drawer .find { background: rgb(255 255 255 / .07); border: 1px solid rgb(255 255 255 / .12); }
+  .lay-stage .drawer .caprow:hover, .lay-stage .drawer .prow:hover { background: rgb(255 255 255 / .07); }
+  .lay-stage .drawer .dfoot { border-top-color: rgb(255 255 255 / .1); }
+  .lay-stage > .board { grid-column: 1; grid-row: 2; position: relative; z-index: 1; background: none; border: 0; padding: 6px 30px 0 118px; gap: 18px; overflow: hidden auto; min-height: 0; scrollbar-width: thin; scrollbar-color: #444 transparent; }
+  .lay-stage.with-drawer > .board { padding-left: 408px; }
+  .stagehead { display: flex; justify-content: flex-end; align-items: center; gap: 10px; height: 40px; padding-top: 6px; }
+  .glassbtn { height: 34px; padding: 0 14px; border-radius: 9px; display: inline-flex; align-items: center; gap: 9px; background: rgb(12 13 17 / .62); border: 1px solid rgb(255 255 255 / .16);
+              backdrop-filter: blur(10px); font-weight: 600; white-space: nowrap; }
+  .glassbtn:hover { border-color: rgb(255 255 255 / .4); }
+  .glassbtn.scenepin { width: 34px; padding: 0; justify-content: center; margin-left: -4px; color: rgb(255 255 255 / .55); }
+  .glassbtn.scenepin.on { color: #fff; background: rgb(255 255 255 / .2); border-color: rgb(255 255 255 / .38); }
+  .glassbtn svg { width: 16px; height: 16px; }
+  .lay-stage .path .tag { align-self: flex-start; height: auto; width: 92px; margin: calc(var(--gh, 120px) - 46px) 12px 0 0; padding: 9px 10px; border-radius: 10px; background: rgb(10 11 14 / .62);
+                          border: 1px solid rgb(255 255 255 / .14); backdrop-filter: blur(10px); }
+  .lay-stage .path .tag small { color: #c4c8d2; }
+  .lay-stage .grid8 > svg path { stroke: rgb(255 255 255 / .2); stroke-width: 1.5; }
+  .lay-stage .grid8 > svg path.b { stroke: rgb(255 255 255 / .28); }
+  .lay-stage .tile.gear, .lay-stage .tile.gear.on { background: none; border: 0; padding: 0; overflow: visible; display: block; box-shadow: none; }
+  .lay-stage .tile.gear .pic { position: absolute; left: 50%; bottom: 30px; width: 136%; height: var(--gh, 120px); transform: translateX(-50%); object-fit: contain; object-position: 50% 100%;
+                               filter: drop-shadow(0 12px 10px rgb(0 0 0 / .65)); transition: filter .15s; }
+  .lay-stage .tile.gear.small .pic { height: calc(var(--gh, 120px) * .64); width: 110%; }
+  .lay-stage button.tile.gear:hover .pic { filter: brightness(1.12) drop-shadow(0 12px 10px rgb(0 0 0 / .65)); }
+  .lay-stage .tile.gear.off .pic { filter: grayscale(.85) brightness(.5) drop-shadow(0 12px 10px rgb(0 0 0 / .6)); }
+  /* (a bypassed piece stays grey while hovered, only lifted a little: live check 2026-11-24) */
+  .lay-stage button.tile.gear.off:hover .pic { filter: grayscale(.85) brightness(.6) drop-shadow(0 12px 10px rgb(0 0 0 / .65)); }
+  .lay-stage .tile.gear .led { display: none; }
+  /* (a name stays inside its own place's column, --col: a long one, a capture's name, is cut short; the whole name is
+     the gear's title. Live check 2026-11-24 14:20: an EVH capture's name ran over its neighbour's.) */
+  .lay-stage .tile.gear .strip { position: absolute; left: 50%; bottom: 0; transform: translateX(-50%); width: max-content; max-width: var(--col, 120px); margin: 0; padding: 3px 9px 3px 8px; border: 0;
+                                 border-radius: 6px; background: rgb(10 11 14 / .74); backdrop-filter: blur(6px); display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+                                 font-size: 12px; font-weight: 600; line-height: 16px; }
+  .lay-stage .tile.gear .strip::before { content: ''; display: inline-block; vertical-align: 1px; margin-right: 7px; width: 6px; height: 6px; border-radius: 50%; background: rgb(var(--c)); box-shadow: 0 0 6px rgb(var(--c) / .8); }
+  .lay-stage .tile.gear.off .strip { color: var(--dim); } .lay-stage .tile.gear.off .strip::before { background: #3a3e48; box-shadow: none; }
+  .lay-stage .tile.gear .strip small { display: none; }
+  .lay-stage .tile.gear.on .strip { background: #050507; box-shadow: 0 0 0 1px rgb(255 255 255 / .55); color: #fff; }
+  .lay-stage .tile.gear.on::before { content: ''; position: absolute; left: 50%; bottom: 20px; width: 118%; height: 22px; transform: translateX(-50%); border-radius: 50%;
+                                     border: 1.5px solid rgb(255 255 255 / .55); background: rgb(255 255 255 / .06); box-shadow: 0 0 22px rgb(var(--c) / .55); }
+  .lay-stage .tile.io { background: rgb(10 11 14 / .55); border-color: rgb(255 255 255 / .25); backdrop-filter: blur(6px); }
+  .lay-stage .tile.io .strip { color: #c4c8d2; }
+  .lay-stage .slot { background: rgb(10 11 14 / .55); border-color: rgb(255 255 255 / .3); color: rgb(255 255 255 / .75); }
+  .lay-stage .node { background: rgb(14 15 20 / .8); border-color: rgb(255 255 255 / .55); }
+  .lay-stage .note b, .lay-stage .note small { text-shadow: 0 1px 3px #000, 0 0 8px #000; } .lay-stage .note small { color: #c4c8d2; }
+  .lay-stage .board.dragging .tile.gear.over { box-shadow: none; } .lay-stage .board.dragging .tile.gear.over .pic { filter: drop-shadow(0 0 10px #f0c94a); }
+  .lay-stage .board.dragging.capture-drag .tile.gear.nam-drop, .lay-stage .board.dragging.ir-drag .tile.gear.ir-drop { box-shadow: none; }
+  .lay-stage .board.dragging.capture-drag .tile.gear.nam-drop .strip { box-shadow: 0 0 0 1px #b070e0; }
+  .lay-stage .board.dragging.ir-drag .tile.gear.ir-drop .strip { box-shadow: 0 0 0 1px #f23091; }
+  /* the dock: the selected block, its three tabs and its controls (the Workbench's own panel, docked) */
+  .lay-stage > .insp { grid-column: 1; grid-row: 3; position: relative; z-index: 2; margin: 0 14px 14px; height: clamp(168px, 26vh, 236px); overflow: hidden; border-radius: 14px;
+                       background: rgb(10 11 14 / .74); border: 1px solid rgb(255 255 255 / .12); backdrop-filter: blur(16px); grid-template-columns: 290px minmax(0, 1fr); }
+  .lay-stage > .insp.nam { grid-template-columns: 290px minmax(0, 1fr) 300px; }
+  .lay-stage > .insp.pick, .lay-stage > .insp.tabbed { height: min(58vh, 540px); }
+  .lay-stage > .insp.pick { grid-template-columns: 250px 212px minmax(0, 1fr); }
+  .lay-stage > .insp.pick.endpoint { grid-template-columns: 250px minmax(0, 1fr); }   /* (an input's or output's chooser: no category list) */
+  .lay-stage > .insp .card { background: none; border-right: 1px solid rgb(255 255 255 / .08); padding: 18px 20px; align-content: center; overflow-y: auto; }
+  .lay-stage > .insp .card > .pic { display: none; }
+  .lay-stage > .insp .card { grid-template-columns: minmax(0, 1fr); }
+  /* (the title block only: its line above the name; the boxes after a pick keep the Workbench's order, R8) */
+  .lay-stage > .insp .card > div:not(.btnrow):not(.swapbox):not(.swapnote) { display: flex; flex-direction: column-reverse; gap: 2px; min-width: 0; }
+  .lay-stage > .insp .card h4 { font-size: 30px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .lay-stage > .insp .card p { margin: 0; font-size: 12.5px; }
+  .lay-stage > .insp .btn { background: rgb(255 255 255 / .06); border-color: rgb(255 255 255 / .14); }
+  .lay-stage > .insp .ctl { padding: 6px 18px 0; }
+  .lay-stage > .insp .tabs { border-bottom-color: rgb(255 255 255 / .1); }
+  .lay-stage > .insp .knobs { justify-content: flex-start; align-content: safe center; padding: 10px 0; gap: 14px 2px; }
+  .lay-stage > .insp .knobs .knob, .lay-stage > .insp .knobs .sw { width: 80px; }
+  .lay-stage > .insp .knobs .knob .dial { width: 64px; height: 64px; }
+  .lay-stage > .insp .knobs .knob .val, .lay-stage > .insp .knobs .sw .val { font-size: 14px; }
+  .lay-stage > .insp .knobs .sw .lever { margin: 18px 0; }
+  .lay-stage > .insp .capt { background: none; border-left-color: rgb(255 255 255 / .08); }
+  .lay-stage > .insp .empty { grid-column: 1 / -1; }
+  .lay-stage > .vw { grid-column: 1; grid-row: 2 / 4; position: relative; z-index: 3; margin-left: 110px; border-left: 1px solid var(--line); }
+  .lay-stage > .tool { display: none !important; }
+  @media (max-height: 800px) { .lay-stage > .insp .card { padding: 10px 18px; gap: 8px; } .lay-stage > .insp .card h4 { font-size: 24px; }
+                               .lay-stage .rail button { height: 40px; font-size: 10.5px; } .lay-stage .rail button svg { width: 16px; height: 16px; } .lay-stage .rail .sep { margin: 2px 8px; } }
+
+  .kg-defs { position: absolute; }

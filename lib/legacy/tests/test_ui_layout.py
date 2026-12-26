@@ -10,9 +10,44 @@ UI = REPO / 'src' / 'renderer'
 
 def test_gui_pages_scripts_and_pictures_live_in_the_renderer():
     assert ui_assets.UI == UI
-    for name in ('workbench.html', 'focus_view.html', 'app.jsx', 'pane_controls.js',
-                 'library_card.html', 'real_names.csv'):
+    for name in ('workbench.html', 'focus_view.html', 'app.jsx',
+                 'library_card.html', 'real_names.csv',
+                 'shared/controls/format.js', 'shared/controls/useParamDrag.js', 'shared/controls/ParamControl.jsx',
+                 'shared/host/useHostBridge.js', 'shared/host/useLiveStatus.js',
+                 'shared/components/LiveBanner.jsx', 'shared/components/DemoTonePanel.jsx',
+                 'shared/components/ConfirmDialog.jsx', 'shared/components/Toast.jsx',
+                 'shared/components/StickyNote.jsx'):
         assert (UI / name).is_file(), name
+    for name in ('ArtPacksView.jsx', 'FloorChip.jsx'):
+        assert (UI / 'shared' / 'components' / 'FloorPacks' / name).is_file(), name
+    for name in ('pane_controls.js', 'live-banner.js', 'demo-helpers.js'):
+        assert not (UI / name).exists(), name
+    assert not (UI / 'focus' / 'focus-controller.js').exists()
+    assert not (UI / 'workbench' / 'workbench-controller.js').exists()
+    for name in ('FocusContext.jsx', 'FocusPage.jsx', 'hooks/useFocusLook.js', 'hooks/useGearCutout.js',
+                 'components/FocusChainStrip.jsx', 'components/FocusStage.jsx', 'components/FocusDeck.jsx',
+                 'components/FocusFloorPreview.jsx', 'components/FocusPicker.jsx', 'components/FocusLookPanel.jsx'):
+        assert (UI / 'focus' / name).is_file(), name
+    for name in ('WorkbenchContext.jsx', 'WorkbenchPage.jsx', 'runtime.js',
+                 'hooks/useChainDrag.js', 'hooks/useSaveFlow.js', 'hooks/useRename.js',
+                 'hooks/useSetlistBrowse.js', 'hooks/useWorkbenchRuntime.js',
+                 'components/topbar/WorkbenchHeader.jsx', 'components/topbar/PresetDropdown.jsx',
+                 'components/topbar/SnapshotBar.jsx', 'components/topbar/AppMenu.jsx',
+                 'components/chain/WorkbenchBoard.jsx', 'components/chain/DspPath.jsx',
+                 'components/chain/BlockTile.jsx', 'components/chain/SplitJoinNode.jsx',
+                 'components/chain/StageScene.jsx', 'components/inspector/WorkbenchInspector.jsx',
+                 'components/inspector/BlockControls.jsx', 'components/inspector/EndpointPicker.jsx',
+                 'components/inspector/BypassTab.jsx', 'components/inspector/SnapshotTab.jsx',
+                 'components/inspector/ClassicEditArea.jsx', 'components/picker/ModelCapturePicker.jsx',
+                 'components/drawers/WorkbenchSide.jsx', 'components/drawers/Rail.jsx',
+                 'components/drawers/PresetDrawer.jsx', 'components/drawers/CaptureDrawer.jsx',
+                 'components/drawers/IrDrawer.jsx', 'components/views/PresetGridView.jsx',
+                 'components/views/FloorLookView.jsx', 'components/views/LevelsView.jsx',
+                 'components/views/LibraryView.jsx', 'components/views/Tone3000View.jsx',
+                 'components/WorkbenchFirmwareNote.jsx', 'components/WorkbenchConfirm.jsx',
+                 'components/KnobDefs.jsx', 'components/WorkbenchPicturePicker.jsx',
+                 'components/topbar/PresetBar.jsx', 'components/drawers/LibraryDrawer.jsx'):
+        assert (UI / 'workbench' / name).is_file(), name
     for name in ('chain.js', 'pending.js', 'selection.js', 'history.js', 'layout.js', 'save-state.js',
                  'levels.js', 'names.js', 'setlists.js', 'slots.js', 'notices.js', 'index.js'):
         assert (UI / 'workbench' / 'logic' / name).is_file(), name

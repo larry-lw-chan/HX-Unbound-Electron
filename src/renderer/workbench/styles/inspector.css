@@ -1,0 +1,97 @@
+  /* ---- the panel under the chain: the selected block --------------------------------------------------------- */
+  .insp { display: grid; grid-template-columns: 250px minmax(0, 1fr); min-height: 0; }
+  /* a block picked here, its values not read yet: its controls wait (pickBlock, markComing) */
+  .insp.coming .knobs, .insp.coming .sliders, .insp.coming .tabview { opacity: .45; pointer-events: none; transition: opacity .12s; }
+  .insp.nam { grid-template-columns: 250px minmax(0, 1fr) 316px; }
+  .insp.pick { grid-template-columns: 250px 212px minmax(0, 1fr); }
+  .card { padding: 18px 18px 14px; border-right: 1px solid var(--line); display: grid; align-content: start; gap: 12px; min-height: 0;
+          background: linear-gradient(180deg, rgb(var(--c) / .10), transparent 55%); }
+  .card .pic { width: 150px; height: 150px; margin: 0 auto; filter: drop-shadow(0 16px 14px rgb(0 0 0 / .6)); }
+  .card .pic.io { width: 90px; height: 90px; color: #9aa1ae; }
+  .card h4 { margin: 0; font-size: 24px; font-weight: 600; font-stretch: 80%; line-height: 1.05; overflow-wrap: anywhere; }
+  .card p { margin: 4px 0 0; color: rgb(var(--c)); display: flex; gap: 8px; align-items: center; }
+  .card .hint { color: var(--dim); font-size: 12.5px; line-height: 1.4; }
+  .btnrow { display: flex; gap: 8px; flex-wrap: wrap; }
+  .btn { height: 32px; padding: 0 12px; border-radius: 8px; background: var(--raise); border: 1px solid var(--line); display: inline-flex; align-items: center; gap: 7px; white-space: nowrap; }
+  .btn:hover:not(:disabled) { border-color: #4a5060; }
+  .btn:disabled { opacity: .45; }
+  .btn.pri { background: rgb(var(--c) / .18); border-color: rgb(var(--c) / .55); }
+  .btn.pri:hover:not(:disabled) { border-color: rgb(var(--c)); }
+  .btn svg { width: 14px; height: 14px; }
+  .btn.power[aria-pressed=true] { color: rgb(var(--c)); }
+  .btn.power[aria-pressed=false] { color: var(--faint); }
+  .ctl { padding: 0 22px; display: grid; grid-template-rows: 44px minmax(0, 1fr); min-width: 0; min-height: 0; }
+  .tabs { display: flex; gap: 22px; padding: 0 6px; align-items: end; border-bottom: 1px solid var(--line); }
+  .tabs button { padding: 0 2px 9px; color: var(--dim); font-size: 13.5px; }
+  .tabs button.on { color: var(--ink); box-shadow: 0 2px 0 var(--ink); }
+  .tabs button:disabled { color: var(--faint); }
+  /* stage 3: Bypass and controllers / Snapshot values (read-only for now) */
+  .tabview { padding: 14px 6px; display: grid; align-content: start; gap: 12px; overflow-y: auto; min-height: 0; }
+  .tabview .strip { display: flex; align-items: center; gap: 10px; padding: 10px 14px; border: 1px solid var(--line); border-radius: 10px; background: var(--panel); }
+  .tabview .chip { height: 26px; padding: 0 10px; border-radius: 7px; display: inline-flex; align-items: center; background: var(--raise2); border: 1px solid #3a3f4b; }
+  .tabview .chip.on { border-color: rgb(var(--c)); background: rgb(var(--c) / .14); } .tabview .chip.none { background: none; border-style: dashed; color: var(--dim); }
+  .tabview table { border-collapse: collapse; width: 100%; }
+  .tabview th { text-align: left; font-weight: 400; color: var(--faint); font-size: 12px; padding: 0 10px 6px; }
+  .tabview td { padding: 7px 10px; border-top: 1px solid #1d2027; } .tabview td.name { font-weight: 600; } .tabview td.now { color: rgb(var(--c)); } .tabview td.dim { color: var(--faint); }
+  .tabview .tabnote { color: var(--faint); font-size: 12px; margin: 0; }
+  .tabview .pick, .sgrid .pick { height: 28px; border-radius: 7px; background: var(--raise2); border: 1px solid #3a3f4b; color: var(--ink); font: inherit; padding: 0 8px; }
+  .tabview input.pick { width: 170px; } .tabview select.pick { max-width: 190px; }
+  .tabview .seg { display: inline-flex; border: 1px solid #3a3f4b; border-radius: 7px; overflow: hidden; }
+  .tabview .seg button { padding: 5px 10px; color: var(--dim); } .tabview .seg button.on { background: var(--raise2); color: var(--ink); }
+  /* the split's type in its card: HX Edit's four, two by two */
+  .seg.kinds { display: grid; grid-template-columns: 1fr 1fr; border: 1px solid #3a3f4b; border-radius: 7px; overflow: hidden; width: 100%; }
+  .seg.kinds button { padding: 6px 4px; color: var(--dim); font-size: 12px; } .seg.kinds button.on { background: var(--raise2); color: var(--ink); }
+  .seg.kinds button:hover:not(.on) { color: var(--ink); }
+  .tabview td input.range { width: 110px; vertical-align: middle; margin-right: 8px; accent-color: rgb(var(--c)); }
+  .sgrid input.range { flex: 1; min-width: 40px; margin-right: 6px; accent-color: rgb(var(--c)); }
+  .sgrid > div { flex-wrap: nowrap; } .sgrid > div.num > span { flex: none; width: 52px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .sgrid select.pick { width: 100%; min-width: 0; }
+  .sgrid .dotb { width: 16px; height: 16px; border-radius: 50%; border: 2px solid rgb(var(--c)); }
+  .sgrid .dotb.on { background: rgb(var(--c)); box-shadow: 0 0 8px rgb(var(--c) / .7); }
+  .sgrid .cellb { height: 24px; padding: 0 9px; border-radius: 6px; border: 1px solid #3a3f4b; background: #0f1115; }
+  .sgrid { display: grid; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; background: var(--panel); }
+  .sgrid > div { padding: 0 12px; min-height: 38px; display: flex; align-items: center; border-top: 1px solid #1d2027; }
+  .sgrid .hd { border-top: 0; display: grid; align-content: center; color: var(--dim); font-size: 12px; } .sgrid .hd b { color: var(--ink); font-size: 13px; }
+  .sgrid .cur { background: rgb(var(--c) / .1); }
+  .sgrid .name.moved { color: rgb(var(--c)); } .sgrid .name.fixed { color: var(--faint); font-weight: 500; }
+  .sgrid .fixedline { gap: 10px; color: var(--faint); background: rgb(0 0 0 / .18); } .sgrid .fixedline .same { white-space: nowrap; }
+  .sgrid .hd.pickable:not(.cur) { cursor: pointer; } .sgrid .hd.pickable:not(.cur):hover { background: var(--raise2); } .sgrid .hd.pickable:not(.cur):hover b { color: rgb(var(--c)); } .sgrid .name { font-weight: 600; }
+  .knobs { display: flex; flex-wrap: wrap; gap: 22px 6px; align-content: center; justify-content: center; padding: 14px 0; overflow-y: auto; min-height: 0;
+           scrollbar-width: thin; scrollbar-color: #444 transparent; }
+  .knobs.s { gap: 14px 2px; }
+  .knob { width: 86px; display: grid; justify-items: center; gap: 2px; position: relative; text-align: center; }
+  /* a list setting (an input's source, an output's destination, a wave shape): a drop-down where a dial would be */
+  .knob.listc { width: 172px; align-content: end; gap: 8px; padding-bottom: 2px; }
+  .knob.listc select { width: 100%; height: 32px; border-radius: 8px; background: var(--raise2); border: 1px solid #3a3f4b; color: var(--ink); font: inherit; padding: 0 8px; }
+  .knob.listc select:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+  .knob .dial { width: 80px; height: 80px; cursor: ns-resize; touch-action: none; border-radius: 50%; display: block; }
+  .knobs.s .knob { width: 78px; } .knobs.s .knob .dial { width: 66px; height: 66px; }
+  .knob .dial svg { width: 100%; height: 100%; overflow: visible; }
+  .knob .val { font-size: 16px; color: rgb(var(--c)); margin-top: -4px; max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; height: 20px; }
+  .knobs.s .knob .val { font-size: 14px; }
+  .knob .nm { color: var(--ink); max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .knob.live .val { color: #fff; }
+  .insp.off .knob .val, .insp.off .sw .val { color: var(--dim); }
+  .sync { position: absolute; top: -6px; right: 0; height: 18px; padding: 0 7px; border-radius: 9px; font-size: 11px; line-height: 18px; color: var(--dim);
+          background: #0b0c0f; box-shadow: inset 0 0 0 1px var(--line); }
+  .sync.on { color: #111; background: rgb(var(--c)); box-shadow: none; }
+  .sw { width: 86px; display: grid; justify-items: center; gap: 2px; align-content: end; text-align: center; }
+  .sw .lever { width: 54px; height: 28px; border-radius: 14px; background: #0b0c0f; border: 1px solid var(--line); position: relative; margin: 26px 0; transition: background .15s; }
+  .sw .lever::after { content: ''; position: absolute; top: 3px; left: 3px; width: 20px; height: 20px; border-radius: 50%; background: #d7dae1; transition: left .15s; }
+  .sw .lever.up { background: rgb(var(--c) / .75); border-color: transparent; }
+  .sw .lever.up::after { left: 29px; }
+  .sw .val { font-size: 16px; color: rgb(var(--c)); max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .empty { display: grid; place-items: center; color: var(--dim); font-size: 15px; text-align: center; line-height: 1.5; padding: 20px; }
+  .empty b { display: block; color: var(--ink); font-size: 20px; font-weight: 600; font-stretch: 86%; }
+  .capt { border-left: 1px solid var(--line); padding: 14px 16px; display: grid; align-content: start; gap: 12px; min-height: 0; overflow-y: auto;
+          background: linear-gradient(180deg, rgb(176 112 224 / .07), transparent 50%); }
+  .capt h5 { margin: 0; font-size: 12px; font-weight: 500; color: var(--unbound); display: flex; justify-content: space-between; }
+  .capt h5 span { color: var(--dim); }
+  .capt .who { display: grid; grid-template-columns: 56px 1fr; gap: 12px; align-items: center; }
+  .capt .who img { width: 56px; height: 56px; }
+  .capt .who b { font-size: 16px; font-weight: 600; display: block; overflow-wrap: anywhere; } .capt .who small { color: var(--dim); }
+  .kv { display: grid; grid-template-columns: 88px 1fr; row-gap: 9px; align-items: center; margin: 0; }
+  .kv dt { color: var(--dim); } .kv dd { margin: 0; }
+  .capt .later { color: var(--faint); font-size: 12px; line-height: 1.4; margin: 0; }
+  .capt .later button { color: var(--dim); text-decoration: underline; text-underline-offset: 3px; }
+

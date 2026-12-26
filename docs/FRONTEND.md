@@ -61,7 +61,7 @@ channel handlers in `ipc/`, process services in `services/`, and `workers/` rese
 | TONE3000 key | `src/main/services/live.js` | The saved TONE3000 Publishable Key file |
 | Desktop log | `src/main/services/desktop-log.js` | Writes `logs/desktop.log`, then mirrors to the terminal only as a best-effort extra |
 | Live Workbench over USB | `../lib/legacy/src/floor_live.py` | The Helix's own preset in the editor (HX Edit must be closed) |
-| React renderer | `src/renderer/` | React 19 component trees in `workbench/` and `focus/`, their controllers and CSS files, source HTML entries and `images/`; Vite builds the first two to `build/renderer/`. Python reads pictures/metadata through `../lib/legacy/src/ui_assets.py` |
+| React renderer | `src/renderer/` | React 19 component trees in `workbench/` and `focus/`, their contexts, hooks, shared controls/host bridge and CSS files, source HTML entries and `images/`; Vite builds the first two to `build/renderer/`. Python reads pictures/metadata through `../lib/legacy/src/ui_assets.py` |
 | Menus | `src/main/menu.js` | File (library files, preset JSON, Helix .hlx export, Reload From Helix Floor), Edit, Workbench (Tuner, TONE3000 key, demo preset), View, Window, Help |
 | TONE3000 key window | `src/renderer/key.html`, `src/preload/key-preload.js` | Save or remove the Publishable Key; a saved key is never shown again |
 | App resources | `resources/` | `icon.png` and `icon.ico`; electron-builder uses this as its build-resources folder and macOS generates `icon.icns` from the PNG |
@@ -76,26 +76,39 @@ The electron-builder settings live in the root `package.json` (`buildResources` 
 
 ### Renderer
 
-Both HTML shells name their page in `body[data-page]` and load `src/renderer/app.jsx`, which mounts that page with a
-React 19.3.1 `createRoot` and initialises its controller. The page layout is split into components:
+Both HTML shells name their page in `body[data-page]` and load `src/renderer/app.jsx`. It connects a single
+`useHostBridge` host listener before mounting the page with a React 19.3.1 `createRoot`; there is no `flushSync`
+and no module-level page initialiser. The host bridge queues preload boot messages until the mounted page registers
+its receiver. `LiveBanner` is mounted from the entry when `window.__HX_BOOT__.live` is true and polls
+`/api/live` through `useLiveStatus` (the same request order as before); `/api/boot` is used to reload messages after
+the unit changes.
 
-* `src/renderer/workbench/WorkbenchPage.jsx` and `components/` — header, side rail/drawer, chain board, inspector,
-  tool panel, view panel and firmware notice.
-* `src/renderer/focus/FocusPage.jsx` and `components/` — header, stage, look panel, picker, Floor preview and deck.
-* `src/renderer/workbench/workbench-controller.js` and `src/renderer/focus/focus-controller.js` hold the existing
-  imperative page logic. The shared React entry renders the component shell, then initialises the controller against
-  those same element ids. Shared classic helpers (`pane_controls.js`, `demo-helpers.js`, `live-banner.js`) load
-  before the module. The Workbench's pure layout rules are grouped ES modules in
-  `src/renderer/workbench/logic/` (chain, pending changes, selection, history, save state, layout, Levels, names,
-  setlists, slots and notices), imported by the Workbench controller. The Art packs tab and Floor chip are ES modules
-  in `src/renderer/floor_packs/` (wording, table cells, connection sheet, view models, DOM helpers and components),
-  imported by both controllers. `nam_library.render_library` composes the same modules into the library page's inline
-  script.
-* Styles are separate files (`workbench.css`, `focus_view.css`, `demo-tone.css`, `live-banner.css`, `floor_packs.css`);
-  React components use class names only. The Art packs stylesheet is no longer injected from JavaScript.
+* `src/renderer/shared/` holds the bridge (`host/useHostBridge.js`, `host/useLiveStatus.js`), value formatting and
+  parameter controls (`controls/format.js`, `controls/useParamDrag.js`, `controls/ParamControl.jsx`), the React
+  `LiveBanner`, `DemoTonePanel`, `ConfirmDialog` and `Toast`, and the `FloorPacks/` wrappers over the pure Floor pack
+  view models. `format.js` takes the catalog explicitly; `useParamDrag.js` owns the short-lived drag value.
+* `src/renderer/focus/FocusContext.jsx` is a `useReducer` context for the Focus server snapshot and UI state
+  (picker, Look panel, selection tabs, Floor preview and toast). The stateful components under
+  `focus/components/` are prop/context driven, with `useGearCutout` for the transparent image cutout and
+  `useFocusLook` for the pure look helpers.
+* `src/renderer/workbench/WorkbenchContext.jsx` separates the host's server snapshot from page UI state in a
+  reducer and supplies `dispatch`, the bridge `ask`, and the message callback. `WorkbenchPage` mounts the page
+  components and `useWorkbenchRuntime` starts the remaining DOM-region adapter (`workbench/runtime.js`) after the
+  shell is mounted. The pure layout rules stay grouped in `workbench/logic/`; the feature folders under
+  `components/{topbar,chain,inspector,picker,drawers,views}` and the hooks in `workbench/hooks/` are the React
+  surface for the continuing Workbench slice migration.
+* `src/renderer/floor_packs/` remains framework-free. Its wording, table cells, connection sheet, view models and
+  legacy DOM builders are untouched so `lib/legacy/src/nam_library.py` still concatenates them into
+  `library_card.html`'s inline script. The React app renders `ArtPacksView` and `FloorChip` from the pure
+  `packsView()` / `chipView()` models instead.
+* Styles remain separate files (`focus_view.css`, `demo-tone.css`, `live-banner.css`, `floor_packs.css`).
+  `workbench.css` is now a thin ordered import sheet over feature files in
+  `workbench/styles/` (`base`, `drawers`, `views`, `topbar`, `chain`, `inspector`, `picker`, `layouts`); the import
+  order preserves the cascade. Components use class names only. No classic helper script is loaded from either HTML
+  page.
 
-`npm run build` runs Vite (`vite.config.mjs`) and writes `build/renderer/`: `workbench.html`, `focus_view.html`, the
-hashed component/React bundles under `static/`, and the classic helper scripts. `build/renderer` is a build artifact,
+`npm run build` runs Vite (`vite.config.mjs`) and writes `build/renderer/`: `workbench.html`, `focus_view.html` and
+the hashed component/React bundles under `static/`. `build/renderer` is a build artifact,
 not source. In a packaged app it is copied as `Resources/renderer`; Python still reads pictures from the source
 `src/renderer` assets passed in `HX_EDIT_UNBOUND_RENDERER`.
 
