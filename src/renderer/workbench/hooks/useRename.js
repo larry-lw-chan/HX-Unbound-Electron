@@ -1,16 +1,17 @@
-import { useCallback, useState } from 'react';
+import { useWorkbench } from '../WorkbenchContext.jsx';
 
-// Inline rename state for a preset or snapshot. The caller sends the final value to the host.
-export function useRename({ask, limit = 64} = {}) {
-  const [editing, setEditing] = useState(null);
-  const begin = useCallback((kind, index, value) => setEditing({kind, index, value: String(value || '')}), []);
-  const change = useCallback(value => setEditing(old => old ? {...old, value: [...String(value)].slice(0, limit).join('')} : old), [limit]);
-  const cancel = useCallback(() => setEditing(null), []);
-  const commit = useCallback(() => {
-    const next = editing;
-    setEditing(null);
-    if (!next || !String(next.value).trim()) return;
-    ask?.(next.kind === 'preset' ? 'rename' : 'snapshotRename', {index: next.index, name: String(next.value).trim()});
-  }, [editing, ask]);
-  return {editing, begin, change, cancel, commit};
+// Preset and snapshot inline-rename state from the Workbench context UI (the engine evaluates
+// the names and the limits; these bindings are what the feature components call).
+export function useRename() {
+  const {ui, actions} = useWorkbench();
+  return {
+    preset: ui.presetRename || null,
+    snapshot: ui.snapshotRename || null,
+    beginPreset: () => actions.beginPresetRename && actions.beginPresetRename(),
+    finishPreset: value => actions.finishPresetRename && actions.finishPresetRename(value),
+    cancelPreset: () => actions.cancelPresetRename && actions.cancelPresetRename(),
+    beginSnapshot: index => actions.beginSnapshotRename && actions.beginSnapshotRename(index),
+    finishSnapshot: value => actions.finishSnapshotRename && actions.finishSnapshotRename(value),
+    cancelSnapshot: () => actions.cancelSnapshotRename && actions.cancelSnapshotRename(),
+  };
 }

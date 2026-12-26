@@ -21,7 +21,7 @@ export default function SnapshotBar() {
   }, [rename && rename.index]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (!data) return <div className="snaps" id="snaps" hidden />;
-  const act = actions.current || {};
+  const act = actions || {};
   const cancel = () => act.cancelSnapshotRename && act.cancelSnapshotRename();
   const finish = () => act.finishSnapshotRename && act.finishSnapshotRename(value);
   return (

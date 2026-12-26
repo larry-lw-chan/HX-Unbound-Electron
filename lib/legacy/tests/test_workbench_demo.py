@@ -169,9 +169,9 @@ class DemoStateTests(unittest.TestCase):
         self.assertTrue(any(row["name"] == "Temporary capture" for row in session._library_view()["rows"]))
 
     def test_static_page_uses_the_preload_host(self):
-        page = (UI / "workbench" / "runtime.js").read_text(encoding="utf-8")
+        page = (UI / "workbench" / "engine.js").read_text(encoding="utf-8")
         self.assertIn("const OLD_PAGES = new Set();", page)
-        self.assertIn("function drawTone()", page)
+        self.assertIn("function publishTone()", page)
         helpers = (UI / "shared" / "components" / "DemoTonePanel.jsx").read_text(encoding="utf-8")
         self.assertIn("TONE3000 · demo selection", helpers)
         self.assertIn("demoTone", helpers)

@@ -73,9 +73,11 @@ test('both pages use one React entry with grouped controller logic modules', () 
   }
   const index = fs.readFileSync(path.join(logic, 'index.js'), 'utf8');
   for (const name of Object.keys(modules)) assert.ok(index.includes(`export * from './${name}'`), name);
-  const runtime = fs.readFileSync(path.join(RENDERER, 'workbench', 'runtime.js'), 'utf8');
-  assert.match(runtime, /import \{[\s\S]+?\} from '\.\/logic\/index\.js';/);
-  assert.match(runtime, /from '\.\.\/floor_packs\/index\.js'/);
+  const enginePath = path.join(RENDERER, 'workbench', 'engine.js');
+  const engine = fs.readFileSync(enginePath, 'utf8');
+  assert.match(engine, /import \{[\s\S]+?\} from '\.\/logic\/index\.js';/);
+  assert.match(engine, /from '\.\.\/floor_packs\/index\.js'/);
+  assert.ok(!fs.existsSync(path.join(RENDERER, 'workbench', 'runtime.js')));
   assert.ok(!fs.existsSync(path.join(RENDERER, 'workbench', 'workbench-controller.js')));
   assert.ok(!fs.existsSync(path.join(RENDERER, 'focus', 'focus-controller.js')));
   const focusContext = fs.readFileSync(path.join(RENDERER, 'focus', 'FocusContext.jsx'), 'utf8');
@@ -103,7 +105,8 @@ test('Workbench state and page shell are React modules with the target feature f
   }
   const page = fs.readFileSync(path.join(RENDERER, 'workbench', 'WorkbenchPage.jsx'), 'utf8');
   assert.match(page, /<WorkbenchProvider>/);
-  assert.match(page, /useWorkbenchRuntime\(bridge, onServerMessage, dispatch, confirm, actions\)/);
+  assert.ok(!page.includes('useWorkbenchRuntime'));
+  assert.match(page, /<WorkbenchLeaveDialog \/>/);
   assert.match(page, /<StickyNote text=\{ui\.sticky\}/);
   assert.match(page, /<WorkbenchConfirm \/>/);
   const files = [
@@ -125,7 +128,7 @@ test('Workbench state and page shell are React modules with the target feature f
     'components/WorkbenchPicturePicker.jsx',
     'components/topbar/PresetBar.jsx',
     'hooks/useChainDrag.js', 'hooks/useSaveFlow.js', 'hooks/useRename.js',
-    'hooks/useSetlistBrowse.js', 'hooks/useWorkbenchRuntime.js',
+    'hooks/useSetlistBrowse.js',
   ];
   for (const name of files) assert.ok(fs.statSync(path.join(RENDERER, 'workbench', name)).isFile(), name);
   const hard = fs.readFileSync(path.join(RENDERER, 'workbench', 'components', 'topbar', 'WorkbenchHeader.jsx'), 'utf8');
@@ -139,97 +142,49 @@ test('Workbench state and page shell are React modules with the target feature f
     'snapshots', 'snapshotRename', 'viewHeader', 'presetBar', 'presetRename',
     'presetList', 'presetListOpen', 'appMenu', 'transport', 'stage']) assert.ok(context.includes(field), field);
   assert.ok(context.includes('presetDrawer'));
-  const runtime = fs.readFileSync(path.join(RENDERER, 'workbench', 'runtime.js'), 'utf8');
-  assert.ok(!runtime.includes("$('toast')"));
-  assert.ok(!runtime.includes('drawFirmwareNote'));
-  assert.match(runtime, /function confirmBox\(words, ok, withInput\)/);
-  assert.match(runtime, /import Tone3000View from '\.\/components\/views\/Tone3000View\.jsx';/);
-  assert.ok(!runtime.includes('DemoTonePanel'));
-  assert.ok(!runtime.includes('kg-defs'));
-  assert.ok(!runtime.includes("addEventListener('dragstart'"));
-  assert.match(runtime, /dispatch\?\.\(\{type: 'rail', rail:/);
-  assert.match(runtime, /actions\.current\.setView = /);
-  assert.match(runtime, /dispatch\?\.\(\{type: 'picture-picker', row\}\)/);
-  assert.match(runtime, /dispatch\?\.\(\{type: 'snapshots', snapshots:/);
-  assert.match(runtime, /actions\.current\.beginSnapshotRename = /);
-  assert.match(runtime, /dispatch\?\.\(\{type: 'view-header', header:/);
-  assert.match(runtime, /actions\.current\.drawMini = /);
-  assert.match(runtime, /dispatch\?\.\(\{type: 'preset-bar', bar:/);
-  assert.match(runtime, /actions\.current\.presetPrev = /);
-  assert.match(runtime, /actions\.current\.finishPresetRename = /);
-  assert.match(runtime, /dispatch\?\.\(\{type: 'preset-list', list:/);
-  assert.match(runtime, /actions\.current\.choosePreset = /);
-  assert.ok(!runtime.includes("$('presetList').hidden"));
-  assert.match(runtime, /import PresetGridView from '\.\/components\/views\/PresetGridView\.jsx';/);
-  assert.match(runtime, /gridRoot\.render\(createElement\(PresetGridView/);
-  assert.match(runtime, /actions\.current\.gridQuery = /);
-  assert.match(runtime, /import PresetDrawer from '\.\/components\/drawers\/PresetDrawer\.jsx';/);
-  assert.match(runtime, /presetDrawerRoot\.render\(createElement\(PresetDrawer/);
-  assert.match(runtime, /actions\.current\.presetDrawerChoose = /);
-  assert.match(runtime, /unmountPresetDrawer\(\)/);
-  assert.match(runtime, /import CaptureDrawer from '\.\/components\/drawers\/CaptureDrawer\.jsx';/);
-  assert.match(runtime, /import IrDrawer from '\.\/components\/drawers\/IrDrawer\.jsx';/);
-  assert.match(runtime, /libraryDrawerRoot\.render\(createElement\(Drawer/);
-  assert.match(runtime, /actions\.current\.drawerLift = /);
-  assert.match(runtime, /import FloorLookView from '\.\/components\/views\/FloorLookView\.jsx';/);
-  assert.match(runtime, /lookRoot\.render\(createElement\(FloorLookView/);
-  assert.match(runtime, /function buildLookModel\(\)/);
-  assert.match(runtime, /actions\.current\.lookDo = /);
-  assert.match(runtime, /import LevelsView from '\.\/components\/views\/LevelsView\.jsx';/);
-  assert.match(runtime, /levelsRoot\.render\(createElement\(LevelsView/);
-  assert.match(runtime, /function buildLevelsModel\(full\)/);
-  assert.match(runtime, /actions\.current\.levelOffset = /);
-  assert.match(runtime, /dispatch\?\.\(\{type: 'stage', stage:/);
-  const stage = fs.readFileSync(path.join(RENDERER, 'workbench', 'components', 'chain', 'StageScene.jsx'), 'utf8');
-  assert.match(stage, /useWorkbench\(\)/);
-  assert.match(stage, /plate && on === index/);
-  const libraryDrawer = fs.readFileSync(path.join(RENDERER, 'workbench', 'components', 'drawers', 'LibraryDrawer.jsx'), 'utf8');
-  assert.match(libraryDrawer, /data\.chips/);
-  assert.match(libraryDrawer, /drawerLift/);
-  const gridView = fs.readFileSync(path.join(RENDERER, 'workbench', 'components', 'views', 'PresetGridView.jsx'), 'utf8');
-  assert.match(gridView, /useOptionalWorkbench\(\)/);
-  assert.match(gridView, /act\.gridPreset/);
-  assert.match(runtime, /dispatch\?\.\(\{type: 'app-menu', menu:/);
-  assert.match(runtime, /actions\.current\.toggleMenu = /);
-  assert.ok(!runtime.includes("$('menu').hidden"));
-  assert.match(runtime, /dispatch\?\.\(\{type: 'transport', transport:/);
-  assert.match(runtime, /actions\.current\.undo = /);
-  assert.ok(!runtime.includes("$('undo').onclick"));
-  assert.ok(!runtime.includes("$('redo').onclick"));
-  assert.match(runtime, /actions\.current\.savePreset = /);
-  assert.match(runtime, /actions\.current\.toggleTuner = /);
-  assert.ok(!runtime.includes("$('save').onclick"));
-  assert.ok(!runtime.includes("$('tuner').onclick"));
-  assert.match(runtime, /function dispatchViewHeader\(full, sub\)/);
-  assert.ok(!runtime.includes("$('vhead').querySelector('.sub')"));
-  assert.ok(!runtime.includes('$(\'snaps\').replaceChildren'));
-  const picture = fs.readFileSync(path.join(RENDERER, 'workbench', 'components', 'WorkbenchPicturePicker.jsx'), 'utf8');
-  assert.match(picture, /createPortal\(/);
-  assert.match(picture, /await confirm\('Delete this uploaded picture/);
-  assert.match(picture, /ask\('choose', \{kind: 'picture'/);
-  const snaps = fs.readFileSync(path.join(RENDERER, 'workbench', 'components', 'topbar', 'SnapshotBar.jsx'), 'utf8');
-  assert.match(snaps, /workbenchNameTyped\(/);
-  assert.match(snaps, /data-index=\{item\.index\}/);
-  assert.match(snaps, /act\.finishSnapshotRename/);
-  const presets = fs.readFileSync(path.join(RENDERER, 'workbench', 'components', 'topbar', 'PresetDropdown.jsx'), 'utf8');
-  assert.match(presets, /useWorkbench\(\)/);
-  assert.match(presets, /data\.setlists/);
-  assert.match(presets, /act\.choosePreset/);
-  const menu = fs.readFileSync(path.join(RENDERER, 'workbench', 'components', 'topbar', 'AppMenu.jsx'), 'utf8');
-  assert.match(menu, /useWorkbench\(\)/);
-  assert.match(menu, /menu\.layouts/);
-  assert.match(menu, /act\.menuLayout/);
-  const rail = fs.readFileSync(path.join(RENDERER, 'workbench', 'components', 'drawers', 'Rail.jsx'), 'utf8');
-  assert.match(rail, /actions\.current\.setView/);
-  const side = fs.readFileSync(path.join(RENDERER, 'workbench', 'components', 'drawers', 'WorkbenchSide.jsx'), 'utf8');
-  assert.match(side, /<Rail \/>/);
-  assert.match(context, /actions = useRef/);
-  assert.match(page, /<KnobDefs \/>/);
-  assert.match(page, /addEventListener\('dragstart', prevent\)/);
-  const toneView = fs.readFileSync(path.join(RENDERER, 'workbench', 'components', 'views', 'Tone3000View.jsx'), 'utf8');
-  assert.match(toneView, /<DemoTonePanel ask=\{send\} \/>/);
-  const confirm = fs.readFileSync(path.join(RENDERER, 'workbench', 'components', 'WorkbenchConfirm.jsx'), 'utf8');
-  assert.match(confirm, /answerConfirm\(pending\.id/);
+  const engine = fs.readFileSync(path.join(RENDERER, 'workbench', 'engine.js'), 'utf8');
+  assert.ok(!fs.existsSync(path.join(RENDERER, 'workbench', 'runtime.js')));
+  assert.ok(!fs.existsSync(path.join(RENDERER, 'workbench', 'hooks', 'useWorkbenchRuntime.js')));
+  assert.match(engine, /export function startWorkbenchEngine\(bridge, onMessage, dispatch, confirm, actions\)/);
+  assert.ok(!engine.includes('createRoot'));
+  assert.ok(!engine.includes('actions.current'));
+  for (const gone of ['drawLibrary', 'drawFloorSlots', 'drawPanel', 'drawChain', 'drawPath', 'drawPicker', 'drawEndpointPicker',
+    'drawTone', 'drawTray', 'drawEdit', 'drawMini', 'drawFrames', 'drawLook', 'drawLevels']) {
+    assert.ok(!new RegExp('function ' + gone + '\\b').test(engine), gone);
+  }
+  for (const field of ['board', 'inspector', 'lookView', 'levelsView', 'libraryView', 'toneView']) {
+    assert.ok(engine.includes(field), field);
+  }
+  assert.match(context, /startWorkbenchEngine\(bridge, onServerMessage, dispatch, confirm, actions\)/);
+  assert.ok(context.includes('useReducer(reducer'));
+  assert.match(context, /actions = useRef\(\{\}\)\.current/);
+  const boardView = fs.readFileSync(path.join(RENDERER, 'workbench', 'components', 'chain', 'WorkbenchBoard.jsx'), 'utf8');
+  assert.match(boardView, /useOptionalWorkbench\(\)/);
+  assert.match(boardView, /useChainDrag\(/);
+  assert.ok(boardView.includes('act.chainMove'));
+  const inspectorView = fs.readFileSync(path.join(RENDERER, 'workbench', 'components', 'inspector', 'WorkbenchInspector.jsx'), 'utf8');
+  assert.match(inspectorView, /useOptionalWorkbench\(\)/);
+  assert.match(inspectorView, /ModelCapturePicker/);
+  assert.match(inspectorView, /ClassicEditArea/);
+  assert.match(inspectorView, /BlockControls/);
+  const viewShell = fs.readFileSync(path.join(RENDERER, 'workbench', 'components', 'WorkbenchView.jsx'), 'utf8');
+  for (const view of ['PresetGridView', 'FloorLookView', 'LevelsView', 'LibraryView', 'Tone3000View']) assert.ok(viewShell.includes(view), view);
+  assert.ok(viewShell.includes('ui.mini'));
+  const sideShell = fs.readFileSync(path.join(RENDERER, 'workbench', 'components', 'drawers', 'WorkbenchSide.jsx'), 'utf8');
+  for (const drawer of ['PresetDrawer', 'CaptureDrawer', 'IrDrawer']) assert.ok(sideShell.includes(drawer), drawer);
+  const toolShell = fs.readFileSync(path.join(RENDERER, 'workbench', 'components', 'WorkbenchTool.jsx'), 'utf8');
+  assert.match(toolShell, /const tool = ui\.tool/);
+  const leave = fs.readFileSync(path.join(RENDERER, 'workbench', 'components', 'WorkbenchLeaveDialog.jsx'), 'utf8');
+  assert.match(leave, /createPortal\(/);
+  assert.match(leave, /actions.leaveAnswer/);
+  assert.match(fs.readFileSync(path.join(RENDERER, 'workbench', 'hooks', 'useSaveFlow.js'), 'utf8'), /useWorkbench\(\)/);
+  assert.match(fs.readFileSync(path.join(RENDERER, 'workbench', 'components', 'topbar', 'WorkbenchHeader.jsx'), 'utf8'), /useSaveFlow\(\)/);
+  assert.match(fs.readFileSync(path.join(RENDERER, 'workbench', 'hooks', 'useRename.js'), 'utf8'), /useWorkbench\(\)/);
+  assert.match(fs.readFileSync(path.join(RENDERER, 'workbench', 'components', 'topbar', 'PresetBar.jsx'), 'utf8'), /useRename\(\)/);
+  assert.match(fs.readFileSync(path.join(RENDERER, 'workbench', 'hooks', 'useSetlistBrowse.js'), 'utf8'), /useWorkbench\(\)/);
+  assert.match(fs.readFileSync(path.join(RENDERER, 'workbench', 'components', 'topbar', 'PresetDropdown.jsx'), 'utf8'), /useSetlistBrowse\(\)/);
+  assert.ok(!engine.includes('MutationObserver'));
+  assert.ok(!engine.includes('document.querySelector(\'body > .modal'));
 });
 
 test('classic page scripts and window globals are gone', () => {
@@ -246,7 +201,7 @@ test('classic page scripts and window globals are gone', () => {
   const vite = fs.readFileSync(path.join(ROOT, 'vite.config.mjs'), 'utf8');
   assert.ok(!vite.includes('CLASSIC_SCRIPTS'));
   assert.ok(!vite.includes('classicScripts'));
-  for (const name of ['workbench/runtime.js']) {
+  for (const name of ['workbench/engine.js']) {
     const source = fs.readFileSync(path.join(RENDERER, name), 'utf8');
     assert.ok(!source.includes('Object.defineProperties(window'), name);
     assert.ok(!source.includes('window.workbenchReceive'), name);

@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useReducer, useRef } from 'react';
 import { useHostBridge } from '../shared/host/useHostBridge.js';
+import { startWorkbenchEngine } from './engine.js';
 
 const WorkbenchContext = createContext(null);
 
@@ -10,7 +11,7 @@ const initial = {
     pendingPick: null, drawer: null, view: null, rail: null, picturePicker: null,
     snapshots: null, snapshotRename: null, viewHeader: null, presetBar: null, presetRename: null,
     presetList: null, presetListOpen: false, appMenu: null, transport: null, presetGrid: null,
-    presetDrawer: null, stage: null},
+    presetDrawer: null, stage: null, tool: null, mini: null, leave: null},
 };
 
 function reducer(state, action) {
@@ -62,7 +63,7 @@ export function WorkbenchProvider({children}) {
   const [state, dispatch] = useReducer(reducer, initial);
   const onServerMessage = useCallback(message => dispatch({type: 'server-message', message}), []);
   const confirmSeq = useRef(0), confirmResolvers = useRef(new Map());
-  const actions = useRef({});
+  const actions = useRef({}).current;
   const confirm = useCallback((message, okLabel, withInput) => new Promise(resolve => {
     const id = ++confirmSeq.current;
     confirmResolvers.current.set(id, resolve);
@@ -77,6 +78,14 @@ export function WorkbenchProvider({children}) {
     dispatch({type: 'confirm', confirm: null});
     if (resolve) resolve(answer);
   }, []);
+  const engineStarted = useRef(false);
+  useEffect(() => {
+    if (engineStarted.current) return;
+    engineStarted.current = true;
+    startWorkbenchEngine(bridge, onServerMessage, dispatch, confirm, actions);
+  }, [bridge, onServerMessage, dispatch, confirm, actions]);
+  const overlayOpen = !!(state.ui.confirm || state.ui.leave || state.ui.picturePicker || state.ui.sticky);
+  useEffect(() => { actions.setOverlayOpen?.(overlayOpen); }, [overlayOpen, actions]);
   useEffect(() => {
     if (!state.ui.toast) return undefined;
     const timer = setTimeout(() => dispatch({type: 'clear-toast'}), 6000);

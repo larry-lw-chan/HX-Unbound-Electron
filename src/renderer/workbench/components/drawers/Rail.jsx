@@ -15,8 +15,8 @@ function RailButton({item, onSelect}) {
 export default function Rail() {
   const {ui, actions} = useWorkbench();
   const data = ui.rail || {ariaLabel: 'Library', hidden: true, items: [], tools: [], toolboxImplicit: true};
-  const select = name => actions.current && actions.current.setView
-    ? actions.current.setView('rail', name)
+  const select = name => actions && actions.setView
+    ? actions.setView('rail', name)
     : undefined;
   const renderItem = (item, index) => item.sep
     ? <div key={'sep' + index} className="sep" />

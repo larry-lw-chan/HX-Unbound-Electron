@@ -6,7 +6,7 @@ const SEARCH = '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strok
 export default function PresetGridView(props = {}) {
   const context = useOptionalWorkbench();
   const grid = props.grid || (context && context.ui.presetGrid);
-  const act = props.actions || (context && context.actions.current) || {};
+  const act = props.actions || (context && context.actions) || {};
   if (!grid) return <div className="waiting">Reading the presets…</div>;
   return (
     <div className="pv">

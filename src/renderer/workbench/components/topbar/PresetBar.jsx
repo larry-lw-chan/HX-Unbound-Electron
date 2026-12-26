@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { workbenchNameTyped } from '../../logic/index.js';
 import { useWorkbench } from '../../WorkbenchContext.jsx';
+import { useRename } from '../../hooks/useRename.js';
 
 export default function PresetBar() {
   const {ui, actions} = useWorkbench();
@@ -17,9 +18,10 @@ export default function PresetBar() {
       inputRef.current.select();
     });
   }, [rename && rename.preset]); // eslint-disable-line react-hooks/exhaustive-deps
-  const act = actions.current || {};
-  const cancel = () => act.cancelPresetRename && act.cancelPresetRename();
-  const finish = () => act.finishPresetRename && act.finishPresetRename(value);
+  const act = actions || {};
+  const renameFlow = useRename();
+  const cancel = () => renameFlow.cancelPreset();
+  const finish = () => renameFlow.finishPreset(value);
   const bar = data || {hasPreset: false, listed: false, number: '', name: 'Waiting for HX Edit', setlist: '\u00a0'};
 
   return (
@@ -32,7 +34,7 @@ export default function PresetBar() {
         title={bar.listed && !ui.presetListOpen ? 'Choose a preset' : ''} disabled={!bar.listed}
         aria-expanded={!!ui.presetListOpen}
         onClick={() => { if (!rename) act.togglePresetList && act.togglePresetList(); }}
-        onDoubleClick={() => { if (!rename) act.beginPresetRename && act.beginPresetRename(); }}>
+        onDoubleClick={() => { if (!rename) renameFlow.beginPreset(); }}>
         <small id="setlist">{bar.setlist || '\u00a0'}</small>
         <strong>
           <b className="num" id="presetNum">{bar.number}</b>
@@ -59,7 +61,7 @@ export default function PresetBar() {
       </button>
       <button className="pencil" id="presetRename" title="Rename the preset (F2, or double-click its name)" aria-label="Rename the preset"
         disabled={!bar.hasPreset || !!rename}
-        onClick={() => !rename && act.beginPresetRename && act.beginPresetRename()}>
+        onClick={() => !rename && renameFlow.beginPreset()}>
         <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"><path d="M10.5 2.5l3 3-8 8H2.5v-3z" /><path d="M9 4l3 3" /></svg>
       </button>
       <button className="step" id="presetNext" title="Next preset" aria-label="Next preset"

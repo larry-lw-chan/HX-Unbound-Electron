@@ -12,8 +12,14 @@ Player-facing docs live in `docs/`: start at `docs/README.md`; the manuals are `
 the retired HX Edit-injection scripts or describe unwired backend tools as available.
 The Floor is optional to work here: the in-memory demo and the test suite run without any hardware.
 
-## Layout
+# Code Readability & Structure Standards
+- Keep functions under 35 lines; extract helper functions with clear verb-noun names.
+- Use guard clauses and early returns; never nest conditionals deeper than 2 levels.
+- Prefer flat, procedural modules over deep inheritance or premature abstractions.
+- Write self-documenting code: remove comments that describe *what* the code does; only comment *why* a non-obvious decision was made.
+- Always run the project's linter/formatter after editing files and resolve all complexity warnings before finishing.
 
+## Layout
 | Path | What it is |
 |---|---|
 | repository root | the Electron app, split by process: `src/main/`, `src/preload/`, `src/renderer/` and `src/shared/`, plus `resources/` (app icons), `test/` (node tests), `vite.config.mjs`, `package.json` and `package-lock.json`. Its npm packages install into `node_modules/`; the Python backend, docs and build tooling sit beside it. |
@@ -23,7 +29,7 @@ The Floor is optional to work here: the in-memory demo and the test suite run wi
 | `resources/` | the app icons (`icon.png`, `icon.ico`; macOS generates `icon.icns` from `icon.png`); electron-builder uses this as its build-resources folder |
 | `scripts/` | root build/setup tooling: `setup-dependencies.mjs` (one-command dependency setup), `bundle-backend.py`, `build-macos.sh`, `build-windows.py`, `after-pack.js`. |
 | `package.json`, `electron-builder.config.cjs` | root npm scripts, Electron dependencies and electron-builder build settings. The Vite `build` script and the Electron `start`/`devtools`/`test` scripts live here: `start` builds the renderer before launching. The packaged app carries `build/renderer` as `Resources/renderer`. |
-| `src/renderer/` | the React 19 renderer source: `workbench.html`/`focus_view.html` name their page in `body[data-page]` and mount the shared `app.jsx`; `workbench/WorkbenchPage.jsx` and `focus/FocusPage.jsx` use reducer contexts (`FocusContext.jsx`, `WorkbenchContext.jsx`) and the component folders under `workbench/` and `focus/`. Shared host, formatting/control and banner components live under `shared/`; Focus is fully React-driven, while the Workbench's remaining DOM regions are started by `useWorkbenchRuntime` from `workbench/runtime.js`. Pure Workbench layout rules live in grouped ES modules under `workbench/logic/`. Art packs wording, view models and legacy builders live untouched under `floor_packs/` and are composed by Python for the library page's inline script; React uses `shared/components/FloorPacks/` wrappers. CSS lives in separate `*.css` files. `images/`, `real_names.csv` and `library_card.html` stay source assets Python reads through `ui_assets.UI` (the app passes its unpacked renderer path in `HX_EDIT_UNBOUND_RENDERER`). Vite builds the pages to `build/renderer/`. Pages load `/api/boot.js` and the module entry only; there are no classic helper scripts. Old HX Edit-injected views (`tone_card.html`, `tone_side.html`, `focus_view.js`, `nam_view.js`, `tone_view.js`, `target_binding.js`, …) stay in `src/renderer/legacy/`; the app does not load them and Electron packaging excludes that folder. |
+| `src/renderer/` | the React 19 renderer source: `workbench.html`/`focus_view.html` name their page in `body[data-page]` and mount the shared `app.jsx`; `workbench/WorkbenchPage.jsx` and `focus/FocusPage.jsx` use reducer contexts (`FocusContext.jsx`, `WorkbenchContext.jsx`) and the component folders under `workbench/` and `focus/`. Shared host, formatting/control and banner components live under `shared/`; Focus and the Workbench are fully React-driven. `workbench/WorkbenchContext.jsx` starts the Workbench engine (`workbench/engine.js`), which publishes view models into the context; components render and command those models directly. Pure Workbench layout rules live in grouped ES modules under `workbench/logic/`. Art packs wording, view models and legacy builders live untouched under `floor_packs/` and are composed by Python for the library page's inline script; React uses `shared/components/FloorPacks/` wrappers. CSS lives in separate `*.css` files. `images/`, `real_names.csv` and `library_card.html` stay source assets Python reads through `ui_assets.UI` (the app passes its unpacked renderer path in `HX_EDIT_UNBOUND_RENDERER`). Vite builds the pages to `build/renderer/`. Pages load `/api/boot.js` and the module entry only; there are no classic helper scripts. Old HX Edit-injected views (`tone_card.html`, `tone_side.html`, `focus_view.js`, `nam_view.js`, `tone_view.js`, `target_binding.js`, …) stay in `src/renderer/legacy/`; the app does not load them and Electron packaging excludes that folder. |
 | `lib/legacy/src/` | the Python backend only: every `.py`/`.pyw` module (`workbench_demo.py` is the CLI and compatibility re-exports; `session_base.py` holds the state/request plumbing shared by `demo_session.DemoSession` and `floor_live.LiveSession`, `http_server.py` the HTTP API and HX Edit/art asset server; `floor_*.py`, `nam_*.py`, …). It does not serve the renderer's HTML, scripts or styles. |
 | `lib/legacy/tests/` | the one pytest suite (545 tests collected; 522 pass, 23 skip on this Mac, plus 50 subtests) + node probes (`*_probe.cjs`), so Node must be on PATH (pytest is configured in the root `pyproject.toml`). `conftest.py` isolates every run from the player's data. |
 | `lib/legacy/requirements-dev.txt`, `lib/legacy/requirements-train.txt` | the dev packages (`msgpack`, `numpy`, `sounddevice`, `soundfile`, `pytest`, `pillow`, `pyusb`, `libusb-package`) and the NAM training tools. |
@@ -161,7 +167,7 @@ files use NUL-terminated keys: `helix_catalog.load(..., clean_strings=True)` str
 
 - **Most tests are source-text guards.** `lib/legacy/tests/test_workbench*.py`, `test_workbench_demo.py`,
   `test_target_binding.py`, `test_clear_protection.py` and friends assert exact snippets inside `workbench.html`,
-  `workbench/runtime.js`, the Focus/Workbench contexts/components, legacy files and the Python modules. Editing those
+  `workbench/engine.js`, the Focus/Workbench contexts/components, legacy files and the Python modules. Editing those
   files means updating the matching assertions in the same change. They are the specification of the page/CLI wiring,
   so read them before rewriting a block they cover.
 - **Tests never touch the player's data.** `lib/legacy/tests/conftest.py` points `LOCALAPPDATA` at a temp dir and clears

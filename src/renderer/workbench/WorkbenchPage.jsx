@@ -11,12 +11,11 @@ import StickyNote from '../shared/components/StickyNote.jsx';
 import WorkbenchConfirm from './components/WorkbenchConfirm.jsx';
 import KnobDefs from './components/KnobDefs.jsx';
 import WorkbenchPicturePicker from './components/WorkbenchPicturePicker.jsx';
+import WorkbenchLeaveDialog from './components/WorkbenchLeaveDialog.jsx';
 import { WorkbenchProvider, useWorkbench } from './WorkbenchContext.jsx';
-import { useWorkbenchRuntime } from './hooks/useWorkbenchRuntime.js';
 
 function WorkbenchShell() {
-  const {bridge, onServerMessage, dispatch, ui, confirm, actions} = useWorkbench();
-  useWorkbenchRuntime(bridge, onServerMessage, dispatch, confirm, actions);
+  const {ui, dispatch} = useWorkbench();
   useEffect(() => {
     const prevent = event => event.preventDefault();
     addEventListener('dragstart', prevent);
@@ -28,6 +27,7 @@ function WorkbenchShell() {
       <WorkbenchConfirm />
       <KnobDefs />
       <WorkbenchPicturePicker />
+      <WorkbenchLeaveDialog />
       <StageScene />
       <WorkbenchHeader />
       <WorkbenchSide />

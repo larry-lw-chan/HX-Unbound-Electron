@@ -14,7 +14,7 @@ function MenuItem({item, onClick}) {
 export default function AppMenu() {
   const {ui, actions} = useWorkbench();
   const menu = ui.appMenu;
-  const act = actions.current || {};
+  const act = actions || {};
   if (!menu) return <div className="drop menu" id="menu" hidden />;
   return (
     <div className="drop menu lay4" id="menu">

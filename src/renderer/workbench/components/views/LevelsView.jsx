@@ -34,7 +34,7 @@ function OffsetStepper({row, act}) {
 export default function LevelsView({data, actions} = {}) {
   const context = useOptionalWorkbench();
   const model = data || (context && context.ui.levelsView);
-  const act = actions || (context && context.actions.current) || {};
+  const act = actions || (context && context.actions) || {};
   const [custom, setCustom] = useState(model ? String(model.custom ?? '') : '');
   const [from, setFrom] = useState(model ? String(model.rangeFrom ?? '') : '');
   const [to, setTo] = useState(model ? String(model.rangeTo ?? '') : '');
@@ -42,13 +42,15 @@ export default function LevelsView({data, actions} = {}) {
   useEffect(() => { if (model) setFrom(String(model.rangeFrom ?? '')); }, [model && model.rangeFrom]);
   useEffect(() => { if (model) setTo(String(model.rangeTo ?? '')); }, [model && model.rangeTo]);
   if (!model) return null;
-  if (model.waiting) return <div className={'lvl' + (model.full ? '' : ' half')}><div className="waiting">{model.waiting}</div></div>;
+  const half = !model.full;
+  if (model.waiting) return <div className={'lvl' + (half ? ' half' : '')}><div className="waiting">{model.waiting}</div></div>;
   const currentScope = model.scope;
   const scopeOptions = [{value: 'current', label: 'This preset'}, {value: 'range', label: 'A range'}];
   const snapshotOptions = [{value: 'all', label: 'All in use'}, {value: '4', label: '1 to 4'}, {value: '1', label: '1 only'}];
   const metricOptions = [{value: 'lufs', label: 'LUFS · how loud it sounds'}, {value: 'peak', label: 'Peak'}];
   return (
-    <div className="lvl">
+    <div className={'lvl' + (half ? ' half' : '')}>
+      {!half ? (
       <aside className="ls">
         <div className="sg">
           <h5>Presets to scan</h5>
@@ -104,6 +106,7 @@ export default function LevelsView({data, actions} = {}) {
         </div>
         <span className="note2">Silent while it measures: the Floor plays to USB only. Nothing changes until you Apply, and Apply only moves each output block’s Level. Cancel, or closing Levels, puts the presets back.</span>
       </aside>
+      ) : null}
       <div className="lm">
         <div className="lmhead">
           <button className={'btn' + (model.groups.length ? '' : ' pri')} disabled={model.scanDisabled} title={model.scanTitle}
@@ -111,6 +114,22 @@ export default function LevelsView({data, actions} = {}) {
           {model.cancelVisible ? (
             <button className="btn" title="Stop after the current snapshot; the presets are put back as they were"
               onClick={() => act.levelCancel && act.levelCancel()}>Cancel</button>
+          ) : null}
+          {half ? (
+            <>
+              <span className="note2">Bring to</span>
+              <select className="lvpick" disabled={model.running} value={model.targetValue}
+                onChange={event => act.levelPref && act.levelPref('target', event.target.value)}>
+                {model.targetOptions.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}
+              </select>
+              <input className="numbox" placeholder="−14" disabled={model.running} hidden={!model.customVisible}
+                value={custom} onChange={event => setCustom(event.target.value)}
+                onBlur={() => act.levelCustom && act.levelCustom(custom)}
+                onKeyDown={event => { if (event.key === 'Enter') event.currentTarget.blur(); }} />
+              <Seg options={metricOptions} value={model.metric} disabled={model.running}
+                title="LUFS: how loud it sounds (recommended). Peak: its highest point, which jumps around more."
+                onChange={value => act.levelPref && act.levelPref('metric', value)} />
+            </>
           ) : null}
           <span className="lvprog">
             <span className={model.progress.hint ? 'note2' : ''}>{model.progress.text}</span>
@@ -128,7 +147,7 @@ export default function LevelsView({data, actions} = {}) {
           </div>
           <span style={{textAlign: 'right'}}>Measured</span>
           <span>Change → output Level</span>
-          <span>Offset</span>
+          {!half ? <span>Offset</span> : null}
         </div>
         <div className="rows2">
           {model.groups.map(group => (
@@ -140,10 +159,10 @@ export default function LevelsView({data, actions} = {}) {
                 </div>
                 <span />
                 <em>{group.snapshotCount} snapshot{group.snapshotCount === 1 ? '' : 's'}</em>
-                <span>{group.canSkip ? (
+                {!half ? <span>{group.canSkip ? (
                   <button className="linkish" disabled={model.running}
                     onClick={() => act.levelSkip && act.levelSkip(group.number)}>{group.skipLabel}</button>
-                ) : null}</span>
+                ) : null}</span> : null}
               </div>
               {group.rows.map(row => (
                 <div key={row.key} className={'lrow ' + row.kind + (row.off ? ' off' : '')}>
@@ -157,7 +176,7 @@ export default function LevelsView({data, actions} = {}) {
                   </div>
                   <span className="m num">{row.measured}</span>
                   <span className="ch num" title={row.changeTitle || undefined}>{row.changeText}{row.changeSmall ? <small>{row.changeSmall}</small> : null}</span>
-                  <span><OffsetStepper row={row} act={act} /></span>
+                  {!half ? <span><OffsetStepper row={row} act={act} /></span> : null}
                 </div>
               ))}
               {group.notScanned ? <span className="note2">{group.notScanned}</span> : null}

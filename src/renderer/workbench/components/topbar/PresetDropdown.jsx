@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { useWorkbench } from '../../WorkbenchContext.jsx';
+import { useSetlistBrowse } from '../../hooks/useSetlistBrowse.js';
 
 function Row({row, onChoose}) {
   return (
@@ -16,7 +17,8 @@ export default function PresetDropdown() {
   const data = ui.presetList;
   const open = ui.presetListOpen && data;
   const listRef = useRef(null);
-  const act = actions.current || {};
+  const act = actions || {};
+  const browser = useSetlistBrowse();
 
   // Center the loaded preset when the list opens, without scrolling the page behind it.
   useEffect(() => {
@@ -47,7 +49,7 @@ export default function PresetDropdown() {
               <button key={item.index} className={item.shown ? 'here' : ''}
                 title={item.loaded ? 'The loaded preset is in this setlist'
                   : 'Show ' + item.name + '’s presets (nothing is loaded)'}
-                onClick={() => act.lookAtSetlist && act.lookAtSetlist(item.index)}>
+                onClick={() => browser.look(item.index)}>
                 <span>{item.name}</span>
                 {item.loaded ? <i className="dot" /> : <em>{item.count}</em>}
               </button>
@@ -59,7 +61,7 @@ export default function PresetDropdown() {
             {data.readState === 'ok' ? rowList : (
               <div className="wait">
                 {data.wait && data.wait.failed
-                  ? <>HX Edit did not give {data.shownName}’s presets. <button onClick={() => act.retrySetlist && act.retrySetlist(data.shownIndex)}>Try again</button></>
+                  ? <>HX Edit did not give {data.shownName}’s presets. <button onClick={() => browser.retry(data.shownIndex)}>Try again</button></>
                   : <>Reading {data.shownName} from the Floor…</>}
               </div>
             )}

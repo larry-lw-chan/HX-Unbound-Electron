@@ -13,10 +13,12 @@ script-based macOS/Windows launchers; those are retired and their old manuals ar
   Focus View now has a `useReducer` `FocusContext` and context-driven header, stage, deck, Floor preview, picker,
   Look and chain-strip components; `focus-controller.js` is gone.
 - Workbench has a reducer-backed `WorkbenchContext`, a React page shell and the target feature component/hook
-  folders. Host messages flow through `onServerMessage`; the remaining DOM-region adapter is loaded from
-  `workbench/runtime.js` by `useWorkbenchRuntime`. The Workbench's pure layout modules and all six
-  `floor_packs/` view-model modules remain framework-free, and `library_card.html` keeps using the inline
-  concatenation path. React `ArtPacksView` and `FloorChip` render the same models in both pages.
+  folders. The engine in `workbench/engine.js` is started by the provider, and all full views, drawers, the chain
+  board, inspector, picker, half views, mini-chain, tool card, TONE3000 tray and dialogs are React components fed by
+  context models. The transitional `workbench/runtime.js`, `useWorkbenchRuntime`, the actions-current bridge and every
+  dedicated React root are gone. The Workbench's pure layout modules and all six `floor_packs/` view-model modules
+  remain framework-free, and `library_card.html` keeps using the inline concatenation path. React `ArtPacksView` and
+  `FloorChip` render the same models in both pages.
 - The preload contracts (`#save`, `#tuner`, `window.hxWebview`, `window.__HX_BOOT__`) are unchanged, and the Node
   and Python guard suites were updated in lockstep with the removed sources.
 - Workbench CSS is split into feature sheets under `workbench/styles/`; `workbench.css` is an ordered `@import` sheet so

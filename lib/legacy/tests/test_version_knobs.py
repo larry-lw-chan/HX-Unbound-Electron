@@ -125,9 +125,10 @@ class SlotCountTests(unittest.TestCase):
         self.assertEqual(found[1], {'captures': 0, 'irs': 0, 'used': 0})
 
     def test_the_captures_meter_and_the_tray_count_that_way(self):
-        page = (UI / 'workbench' / 'runtime.js').read_text(encoding='utf-8')
-        self.assertIn('const slotCount = workbenchSlotCount(state.captures, state.irs, state.otherCaptures);', page)
-        self.assertIn("const caps = slotCount.captures + (state.slot128 ? 1 : 0), irs = slotCount.irs,", page)
+        page = (UI / 'workbench' / 'engine.js').read_text(encoding='utf-8')
+        library = (UI / 'workbench' / 'components' / 'views' / 'LibraryView.jsx').read_text(encoding='utf-8')
+        self.assertIn('const slotCount = workbenchSlotCount(state.captures, state.irs, state.otherCaptures);', library)
+        self.assertIn('captures: slotCount.captures + (state.slot128 ? 1 : 0), irs: slotCount.irs,', library)
         self.assertIn('const floorUsed = () => workbenchSlotCount(state.captures, state.irs, state.otherCaptures).used;', page)
         self.assertNotIn('(state.captures || []).length + (state.otherCaptures || []).length', page)
 

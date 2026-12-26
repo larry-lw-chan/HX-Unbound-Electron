@@ -24,13 +24,15 @@ def test_gui_pages_scripts_and_pictures_live_in_the_renderer():
         assert not (UI / name).exists(), name
     assert not (UI / 'focus' / 'focus-controller.js').exists()
     assert not (UI / 'workbench' / 'workbench-controller.js').exists()
+    assert not (UI / 'workbench' / 'runtime.js').exists()
+    assert not (UI / 'workbench' / 'hooks' / 'useWorkbenchRuntime.js').exists()
     for name in ('FocusContext.jsx', 'FocusPage.jsx', 'hooks/useFocusLook.js', 'hooks/useGearCutout.js',
                  'components/FocusChainStrip.jsx', 'components/FocusStage.jsx', 'components/FocusDeck.jsx',
                  'components/FocusFloorPreview.jsx', 'components/FocusPicker.jsx', 'components/FocusLookPanel.jsx'):
         assert (UI / 'focus' / name).is_file(), name
-    for name in ('WorkbenchContext.jsx', 'WorkbenchPage.jsx', 'runtime.js',
+    for name in ('WorkbenchContext.jsx', 'WorkbenchPage.jsx', 'engine.js',
                  'hooks/useChainDrag.js', 'hooks/useSaveFlow.js', 'hooks/useRename.js',
-                 'hooks/useSetlistBrowse.js', 'hooks/useWorkbenchRuntime.js',
+                 'hooks/useSetlistBrowse.js',
                  'components/topbar/WorkbenchHeader.jsx', 'components/topbar/PresetDropdown.jsx',
                  'components/topbar/SnapshotBar.jsx', 'components/topbar/AppMenu.jsx',
                  'components/chain/WorkbenchBoard.jsx', 'components/chain/DspPath.jsx',

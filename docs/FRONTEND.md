@@ -92,11 +92,11 @@ the unit changes.
   `focus/components/` are prop/context driven, with `useGearCutout` for the transparent image cutout and
   `useFocusLook` for the pure look helpers.
 * `src/renderer/workbench/WorkbenchContext.jsx` separates the host's server snapshot from page UI state in a
-  reducer and supplies `dispatch`, the bridge `ask`, and the message callback. `WorkbenchPage` mounts the page
-  components and `useWorkbenchRuntime` starts the remaining DOM-region adapter (`workbench/runtime.js`) after the
-  shell is mounted. The pure layout rules stay grouped in `workbench/logic/`; the feature folders under
-  `components/{topbar,chain,inspector,picker,drawers,views}` and the hooks in `workbench/hooks/` are the React
-  surface for the continuing Workbench slice migration.
+  reducer and supplies `dispatch`, the bridge `ask`, and the message callback. The Workbench engine (`workbench/engine.js`)
+  is started once by the provider and publishes its view models into that context; `WorkbenchPage` mounts only React
+  components. The pure layout rules stay grouped in `workbench/logic/`; the feature folders under
+  `components/{topbar,chain,inspector,picker,drawers,views}` and the hooks in `workbench/hooks/` render and command
+  those models. There is no DOM builder or dedicated React root left in the Workbench path.
 * `src/renderer/floor_packs/` remains framework-free. Its wording, table cells, connection sheet, view models and
   legacy DOM builders are untouched so `lib/legacy/src/nam_library.py` still concatenates them into
   `library_card.html`'s inline script. The React app renders `ArtPacksView` and `FloorChip` from the pure

@@ -53,7 +53,7 @@ class LivePageTests(unittest.TestCase):
 
     def test_the_page_loads_its_static_helpers_and_boot_config(self):
         page = (UI / "workbench.html").read_text(encoding="utf-8")
-        controller = (UI / "workbench" / "runtime.js").read_text(encoding="utf-8")
+        controller = (UI / "workbench" / "engine.js").read_text(encoding="utf-8")
         self.assertIn('<script src="/api/boot.js"></script>', page)
         self.assertNotIn('<script src="demo-helpers.js"></script>', page)
         self.assertNotIn('<script src="live-banner.js"></script>', page)
@@ -63,10 +63,10 @@ class LivePageTests(unittest.TestCase):
         self.assertIn("HostBridgeProvider", app)
         self.assertIn("modeWord('Find captures and send them to the Floor', 'Offline sample tones; no audio')", controller)
         self.assertIn("const OLD_PAGES = new Set();", controller)
-        self.assertIn("function drawTone()", controller)
+        self.assertIn("function publishTone()", controller)
         tone_view = (UI / "workbench" / "components" / "views" / "Tone3000View.jsx").read_text(encoding="utf-8")
         self.assertIn("send('tone', {do: 'choose'})", tone_view)
-        self.assertIn("import Tone3000View", controller)
+        self.assertIn("import Tone3000View", (UI / "workbench" / "components" / "WorkbenchView.jsx").read_text(encoding="utf-8"))
         self.assertIn("const host = window.hxWebview;", controller)
         self.assertNotIn("window.chrome", page + controller)
         focus = (UI / "focus_view.html").read_text(encoding="utf-8")
