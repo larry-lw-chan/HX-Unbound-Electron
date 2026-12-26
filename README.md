@@ -48,8 +48,8 @@ page in the system browser. HX Edit 3.82 is still needed as the source of Line 6
   refused. A paired cab starts from its default settings, and parameter values the catalog cannot name stay at the
   unit's defaults; the import notice reports both limits. The live preset's snapshot values, endpoints and
   assignments are kept, so old snapshot and controller recordings can still affect the new blocks; review them
-  before saving. This uses the bundled `hxconv` helper and hx-catalog. `.hls` and `.hlb` containers remain
-  offline-demo commands.
+  before saving. This uses the built-in Python converter and HX Edit's `.models` / `HX_ModelCatalog.json`
+  metadata. `.hls` and `.hlb` containers remain offline-demo commands.
 - **Floor look and Art packs** — look choices persist on this PC and Save for the Floor writes `floor-send.json`.
   Art-pack downloads and Send/Apply use the bundled HX Unbound Floor tools (the `lib/hx-unbound-floor`
   submodule) and the firmware's developer file; when either is missing the page reports exactly what is missing.
@@ -102,7 +102,7 @@ npm install
 This installs both halves:
 
 - the Electron app's npm dependencies into `node_modules/`;
-- the backend's development dependencies from `backend/requirements-dev.txt` into the project `.venv/`.
+- the backend's development dependencies from `lib/legacy/requirements-dev.txt` into the project `.venv/`.
 
 The root `postinstall` runs [`scripts/setup-dependencies.mjs`](scripts/setup-dependencies.mjs) and creates `.venv`
 with the available `python3`/`python`. To rerun it explicitly:
@@ -127,7 +127,7 @@ development artefacts and are not committed.
 npm start
 ```
 
-The app uses the backend sources in `backend/src`. The renderer is React 19: its source is in `src/renderer/`
+The app uses the backend sources in `lib/legacy/src`. The renderer is React 19: its source is in `src/renderer/`
 and Vite builds it into `build/renderer/`; `npm start` and the desktop build scripts build it first. Electron
 serves that built renderer on its `hxapp://app/` protocol and forwards its API calls to the Python backend. It looks
 for a Python with `msgpack` and `Pillow`, preferring the project `.venv` created by `npm install`.
@@ -162,9 +162,8 @@ On Windows the interpreter is `.venv\Scripts\python.exe`.
 ## Build the desktop app with npm
 
 Both build commands bundle the Python backend, its dependencies and a standalone Python runtime. The result does not
-need Python or Node.js on the player's machine. Building the native `.hlx` converter needs Rust/cargo on the build
-machine (`bundle-backend.py` runs `scripts/build-hxconv.py`); a checkout can run that script once to put `hxconv`
-under `backend/bin/`.
+need Python or Node.js on the player's machine. The `.hlx` converter is pure Python in the backend, so building
+does not need Rust or cargo.
 
 ### macOS
 
@@ -217,7 +216,7 @@ See [docs/FRONTEND.md](docs/FRONTEND.md) for checkout layout, build details and 
 | Path | What it contains |
 |---|---|
 | [`src/`](src/), [`resources/`](resources/), [`test/`](test/) | The Electron app: main process, preload/bridge, menus, app protocol and API proxy, the React 19 renderer sources, app icons and Node tests. The Vite config is [`vite.config.mjs`](vite.config.mjs) |
-| [`backend/`](backend/) | The Python backend: catalog, demo and live sessions, USB/editor protocol, HTTP API, NAM tools and the pytest suite |
+| [`lib/legacy/`](lib/legacy/) | The Python backend: catalog, demo and live sessions, USB/editor protocol, HTTP API, NAM tools and the pytest suite |
 | [`scripts/`](scripts/) | Root setup and build tooling: `setup-dependencies.mjs`, `bundle-backend.py`, macOS/Windows packagers, `after-pack.js` |
 | [`package.json`](package.json), [`electron-builder.config.cjs`](electron-builder.config.cjs) | Root npm commands, build metadata and electron-builder settings |
 | [`docs/`](docs/) | Player guides, manuals (HTML/PDF), live-Floor docs, change history, product notes and an archive of older screenshots |

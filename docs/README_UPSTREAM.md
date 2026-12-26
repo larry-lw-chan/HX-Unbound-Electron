@@ -32,7 +32,7 @@ project.
 - `lib/nam/helix-lt-nam-fit/` is a runtime clone made by the optional training-tool download. It is gitignored
   and is not part of a built app unless fetched.
 - `src/renderer/images/` contains the model pictures, capture icon set and focus backgrounds the app uses.
-  `backend/art/` is an optional larger art pack added to a bundle with `--with-art`.
+  `lib/legacy/art/` is an optional larger art pack added to a bundle with `--with-art`.
 - Firmware is never bundled.
 
 ## Helix models and identifiers

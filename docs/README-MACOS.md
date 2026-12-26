@@ -49,8 +49,8 @@ its `Contents`, or its `Resources`/`res` folder). The answer is remembered in th
 - After a confirmed live **Save**, the preset name in the top bar can be changed; the stored name is written back
   and read again. The top-bar Save shortcut exports the live preset as preset JSON, and a JSON exported live can be
   imported back. Demo-format preset JSON also imports live for the model kinds the session can place. **File → Export
-  Helix File…** writes an HX Edit `.hlx` preset and **Open Helix File (.hlx)…** applies its chain as edits with the bundled
-  `hxconv` helper; `.hls`/`.hlb` containers remain a demo command. The Presets view can look at another setlist's
+  Helix File…** writes an HX Edit `.hlx` preset and **Open Helix File (.hlx)…** applies its chain as edits with the built-in
+  Python converter; `.hls`/`.hlb` containers remain a demo command. The Presets view can look at another setlist's
   names and load a preset there.
 - **Floor look → Save for the Floor** keeps your look choices and writes `floor-send.json`. **Art packs** downloads
   and Send/Apply use the bundled HX Unbound Floor tools (the `lib/hx-unbound-floor` submodule; set
@@ -80,9 +80,6 @@ bash scripts/build-macos.sh # bundle the backend/runtime and build the .dmg
 `dist/HX-Edit-Unbound-<version>-mac-<arch>.dmg`; the `.app` remains under `dist/mac-<arch>/`.
 `--skip-runtime` and `--with-art` are passed through to the backend bundler. Without a bundled runtime the app uses a
 project `.venv` or a Python on `PATH` that has `msgpack` and `Pillow`.
-
-The native `.hlx` converter is built from `tools/hxconv` by `bundle-backend.py` and needs Rust/cargo on the build
-machine. In a checkout, `python scripts/build-hxconv.py` builds it into `backend/bin/` without making a bundle.
 
 Developer-only environment variables:
 

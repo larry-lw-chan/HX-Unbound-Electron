@@ -1,0 +1,21 @@
+"""The checkout's requirements carry the same live-USB packages as the bundled runtime."""
+from pathlib import Path
+import importlib.util
+
+
+REPO = Path(__file__).resolve().parents[3]
+
+
+def test_dev_requirements_include_the_live_usb_packages():
+    spec = importlib.util.spec_from_file_location('bundle_backend_requirements_test',
+                                                  REPO / 'scripts' / 'bundle-backend.py')
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    requirements = [line.partition('#')[0].strip()
+                    for line in (REPO / 'lib' / 'legacy' / 'requirements-dev.txt').read_text(encoding='utf-8').splitlines()]
+
+    pyusb = next(package for package in module.RUNTIME_PACKAGES if package.lower().startswith('pyusb'))
+    libusb = next(package for package in module.RUNTIME_PACKAGES if package.lower().startswith('libusb-package'))
+    assert pyusb in requirements
+    assert libusb in requirements
+    assert libusb in module.WINDOWS_RUNTIME_PACKAGES

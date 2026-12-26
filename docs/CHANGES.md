@@ -3,6 +3,23 @@
 This changelog describes the behaviour of the Electron desktop app in this repository. Earlier releases were
 script-based macOS/Windows launchers; those are retired and their old manuals are no longer shipped.
 
+## Pure-Python HLX converter
+
+- Replaced the optional Rust `hxconv` helper with pure-Python modules `hlx_convert.py` and `hlx_models.py` under
+  `lib/legacy/src/`. `.hlx` export and edit-plan import keep the same live-session behaviour and app API.
+- Removed `tools/hxconv` and `scripts/build-hxconv.py`, and removed hxconv staging from `bundle-backend.py`. Building
+  needs no Rust/cargo toolchain; the converter reads HX Edit's `.models`, `HX_ModelCatalog.json` and `Helix.sym`
+  directly.
+
+## Python backend under lib/legacy
+
+- Moved the Python backend from `backend/` to `lib/legacy/`: the modules are `lib/legacy/src/`, the pytest suite is
+  `lib/legacy/tests/`, and its requirements live beside them. The bundler reads `lib/legacy/src`; the generated bundle
+  remains `build/backend/` and is still packaged as `Resources/backend/`.
+- Updated the checkout path lookups for the renderer, NAM converter and Floor tools, the Python test and Node probe
+  roots, the root setup script, `pyproject.toml`, `.gitignore`, and the documentation. Resolution keeps both the
+  checkout layout and the existing bundled layout working.
+
 ## Root-level converter and Floor-tool library
 
 - Moved `backend/lib/` to root `lib/`: the bundled NAM converter files are `lib/nam/` and the HX Unbound Floor tools

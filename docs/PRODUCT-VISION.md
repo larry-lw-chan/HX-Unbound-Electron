@@ -38,7 +38,7 @@ of HX Edit and all injection/native-platform code are retired. HX Edit 3.82 supp
 | Levels | Recorded-guitar or NAM-input scan through USB audio, per-snapshot output-level trims, Apply and Undo |
 | Optimization and A/B | Pedal/Light 16/Light 14 jobs after an optional training-tools download; loudness-matched Hear on the PC |
 | TONE3000 | Choose-tone page in the system browser; the first compatible A2 model is added to the library |
-| Preset name and files | Stored-preset rename after Save; live preset-JSON export/re-import, demo-format live import and `.hlx` export/import via hxconv; `.hls`/`.hlb` containers stay demo-only |
+| Preset name and files | Stored-preset rename after Save; live preset-JSON export/re-import, demo-format live import and `.hlx` export/import via the built-in Python converter; `.hls`/`.hlb` containers stay demo-only |
 | Floor look and Art packs | Persistent look settings and `floor-send.json`; Art packs/actions use the bundled HX Unbound Floor tools submodule, firmware developer file and send window |
 | Focus view | A second page for the selected block; same session, selection and undo as the Workbench; Editor returns |
 | Tuner | Microphone or a PC-visible Helix USB audio input; note/cents display |

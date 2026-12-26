@@ -30,7 +30,7 @@ function bundledBackend(root = repoRoot()) {
  * `src/renderer`; the Electron app passes its unpacked location to Python. art/ sits beside it for the
  * optional picture pack; the 9 converter files live in root lib/nam/ and the HX Unbound Floor tools in
  * lib/hx-unbound-floor/. In a
- * checkout that is backend/ — the sources themselves,
+ * checkout that is lib/legacy/ — the sources themselves,
  * never the copy inside build/backend (its runtime is used when bundled, but its src/ is a build-time copy
  * and would go stale as soon as the sources change); to run the bundled layout on purpose, point
  * HX_EDIT_UNBOUND_BACKEND at it. In the packaged app it is Contents/Resources/backend.
@@ -38,7 +38,7 @@ function bundledBackend(root = repoRoot()) {
 function backendRoot({ packaged = false, resourcesPath = process.resourcesPath, root = repoRoot(), env = process.env } = {}) {
   if (env.HX_EDIT_UNBOUND_BACKEND) return path.resolve(env.HX_EDIT_UNBOUND_BACKEND);
   if (packaged) return path.join(resourcesPath, 'backend');
-  return path.join(root, 'backend');
+  return path.join(root, 'lib', 'legacy');
 }
 
 function backendSrcDir(options) {
@@ -104,7 +104,7 @@ function pythonCandidates({ packaged = false, resourcesPath = process.resourcesP
       add(path.join(runtime, 'bin', 'python3'), 'bundled runtime');
     }
   }
-  const environments = [root, path.join(root, 'backend'), path.join(home, 'Applications', 'HX Edit Unbound'),
+  const environments = [root, path.join(root, 'lib', 'legacy'), path.join(home, 'Applications', 'HX Edit Unbound'),
     path.join(home, 'Applications', APP_DATA_FOLDER)];
   if (!windows) environments.push(path.join(home, 'Library', 'Application Support', APP_DATA_FOLDER));
   for (const folder of environments) {

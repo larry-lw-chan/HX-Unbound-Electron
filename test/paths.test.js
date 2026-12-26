@@ -18,9 +18,9 @@ function makeResources(folder) {
   return folder;
 }
 
-test('backendRoot is backend/ in a checkout and Resources/backend in the packaged app', () => {
+test('backendRoot is lib/legacy/ in a checkout and Resources/backend in the packaged app', () => {
   const root = tempDir();
-  assert.equal(paths.backendRoot({ packaged: false, root, env: {} }), path.join(root, 'backend'));
+  assert.equal(paths.backendRoot({ packaged: false, root, env: {} }), path.join(root, 'lib', 'legacy'));
   assert.equal(
     paths.backendRoot({ packaged: true, resourcesPath: '/Applications/HX Edit Unbound.app/Contents/Resources', root, env: {} }),
     '/Applications/HX Edit Unbound.app/Contents/Resources/backend',
@@ -46,14 +46,14 @@ test('rendererPageRoot is the Vite build in a checkout and Resources/renderer wh
   );
 });
 
-test('a checkout runs the backend/ sources even when a build bundle exists, unless HX_EDIT_UNBOUND_BACKEND says otherwise', () => {
+test('a checkout runs the lib/legacy/ sources even when a build bundle exists, unless HX_EDIT_UNBOUND_BACKEND says otherwise', () => {
   const root = tempDir();
   const src = path.join(root, 'build', 'backend', 'src');
   fs.mkdirSync(src, { recursive: true });
   fs.writeFileSync(path.join(src, 'workbench_demo.py'), '');
   assert.equal(paths.bundledBackend(root), path.join(root, 'build', 'backend'));
-  assert.equal(paths.backendRoot({ packaged: false, root, env: {} }), path.join(root, 'backend'));
-  assert.equal(paths.backendScript({ packaged: false, root, env: {} }), path.join(root, 'backend', 'src', 'workbench_demo.py'));
+  assert.equal(paths.backendRoot({ packaged: false, root, env: {} }), path.join(root, 'lib', 'legacy'));
+  assert.equal(paths.backendScript({ packaged: false, root, env: {} }), path.join(root, 'lib', 'legacy', 'src', 'workbench_demo.py'));
   const explicit = { HX_EDIT_UNBOUND_BACKEND: path.join(root, 'build', 'backend') };
   assert.equal(paths.backendRoot({ packaged: false, root, env: explicit }), path.join(root, 'build', 'backend'));
 });
@@ -96,7 +96,7 @@ test('pythonCandidates prefers a bundled runtime, then environments, then PATH',
   });
   assert.equal(candidates[0].command, path.resolve('/opt/python3'));
   assert.equal(candidates[1].command, path.join(root, 'build', 'backend', 'runtime', 'bin', 'python3.13'));
-  assert.ok(candidates.some(item => item.command === path.join(root, 'backend', '.venv', 'bin', 'python3')));
+  assert.ok(candidates.some(item => item.command === path.join(root, 'lib', 'legacy', '.venv', 'bin', 'python3')));
   assert.ok(candidates.some(item => item.command === 'python3' && item.label === 'python3 on PATH'));
 });
 

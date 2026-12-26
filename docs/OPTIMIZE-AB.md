@@ -25,12 +25,12 @@ PC. The offline demo does not run these jobs.
 
 | Piece | Path |
 |---|---|
-| Optimizer and light trainer | `backend/src/nam_optimize.py`, `nam_light.py` |
-| A/B render and player | `backend/src/nam_ab.py`, `nam_ab_render.py` |
-| Training-tool download | `backend/src/nam_tools.py` + `backend/requirements-train.txt` |
-| Live job/status wiring | `backend/src/library_backend.py` |
-| Versions in the library | `backend/src/nam_library.py` |
-| Version slots on the Floor | `backend/src/live_slots.py` |
+| Optimizer and light trainer | `lib/legacy/src/nam_optimize.py`, `nam_light.py` |
+| A/B render and player | `lib/legacy/src/nam_ab.py`, `nam_ab_render.py` |
+| Training-tool download | `lib/legacy/src/nam_tools.py` + `lib/legacy/requirements-train.txt` |
+| Live job/status wiring | `lib/legacy/src/library_backend.py` |
+| Versions in the library | `lib/legacy/src/nam_library.py` |
+| Version slots on the Floor | `lib/legacy/src/live_slots.py` |
 
 The training tools live in `<HX Edit NAM>/train-venv` and the helper checkout beside the converter. The app mounts
 those under `~/Library/Application Support/HX Edit NAM/` on macOS and `%LOCALAPPDATA%\HX Edit NAM\` on Windows.

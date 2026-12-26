@@ -1,11 +1,11 @@
 # HX Edit Unbound — desktop app (Electron)
 
 The desktop app: the Workbench editor in its own window, its own menus and file dialogs, and the Python backend beside
-it (`../backend`; one backend for Windows and macOS). The packaged app carries a Python runtime, so a player needs
+it (`../lib/legacy`; one backend for Windows and macOS). The packaged app carries a Python runtime, so a player needs
 nothing but the app and Line 6 HX Edit 3.82's catalog files. The same Electron app runs on both platforms.
 
 The app starts its backend with `--live`. With HX Edit closed and a Helix Floor on USB, the Workbench shows the unit's
-preset and writes edits to its edit buffer (`../backend/src/floor_live.py`, over `floor_usb.py` and `helix_blob.py`).
+preset and writes edits to its edit buffer (`../lib/legacy/src/floor_live.py`, over `floor_usb.py` and `helix_blob.py`).
 With HX Edit running (it holds the same USB interface) or no unit answering, the backend keeps the offline demo
 session and the page's banner says why.
 
@@ -23,11 +23,11 @@ The Electron app currently has two useful sessions and they do not offer the sam
 | Levels | Yes, when the unit and USB audio are present; scan, Apply and Undo | No |
 | Optimization / version training and A/B Hear | Yes, after the training-tools download | No |
 | TONE3000 selection | Site's choose-tone page in the system browser, then download to the library | Same; the result is mirrored into the demo library |
-| `.hlx`/`.hls`/`.hlb` and preset JSON import/export | Preset JSON export/re-import (live export carries its edit-buffer blob), demo-format JSON import for placeable models, and `.hlx` export/import via the bundled `hxconv` helper (the import uses a verified edit plan; paired-cab settings and unnamed trailing values stay at defaults); `.hls`/`.hlb` remain offline-demo only | Yes, in memory/conservative |
+| `.hlx`/`.hls`/`.hlb` and preset JSON import/export | Preset JSON export/re-import (live export carries its edit-buffer blob), demo-format JSON import for placeable models, and `.hlx` export/import via the built-in Python converter (the import uses a verified edit plan; paired-cab settings and unnamed trailing values stay at defaults); `.hls`/`.hlb` remain offline-demo only | Yes, in memory/conservative |
 | Setlists | Names browsed without loading; another setlist's preset can be loaded | Demo has one list |
 | Floor look / Art packs | Look settings persist and Save writes `floor-send.json`; downloads and Send/Apply use the bundled HX Unbound Floor tools submodule and report missing requirements | No |
 
-The live tools live in `../backend/src/library_backend.py`, `live_slots.py`, `live_assign.py`, `live_levels.py` and
+The live tools live in `../lib/legacy/src/library_backend.py`, `live_slots.py`, `live_assign.py`, `live_levels.py` and
 `live_floor.py`.
 Long jobs run on worker threads and queue messages through `SessionBase.push()`; the page polls `{name: "poll"}`
 every 500 ms. See [../docs/FLOOR-WORKFLOW.md](../docs/FLOOR-WORKFLOW.md) and the
@@ -60,8 +60,8 @@ channel handlers in `ipc/`, process services in `services/`, and `workers/` rese
 | Paths and runtimes | `src/main/services/paths.js` | Finds the backend, the Python runtime and HX Edit 3.82's `res` folder (checkout and packaged) |
 | TONE3000 key | `src/main/services/live.js` | The saved TONE3000 Publishable Key file |
 | Desktop log | `src/main/services/desktop-log.js` | Writes `logs/desktop.log`, then mirrors to the terminal only as a best-effort extra |
-| Live Workbench over USB | `../backend/src/floor_live.py` | The Helix's own preset in the editor (HX Edit must be closed) |
-| React renderer | `src/renderer/` | React 19 component trees in `workbench/` and `focus/`, their controllers and CSS files, source HTML entries and `images/`; Vite builds the first two to `build/renderer/`. Python reads pictures/metadata through `../backend/src/ui_assets.py` |
+| Live Workbench over USB | `../lib/legacy/src/floor_live.py` | The Helix's own preset in the editor (HX Edit must be closed) |
+| React renderer | `src/renderer/` | React 19 component trees in `workbench/` and `focus/`, their controllers and CSS files, source HTML entries and `images/`; Vite builds the first two to `build/renderer/`. Python reads pictures/metadata through `../lib/legacy/src/ui_assets.py` |
 | Menus | `src/main/menu.js` | File (library files, preset JSON, Helix .hlx export, Reload From Helix Floor), Edit, Workbench (Tuner, TONE3000 key, demo preset), View, Window, Help |
 | TONE3000 key window | `src/renderer/key.html`, `src/preload/key-preload.js` | Save or remove the Publishable Key; a saved key is never shown again |
 | App resources | `resources/` | `icon.png` and `icon.ico`; electron-builder uses this as its build-resources folder and macOS generates `icon.icns` from the PNG |
@@ -105,7 +105,7 @@ not source. In a packaged app it is copied as `Resources/renderer`; Python still
 build/backend/
   runtime/           python-build-standalone 3.13.7 (installed with uv) + msgpack, Pillow, pyusb,
                      libusb-package; bin/python3.13 on macOS, python.exe on Windows
-  src/               backend/src: the Python modules only (workbench_demo.py, floor_live.py, …)
+  src/               lib/legacy/src: the Python modules only (workbench_demo.py, floor_live.py, …)
   lib/nam/           the 9 bundled NAM converter files; workbench_demo.py looks in lib/nam beside src/
   lib/hx-unbound-floor/  the HX Unbound Floor tools submodule (helix-floor runtime, LICENSE, NOTICE)
   art/               optional picture pack (--with-art)
@@ -123,7 +123,7 @@ npm start
 
 In a checkout the app uses:
 
-* the backend sources in `../backend` — the live Python files, always (`backend/src`). The copy inside
+* the backend sources in `../lib/legacy` — the live Python files, always (`lib/legacy/src`). The copy inside
   `build/backend` is only for the packaged app; set `HX_EDIT_UNBOUND_BACKEND="$PWD/build/backend"`
   to run that bundled layout on purpose.
 * the built renderer in `build/renderer/` — `npm start` runs `npm run build` first; Electron serves it at
@@ -148,7 +148,7 @@ HX_EDIT_UNBOUND_PYTHON=/path/to/python3 npm start
 |---|---|
 | `HX_EDIT_UNBOUND_PYTHON` | The Python to run the backend with (tried first) |
 | `HX_EDIT_UNBOUND_RESOURCES` | HX Edit 3.82's `res` folder (wins over the saved choice) |
-| `HX_EDIT_UNBOUND_BACKEND` | The backend folder to use (instead of `backend/` in a checkout, or the packaged `backend/`) |
+| `HX_EDIT_UNBOUND_BACKEND` | The backend folder to use (instead of `lib/legacy/` in a checkout, or the packaged `backend/`) |
 | `HX_EDIT_UNBOUND_DEVTOOLS=1` | View → Developer Tools and Reload in a packaged build |
 
 ## Tests

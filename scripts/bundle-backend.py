@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Bundle the Workbench backend and its own Python runtime into build/backend.
 
-The desktop app runs the same Python backend the macOS scripts run (backend/src: workbench_demo.py, focus_view.py, ...)
+The desktop app runs the same Python backend the macOS scripts run (lib/legacy/src: workbench_demo.py, focus_view.py, ...)
 with a Python runtime of its own, so the packaged app is self-contained: no system Python, no pip, no browser.
 
 Layout (src/main/services/paths.js and src/main/services/backend.js read the same paths under Contents/Resources/backend):
@@ -9,11 +9,11 @@ Layout (src/main/services/paths.js and src/main/services/backend.js read the sam
     build/backend/
       runtime/                 python-build-standalone (installed with uv): bin/python3.13 on macOS, python.exe on
                                Windows, and its lib/ or Lib/
-      src/                     backend/src: the Python modules
+      src/                     lib/legacy/src: the Python modules
       lib/nam/                 the 9 NAM converter files (nam2ir.py, its helpers and recips_table.json): the backend
                                looks in root lib/nam in a checkout and in lib/nam beside src/ in the bundle
       lib/hx-unbound-floor/    the HX Unbound Floor tool checkout (the helix-floor runtime, its LICENSE and NOTICE)
-      art/                     the optional picture pack (backend/art), with --with-art
+      art/                     the optional picture pack (lib/legacy/art), with --with-art
       manifest.json            what this bundle holds
 
 The renderer (src/renderer) is packaged by Electron in the app asar, not with this Python bundle. Python
@@ -37,7 +37,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 REPO = HERE.parent
-BACKEND = REPO / "backend"
+BACKEND = REPO / "lib" / "legacy"
 LIB = REPO / "lib"
 BUNDLE_OUTPUT = REPO / "build" / "backend"
 
@@ -90,7 +90,7 @@ def clean(output: Path) -> None:
 def copy_app(output: Path) -> Path:
     source = BACKEND / "src"
     if not (source / "workbench_demo.py").is_file():
-        raise SystemExit(f"backend/src was not found under {REPO}.")
+        raise SystemExit(f"lib/legacy/src was not found under {REPO}.")
     target = output / "src"
     shutil.copytree(source, target, ignore=IGNORE)
     say(f"app: {target}")
@@ -127,22 +127,6 @@ def copy_floor_tools(output: Path) -> str:
     say(f"Floor tools: {target}")
     return "lib/hx-unbound-floor"
 
-
-def copy_hxconv(output: Path) -> bool:
-    """Build the optional HX Edit .hlx converter beside the backend (cargo is needed on the build machine)."""
-    if not shutil.which("cargo"):
-        warn("cargo was not found: the native .hlx converter is not included")
-        return False
-    run(sys.executable, str(REPO / "scripts" / "build-hxconv.py"))
-    source = BACKEND / "bin" / ("hxconv.exe" if sys.platform == "win32" else "hxconv")
-    if not source.is_file():
-        warn("hxconv was built but the binary was not found; the native .hlx converter is not included")
-        return False
-    target = output / "bin" / source.name
-    target.parent.mkdir(parents=True, exist_ok=True)
-    shutil.copy2(source, target)
-    say(f"hxconv: {target}")
-    return True
 
 def install_runtime(output: Path, arch: str) -> Path:
     uv = shutil.which("uv")
@@ -228,7 +212,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--arch", choices=("arm64", "x64"), default=default_arch(), help="architecture of the app")
     parser.add_argument("--skip-runtime", action="store_true",
                         help="do not bundle a Python runtime (the app then uses a Python already present)")
-    parser.add_argument("--with-art", action="store_true", help="also copy the optional picture pack (backend/art)")
+    parser.add_argument("--with-art", action="store_true", help="also copy the optional picture pack (lib/legacy/art)")
     args = parser.parse_args(argv)
 
     output = args.output.resolve()
@@ -237,7 +221,6 @@ def main(argv: list[str] | None = None) -> int:
     copy_app(output)
     converter = copy_converter(output)
     floor_tools = copy_floor_tools(output)
-    hxconv = copy_hxconv(output)
     runtime = None if args.skip_runtime else install_runtime(output, args.arch)
     art = copy_art(output) if args.with_art else False
     manifest = {
@@ -249,7 +232,6 @@ def main(argv: list[str] | None = None) -> int:
         "python": PYTHON_VERSION if runtime else None,
         "converter": converter,
         "floorTools": floor_tools,
-        "hxconv": hxconv,
         "art": art,
     }
     (output / "manifest.json").write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")

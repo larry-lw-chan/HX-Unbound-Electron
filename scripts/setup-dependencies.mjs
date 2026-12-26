@@ -14,7 +14,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const REQUIREMENTS = path.join(ROOT, 'backend', 'requirements-dev.txt');
+const REQUIREMENTS = path.join(ROOT, 'lib', 'legacy', 'requirements-dev.txt');
 const VENV = path.join(ROOT, '.venv');
 const USAGE = 'Usage: node scripts/setup-dependencies.mjs [--frontend-only | --backend-only]';
 

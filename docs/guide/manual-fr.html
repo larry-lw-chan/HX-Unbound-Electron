@@ -508,7 +508,7 @@ bash scripts/build-macos.sh          # sous macOS
 python scripts/build-windows.py      # sous Windows x64</pre>
 <p>La compilation embarque le runtime Python et le backend, puis electron-builder écrit l'installeur. Pousser un tag
 <code>v*</code> lance les workflows macOS et Windows et publie le <code>.dmg</code> et le <code>.exe</code> dans la GitHub
-Release. La suite Python est configurée pour <code>backend/tests</code> ; le frontend utilise <code>node --test</code>.
+Release. La suite Python est configurée pour <code>lib/legacy/tests</code> ; le frontend utilise <code>node --test</code>.
 Sur ce dépôt, les suites annoncent 522 réussites / 23 ignorés (Python) et 66 réussites (frontend) sur le Mac de
 développement.</p>
 

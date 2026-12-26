@@ -47,7 +47,7 @@ def main(argv: list[str] | None = None) -> int:
         print("The Windows build is x64 only (the Windows app runs on 64-bit Windows).", file=sys.stderr)
         return 1
 
-    # 1. The backend bundle: backend/src, the converter, platform/windows and the app's own Windows Python runtime
+    # 1. The backend bundle: lib/legacy/src, the converter, platform/windows and the app's own Windows Python runtime
     #    (msgpack, Pillow, pyusb and libusb-package for the live Workbench over USB).
     run(sys.executable, str(HERE / "bundle-backend.py"), "--arch", "x64", *args)
 

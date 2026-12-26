@@ -9,7 +9,7 @@ L'application installée contient deux parties distinctes :
 
 - **Electron** : la fenêtre, les menus, les dialogues de fichiers et le protocole `hxapp://app/` qui sert
   `src/renderer/` ;
-- **le backend Python** : les sources de `backend/src/`, les neuf fichiers convertisseurs de `lib/nam/`, les
+- **le backend Python** : les sources de `lib/legacy/src/`, les neuf fichiers convertisseurs de `lib/nam/`, les
   outils HX Unbound Floor de `lib/hx-unbound-floor/` (sous-module git) et, dans un paquet normal, un interpréteur
   Python autonome.
 
@@ -19,7 +19,7 @@ L'application installée contient deux parties distinctes :
 build/backend/
   runtime/       Python 3.13.7 (python-build-standalone, installé par uv)
                 msgpack, Pillow, pyusb, numpy, sounddevice, soundfile, libusb-package
-  src/           les modules Python de backend/src
+  src/           les modules Python de lib/legacy/src
   lib/nam/       nam2ir.py, hx_ctl.py, hx_dfu_reboot.py, nam_lite.py, nam_pack.py,
                  sasm.py, ssim.py, recips_table.json, LICENSE
   lib/hx-unbound-floor/  le sous-module HX Unbound Floor (helix-floor, LICENSE, NOTICE)

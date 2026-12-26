@@ -1,7 +1,7 @@
 'use strict';
 
 // HX Edit Unbound's desktop app (Electron): one window showing the Workbench, the app's own menus and dialogs for the
-// library's files. The Python backend (backend/src/workbench_demo.py) is a child process of this one: it
+// library's files. The Python backend (lib/legacy/src/workbench_demo.py) is a child process of this one: it
 // serves the API and HX Edit/art assets on 127.0.0.1 and stops when this app does; Electron serves the renderer.
 
 const fs = require('node:fs');
