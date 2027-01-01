@@ -1,7 +1,7 @@
 // Runtime-validated auxiliary worker requests: favourites, Command Center, Global EQ, preset fingerprints
 // and capture-number operations. The payload carries intent only; the worker decides the device steps.
 
-export const AUX_FAMILIES = ["favourite", "command-center", "geq", "preset-fingerprints", "amp-number"] as const;
+const AUX_FAMILIES = ["favourite", "command-center", "geq", "preset-fingerprints", "amp-number"] as const;
 
 export type AuxFamily = (typeof AUX_FAMILIES)[number];
 

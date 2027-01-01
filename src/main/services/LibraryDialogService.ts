@@ -28,6 +28,7 @@ import type {
   OpenDialogOptions,
   SaveDialogOptions,
 } from "./LibraryDialogTypes";
+import { chooseRoute } from "./LibraryChooseRouting";
 import { LibraryTransport } from "./LibraryDialogTransport";
 
 export type {
@@ -64,18 +65,16 @@ export class LibraryDialogService implements ILibraryDialogService {
   /** Implements the `choose` operation. */
   async choose(choice: LibraryChoice): Promise<ServerMessage[]> {
     if (!choice || typeof choice !== "object") return notice("Invalid file request.");
-    switch (choice.kind) {
-      case "nam":
-        return this.importNam();
-      case "namFolder":
-        return this.importNamFolder();
-      case "picture":
-        return this.importPicture(choice.id);
-      case "export":
-        return this.exportCapture(String(choice.id ?? ""));
-      default:
-        return notice("File dialogs are not available in this view.");
-    }
+    const route = chooseRoute(String(choice.kind ?? ""));
+    if (route === "nam") return this.importNam();
+    if (route === "namFolder") return this.importNamFolder();
+    if (route === "picture") return this.importPicture(choice.id);
+    if (route === "export") return this.exportCapture(String(choice.id ?? ""));
+    if (route === "exportPreset") return this.exportPreset();
+    if (route === "exportHls") return this.exportHls();
+    if (route === "openNative") return this.openNative();
+    if (route === "unavailable") return notice("That file dialog is not available yet.");
+    return notice("File dialogs are not available in this view.");
   }
 
   /** Imports the dropped. */

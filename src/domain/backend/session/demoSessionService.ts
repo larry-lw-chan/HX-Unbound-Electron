@@ -2,6 +2,7 @@
 
 import type { ServerMessage } from "../../../shared/protocol/messages";
 import { isRecord } from "../catalog/catalogRecord";
+import { liveParityAction } from "../live/liveParityDispatch";
 import { clone, isWholeNumber, stemOf, suffixOf } from "./bytes";
 import {
   addAction,
@@ -102,6 +103,8 @@ export class DemoSessionService extends SessionBase {
     if (name === "floor") return this.floorAction(value);
     if (name === "tone") return this.toneAction(value);
     if (name === "poll") return this.pollMessages();
+    const parity = liveParityAction(this, name, value);
+    if (parity) return parity;
     if (!EDITABLE_ACTIONS.has(name)) return this.unavailableAction(name);
     return this.editableAction(name, value);
   }

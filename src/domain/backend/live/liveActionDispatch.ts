@@ -13,6 +13,12 @@ import { portAction } from "./livePortActions";
 import { historyStep, presetAction, saveAction, setlistAction } from "./livePresetActions";
 import { endpointAction, moveSplitAction, routeAction, splitTypeAction } from "./liveRoutingActions";
 import { snapValueAction, snapshotAction, tempoAction } from "./liveSnapshotActions";
+import { defaultsAction } from "./liveDefaultActions";
+import { blockClipAction } from "./liveClipActions";
+import { busClipAction } from "./liveBusClipActions";
+import { severalAction } from "./liveSelectionActions";
+import { snapshotClipAction } from "./liveSnapshotClipActions";
+import { liveParityAction } from "./liveParityDispatch";
 import type { LiveHost } from "./liveTypes";
 
 export interface LiveActionHost extends LiveHost {
@@ -30,7 +36,13 @@ export function liveAction(
     routingGroup(host, name, value) ??
     snapshotGroup(host, name, value) ??
     presetGroup(host, name, value) ??
-    portAction(host, name, value)
+    portAction(host, name, value) ??
+    (name === "edit"
+      ? (snapshotClipAction(host, value) ?? busClipAction(host, value) ?? blockClipAction(host, value))
+      : undefined) ??
+    (name === "defaults" ? defaultsAction(host, value) : undefined) ??
+    (name === "several" ? severalAction(host, value) : undefined) ??
+    liveParityAction(host, name, value)
   );
 }
 

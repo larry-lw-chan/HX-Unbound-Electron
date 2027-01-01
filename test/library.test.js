@@ -344,6 +344,33 @@ test("an unknown choose kind is answered with a notice", async () => {
   assert.equal(dialog.calls.length, 0);
 });
 
+test("the parity choose kinds use the preset, setlist and bundle dialogs", async () => {
+  const folder = tempDir();
+  const jsonTarget = path.join(folder, "preset.json");
+  const setlist = path.join(folder, "Set List.hls");
+  fs.writeFileSync(setlist, "helix-bytes");
+  const dialog = fakeDialog({
+    save: [{ canceled: false, filePath: jsonTarget }],
+    open: [{ canceled: false, filePaths: [setlist] }],
+  });
+  const { calls, fetchImpl } = fakeFetch([
+    ["/api/preset.json", binaryReply(Buffer.from('{"blocks":[]}'), { filename: "hx-edit-unbound-demo.json" })],
+    ["/api/native/import", jsonReply([{ type: "state" }])],
+  ]);
+  const library = createLibrary({ dialog, nativeImage: {}, baseUrl: "http://127.0.0.1:9999/", fetchImpl });
+
+  await library.choose({ kind: "exportPreset" });
+  assert.equal(fs.readFileSync(jsonTarget, "utf8"), '{"blocks":[]}');
+  const bundle = await library.choose({ kind: "importBundle" });
+  assert.equal(bundle[0].type, "state");
+  assert.equal(calls[1].url, "http://127.0.0.1:9999/api/native/import?name=Set%20List.hls");
+  assert.deepEqual(dialog.calls[1].options.filters[0].extensions, ["hlx", "hls", "hlb"]);
+
+  const backed = await library.choose({ kind: "backup" });
+  assert.equal(backed[0].type, "notice");
+  assert.equal(dialog.calls.length, 2);
+});
+
 test("a failed library request reports the server status instead of parsing its body", async () => {
   const folder = tempDir();
   const capture = path.join(folder, "Brit Gold.nam");

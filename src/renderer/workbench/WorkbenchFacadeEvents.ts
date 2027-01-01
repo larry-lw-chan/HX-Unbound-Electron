@@ -8,6 +8,7 @@ import type { LayoutViewService } from "./services/LayoutViewService";
 import type { PresetNavigationService } from "./services/PresetNavigationService";
 import type { ServerSnapshot } from "./services/ServerSnapshotStore";
 import type { WorkbenchStoreApi } from "./store/types";
+import { blockClipboardCommand } from "./services/BlockClipboardKeys";
 
 export interface WorkbenchEventDeps {
   host: WorkbenchApi | undefined;
@@ -54,6 +55,24 @@ function bindPointerDismiss(deps: WorkbenchEventDeps): void {
     if (presetService.presetListOpen && !target?.closest("#presetList, #presetButton")) presetService.closePresets();
     if (layoutService.isMenuOpen && !target?.closest("#menu, #menuButton")) layoutService.closeMenu();
   });
+}
+
+/** Handles the block clipboard keys; the selected chain block is the copy source or the paste spot. */
+function handleClipboardKey(e: KeyboardEvent, deps: WorkbenchEventDeps): boolean {
+  const target = e.target as Element | null;
+  if (!deps.server.visible || target?.closest("input, textarea, select")) return false;
+  const command = blockClipboardCommand(e);
+  if (!command) return false;
+  e.preventDefault();
+  if (command === "clearAll") {
+    deps.ask("edit", { what: "clearAll" });
+    return true;
+  }
+  const block = deps.blockFacts.current();
+  if (!block || !deps.blockFacts.isChain(block)) return true;
+  const at = { dsp: block.dsp, lane: block.path ?? 0, place: block.position ?? 0 };
+  deps.ask("edit", { what: command, at });
+  return true;
 }
 
 /** Handles the remove key. */
@@ -137,6 +156,7 @@ export function bindWorkbenchEvents(deps: WorkbenchEventDeps): void {
   bindMenuActions(deps);
   bindPointerDismiss(deps);
   addEventListener("keydown", (e: KeyboardEvent) => {
+    if (handleClipboardKey(e, deps)) return;
     if (handleRemoveKey(e, deps)) return;
     if (handleRenameKey(e, deps)) return;
     if (handleEnterKey(e, deps)) return;

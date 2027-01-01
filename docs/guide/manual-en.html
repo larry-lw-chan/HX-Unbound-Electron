@@ -340,6 +340,15 @@
         one edit and can be undone.
       </p>
 
+      <h3>Clipboard, multi-select and model defaults</h3>
+      <p>
+        The live session accepts the standalone editor's editing actions: copy, cut, paste, paste before and after a
+        block, clear all blocks, select several blocks and bypass or remove them, reset a block to its model defaults
+        and save/use/forget your own per-model defaults, and copy a snapshot onto another snapshot. Each action is one
+        undoable edit-buffer step and is not saved until you save the preset. The picker and inspector controls for
+        these actions are still being wired; until then the Workbench uses only its existing block controls.
+      </p>
+
       <h3>Routing</h3>
       <p>
         Each path can have two lanes with a split and a mixer. The chain's input/output and split/mixer controls change
@@ -394,6 +403,17 @@
         preset's JSON. To save the preset to the Floor, open the <strong>Presets</strong> view, use its own
         <strong>Save</strong> control there and confirm. The <strong>Save, then load</strong> action in the preset list
         uses the same confirmed save. The demo always refuses Save.
+      </p>
+
+      <h3>Stored presets: Save As, copy, insert, move and rename</h3>
+      <p>
+        In the Presets drawer, <strong>Save As…</strong> stores the loaded preset in a chosen setlist, place and name.
+        Right-click a preset row for <strong>Copy</strong>, <strong>Paste here</strong>,
+        <strong>Insert before/after</strong>, <strong>Move before/after</strong> and <strong>Rename…</strong>;
+        <strong>Rename setlist…</strong> renames the setlist shown in the drawer. A replace asks for confirmation first
+        and keeps the replaced content as a file. These stored-place actions are part of the standalone-parity work and
+        are not yet connected to the Floor: until that connection is enabled the page answers that the action is not
+        available in this session.
       </p>
 
       <h3>Reload from the Floor</h3>

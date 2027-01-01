@@ -235,16 +235,32 @@ and restarts the app under a virtual display.
 The design record is `specs/001-standalone-feature-parity/` (spec, plan, tasks, contracts, data model).
 
 - **Shared**: `src/shared/types/floor*.ts` and `src/shared/protocol/` carry the parity DTOs, action names and the
-  `job`/`places`/`favourites`/`commandCenter`/`geq`/`updates`/`liveLook`/`toneView` messages.
+  `job`/`places`/`favourites`/`commandCenter`/`geq`/`updates`/`liveLook`/`toneView` messages. `LibraryChoice` also
+  names the parity file-dialog kinds (backup, extract/restore, Helix files and favourites).
 - **Domain**: `firmware/workerPlaceProtocol.ts` and `workerAuxProtocol.ts` are the runtime-validated request schemas;
   `floorplaces/` holds the backup plan/identity, restore plan/journal, outcome helpers and the restorable-settings
-  classification; `floorfiles/` holds the tone reuse wrapper and the `.hxb` container codec.
+  classification, stored-place DTO guards/builders, the insert/move order planner, the copy clipboard and the
+  ask tickets; `floorfiles/` holds the tone
+  reuse wrapper, the `.hxb` AF6L container codec and the backup-content mapping (standard IDXH/GLOB/MNLS/L6Setlist
+  blocks plus the app's IR, favourite and `hxu_*` meta blocks). The live
+  session validates `places`/`backup`/`files` through `live/liveParityDispatch.ts` before they reach its parity port;
+  the demo session mirrors that routing.
 - **Main**: `services/floor/FloorJobService`, `FloorJobJournal`, `FloorWriteGuard`, `ReplacedContentStore`,
   `FloorPresetIndex`, `FloorIrIndex`, `FloorPlaceProtocol` (with `UsbPlaceDevice` over the editor librarian channel),
-  `BackupJob`, `RestoreJob`, `ExtractBackupService` and the sender-checked `FloorJobIpcController`. Place operations
-  are implemented; the auxiliary worker operations still return an explicit "not wired yet" refusal.
+  `BackupJob`, `RestoreJob`, `ExtractBackupService`, `BackupFileStore`, `ParityBackupService` and the sender-checked
+  `FloorJobIpcController`. `PresetPlaceService` and `PlaceParityPort` cover the stored-place Save As, copy/paste, insert/move,
+  rename and ticket actions over an injected place port; `PresetPlaceOrdering` runs the order plan through the write
+  guard with rollback. The auxiliary worker operations still return an explicit "not wired yet"
+  refusal, and no parity port is injected into Application yet. `UserDefaultsStore` keeps the player's per-model
+  parameter defaults in the app data folder (merged into `.hxb` backup meta by the codec); the live session's
+  `liveDefaultActions` reset a block to its model defaults and save/use/forget those per-model defaults through a
+  `LiveDefaultsPort`; `liveClipActions` copy/cut/paste chain blocks and clear all blocks, and
+  `liveSnapshotClipActions` copy/paste snapshots through the `edit` action family; `liveBusClipActions` copy an
+  input/output/split/mixer body onto the same kind of bus; `liveSelectionActions` selects
+  several blocks and bypasses/removes them through the `several` family.
 - **Renderer**: `BackupService`/`JobService`, `BackupJobs`, `RestoreDialog`, the `job`/`places` fields of
   `ServerSnapshot`, and the backup File-menu entries.
 
-The foundation is not wired end-to-end yet: `.hxb` part-content mapping and the host-side backup action remain
-open, so users cannot yet create a real whole-Floor backup.
+The foundation is not wired end-to-end yet: the host-side backup action (reading the Floor, writing and verifying the
+`.hxb`, and starting the restore dialog from the menu) remains open, so users cannot yet create a real whole-Floor
+backup.

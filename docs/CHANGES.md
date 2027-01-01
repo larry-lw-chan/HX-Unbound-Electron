@@ -5,15 +5,28 @@ script-based macOS/Windows launchers; those are retired and their old manuals ar
 
 ## Standalone parity: whole-Floor backup and restore foundation (in progress)
 
+- Editing moved beyond the four old block families: placement is catalog-family driven; the live session now has
+  block copy/cut/paste/paste-before/after, clear all, multi-block select/bypass/remove, block reset and per-model user
+  defaults (save/use/forget), and snapshot copy/paste — each one undoable edit-buffer step. The Workbench controls for
+  these new actions are not all wired yet.
+
 - Added the foundation for the standalone editor's whole-Floor backup/restore parity: shared parity DTOs and
   job/places messages, runtime-validated worker request schemas, a fingerprinted stored-place protocol
   (read → compare → write → read-back), a single-slot job service with a durable restore journal, preset/IR
-  caches, backup assembly and content identity, the `.hxb` container codec, the backup extract service, the
+  caches, backup assembly and content identity, the `.hxb` container and backup-content codec (setlists, presets,
+  IRs, settings, favourites, user defaults, damaged meta and identity), the backup extract service, the
   restorable-settings classification, the restore planner/journal, and backup/restore job executors plus their
   UI pieces (File-menu entries, job banner, restore preview dialog).
-- This is not yet a usable feature: auxiliary worker operations and the `.hxb` part-content mapping are not
-  wired, and the menu/dialog are not connected to a host backup action. The full task list and design are in
-  `specs/001-standalone-feature-parity/`.
+- The live and demo sessions validate and route the `places`/`backup`/`files` actions through a parity port, and the
+  library dialog service accepts the parity file-dialog kinds (using the existing Helix-file dialogs where they
+  apply). The host-side backup service encodes/writes/reads back `.hxb` files, extracts without overwriting, and
+  runs journaled restore/resume over an injected Floor port; the simulated-Floor integration tests cover backup,
+  extract, interrupted-restore resume and damaged-place handling. The renderer gained a stored-place actions
+  service, the Save As dialog, a preset-list context menu (copy, paste, insert, move, rename), setlist rename and
+  the places ask/notice banner.
+- This is not yet a usable feature: no host parity port is wired, auxiliary worker operations are not wired, and
+  the menu/dialog are not connected to a host backup action that reads, writes and verifies the `.hxb`. The full
+  task list and design are in `specs/001-standalone-feature-parity/`.
 
 ## Linux runtime, English-only docs and README updates
 

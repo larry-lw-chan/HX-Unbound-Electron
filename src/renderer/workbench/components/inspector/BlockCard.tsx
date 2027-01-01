@@ -139,6 +139,31 @@ export default function BlockCard({ view, actions, ask, pickerModel = null }: Bl
               </button>
             </>
           ) : null}
+          {view.isChain ? (
+            <div className="btnrow">
+              <button
+                className="btn"
+                title="Reset this block to its model defaults; undo puts it back."
+                onClick={() => ask("defaults", { what: "reset", at: { dsp: block.dsp, id: block.id } })}
+              >
+                Reset
+              </button>
+              <button
+                className="btn"
+                title="Save this block's values as the default for this model."
+                onClick={() => ask("defaults", { what: "save" })}
+              >
+                Save default
+              </button>
+              <button
+                className="btn"
+                title="Use your saved defaults for this model."
+                onClick={() => ask("defaults", { what: "use", at: { dsp: block.dsp, id: block.id } })}
+              >
+                Use default
+              </button>
+            </div>
+          ) : null}
           {view.route ? (
             <div className="btnrow">
               <button

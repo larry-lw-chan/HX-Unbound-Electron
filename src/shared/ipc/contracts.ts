@@ -5,7 +5,26 @@ import type { ServerMessage } from "../protocol/messages";
 import type { LiveStatus } from "../types/app";
 import type { SettingsFileDialogRequest, SettingsFileDialogResult } from "../types/floorSettings";
 
-type LibraryChooseKind = "nam" | "namFolder" | "picture" | "export" | "open";
+type LibraryChooseKind =
+  | "nam"
+  | "namFolder"
+  | "picture"
+  | "export"
+  | "open"
+  | "backup"
+  | "extractBackup"
+  | "restoreBackup"
+  | "importPreset"
+  | "importPresets"
+  | "importSetlist"
+  | "importBundle"
+  | "exportPreset"
+  | "exportSetlist"
+  | "exportBundle"
+  | "exportFavourite"
+  | "favExport"
+  | "exportFavourites"
+  | "importFavourites";
 export type DropKind = "captures" | "irs";
 
 export interface LibraryChoice {

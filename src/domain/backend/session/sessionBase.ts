@@ -3,6 +3,7 @@
 
 import type { ServerMessage } from "../../../shared/protocol/messages";
 import { isRecord } from "../catalog/catalogRecord";
+import type { LiveParityPort } from "../live/liveParityDispatch";
 import type { CatalogEntry, UnknownRecord } from "../library/types";
 import { clone } from "./bytes";
 import { defaultValues } from "./demoState";
@@ -60,6 +61,7 @@ export abstract class SessionBase implements DemoContext {
   nativeOriginal: UnknownRecord | null = null;
   nativeWrapper: unknown = null;
   tonePort: TonePort | undefined;
+  readonly parity: LiveParityPort | undefined;
   readonly namConverter: NamConverterPort | undefined;
   readonly nativeContainer: NativeContainerPort | undefined;
   private readonly viewOptions: LibraryViewOptions;
@@ -71,6 +73,7 @@ export abstract class SessionBase implements DemoContext {
     this.settings = options.settings ?? {};
     this.demoPictures = options.pictures ?? {};
     this.tonePort = options.tone;
+    this.parity = options.parity;
     this.namConverter = options.namConverter;
     this.nativeContainer = options.nativeContainer;
     this.viewOptions = {

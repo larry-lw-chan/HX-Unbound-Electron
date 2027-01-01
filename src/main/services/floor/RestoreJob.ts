@@ -56,9 +56,10 @@ async function finishRestore(
   options: RestoreRunOptions,
   journal: RestoreJournal,
   confirmed: number,
-  failed: number,
+  missed: readonly string[],
   clock: () => number,
 ): Promise<FloorJobResult> {
+  const failed = missed.length;
   if (options.port.verify && !(await options.port.verify())) {
     journal.status = "failed";
     await options.journal.save(journal);
@@ -69,7 +70,7 @@ async function finishRestore(
   await options.journal.save(journal);
   return {
     status: "done",
-    outcome: `Restored ${confirmed} unit${confirmed === 1 ? "" : "s"}${failed ? `; ${failed} did not go in` : ""}.`,
+    outcome: `Restored ${confirmed} unit${confirmed === 1 ? "" : "s"}${failed ? `; not restored: ${missed.join(", ")}` : ""}.`,
     resumable: false,
   };
 }
@@ -83,7 +84,7 @@ async function runRestoreUnits(
   clock: () => number,
 ): Promise<FloorJobResult> {
   let confirmed = 0;
-  let failed = 0;
+  const missed: string[] = [];
   for (const [index, unit] of options.plan.units.entries()) {
     const entry = journal.plan[index];
     if (!entry || entry.state === "confirmed" || entry.state === "skipped") continue;
@@ -91,17 +92,17 @@ async function runRestoreUnits(
       entry.state = "skipped";
       continue;
     }
-    if (run.cancelled()) return stopJournal(options, journal, confirmed, failed, clock);
+    if (run.cancelled()) return stopJournal(options, journal, confirmed, missed, clock);
     const outcome = await options.port.apply(unit);
     if (noteOutcome(entry, outcome)) confirmed += 1;
-    else failed += 1;
+    else missed.push(unit.name);
     journal.progress.done = confirmed;
     journal.updatedAt = clock();
     await options.journal.save(journal);
     run.progress(confirmed, total, unit.name);
-    if (outcome.state === "failed") return stopJournal(options, journal, confirmed, failed, clock);
+    if (outcome.state === "failed") return stopJournal(options, journal, confirmed, missed, clock);
   }
-  return finishRestore(options, journal, confirmed, failed, clock);
+  return finishRestore(options, journal, confirmed, missed, clock);
 }
 
 /** Runs the restore over the plan, resuming confirmed units from the journal when there is one. */
@@ -120,7 +121,7 @@ async function stopJournal(
   options: RestoreRunOptions,
   journal: RestoreJournal,
   confirmed: number,
-  failed: number,
+  missed: readonly string[],
   clock: () => number,
 ): Promise<{ status: "stopped"; outcome: string; resumable: true }> {
   journal.status = "stopped";
@@ -128,7 +129,7 @@ async function stopJournal(
   await options.journal.save(journal);
   return {
     status: "stopped",
-    outcome: `Stopped after restoring ${confirmed} unit${confirmed === 1 ? "" : "s"}${failed ? `; ${failed} did not go in` : ""}.`,
+    outcome: `Stopped after restoring ${confirmed} unit${confirmed === 1 ? "" : "s"}${missed.length ? `; not restored: ${missed.join(", ")}` : ""}.`,
     resumable: true,
   };
 }

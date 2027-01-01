@@ -23,6 +23,9 @@ const EDIT_ASKS = new Set([
   "undo",
   "redo",
   "snapshot",
+  "edit",
+  "defaults",
+  "several",
 ]);
 
 export interface WorkbenchAskTracker {

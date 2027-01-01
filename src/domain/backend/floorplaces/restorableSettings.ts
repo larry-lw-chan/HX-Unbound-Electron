@@ -95,7 +95,7 @@ export const NOT_THE_PLAYERS: ReadonlySet<number> = new Set([
 ]);
 
 /** Settings where HX Unbound keeps its own values (a backup value means something else). */
-export const UNBOUND: ReadonlySet<number> = new Set([
+const UNBOUND: ReadonlySet<number> = new Set([
   ...Array.from({ length: 7 }, (_, index) => 57 + index),
   74,
   ...Array.from({ length: 8 }, (_, index) => 118 + index),

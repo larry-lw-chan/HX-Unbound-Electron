@@ -11,11 +11,18 @@ const KIND_AMP = 17;
 
 export const GRAMMAR_SWITCHES = ["@trails"] as const;
 
-const PLACEABLE_KEYS: Readonly<Record<string, number>> = {
+/** Block kinds the Floor uses for the catalog's families; every other effect family is a kind-1 block. */
+const FAMILY_KINDS: Readonly<Record<string, number>> = {
   amp: KIND_AMP,
   preamp: KIND_AMP,
+  cab: 15,
   delay: KIND_DELAY,
   reverb: KIND_DELAY,
+  "send/return": 9,
+  sendreturn: 9,
+  looper: 22,
+  split: 0,
+  merge: 0,
 };
 
 export const SPLIT_SYMBOLS = [
@@ -109,10 +116,12 @@ export function variantId(ctx: LiveModelContext, symbol: string, stereo: boolean
   return null;
 }
 
-/** Implements the `kindOf` helper in the live models module. */
+/** The numeric block kind of a catalog model; every catalog family is placeable. */
 export function kindOf(ctx: LiveModelContext, symbol: string): number | null {
-  const key = ctx.catalog.models?.[symbol]?.key;
-  return key ? (PLACEABLE_KEYS[key] ?? null) : null;
+  const model = ctx.catalog.models?.[symbol];
+  const family = typeof model?.key === "string" ? model.key : typeof model?.category === "string" ? model.category : "";
+  if (!family) return null;
+  return FAMILY_KINDS[family.toLowerCase()] ?? 1;
 }
 
 type ParamDefinition = SessionModelParam;

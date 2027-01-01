@@ -37,6 +37,25 @@ export interface LibraryOptions {
   window?: unknown;
   fetchImpl?: typeof fetch;
 }
+/** The parity file-dialog kinds the library service accepts through its `choose` entry point. */
+export type ParityDialogKind = Extract<
+  LibraryChoice["kind"],
+  | "backup"
+  | "extractBackup"
+  | "restoreBackup"
+  | "importPreset"
+  | "importPresets"
+  | "importSetlist"
+  | "importBundle"
+  | "exportPreset"
+  | "exportSetlist"
+  | "exportBundle"
+  | "exportFavourite"
+  | "favExport"
+  | "exportFavourites"
+  | "importFavourites"
+>;
+
 export interface ILibraryDialogService {
   choose(choice: LibraryChoice): Promise<ServerMessage[]>;
   importDropped(request: DropRequest): Promise<ServerMessage[]>;

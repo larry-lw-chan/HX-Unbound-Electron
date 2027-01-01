@@ -1,5 +1,6 @@
 // Session state, catalog and injected-port types for the offline Workbench demo.
 
+import type { LiveParityPort } from "../live/liveParityDispatch";
 import type { ServerMessage } from "../../../shared/protocol/messages";
 import type { Catalog } from "../../../shared/types/catalog";
 import type { IconResolver, LibraryRow } from "../library";
@@ -177,6 +178,7 @@ export interface DemoSessionOptions {
   tone?: TonePort;
   namConverter?: NamConverterPort;
   nativeContainer?: NativeContainerPort;
+  parity?: LiveParityPort;
 }
 
 export interface DemoContext {

@@ -15,6 +15,7 @@ import type {
 } from "../session/types";
 import type { CurrentPreset } from "../usb/editor";
 import type { UsbMap, UsbValue } from "../usb/types";
+import type { LiveParityPort } from "./liveParityDispatch";
 import type { LiveScheduler } from "./liveSyncTypes";
 import type { LiveSyncTrace } from "./liveSyncTrace";
 
@@ -147,6 +148,21 @@ export interface LiveNativePort {
   ): [string, Uint8Array] | null | Promise<[string, Uint8Array] | null>;
 }
 
+/** The model identity the player's per-model defaults are keyed by. */
+export interface LiveDefaultsKey {
+  primaryModel: string;
+  composite?: boolean;
+  fxType?: number;
+}
+
+/** The PC's per-model parameter defaults the live session can read and write. */
+export interface LiveDefaultsPort {
+  get(key: LiveDefaultsKey): Record<string, number | string | boolean> | null;
+  save(key: LiveDefaultsKey, values: Record<string, number | string | boolean>): void | Promise<void>;
+  forget(key: LiveDefaultsKey): void | Promise<void>;
+  list(): { key: LiveDefaultsKey; values: Record<string, number | string | boolean> }[];
+}
+
 export interface LiveDeferredPorts {
   library?: LiveLibraryPort;
   assignments?: LiveAssignmentsPort;
@@ -155,6 +171,8 @@ export interface LiveDeferredPorts {
   native?: LiveNativePort;
   tone?: TonePort;
   tray?: LiveTrayPort;
+  parity?: LiveParityPort;
+  defaults?: LiveDefaultsPort;
   bootMessages?(): ServerMessage[];
 }
 

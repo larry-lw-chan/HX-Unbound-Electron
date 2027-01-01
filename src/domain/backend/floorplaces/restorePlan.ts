@@ -2,7 +2,13 @@
 // Floor holds now. Anything that must not be written is listed as skipped with a reason; a restore only
 // writes units whose expected-before value is still what the safety read saw.
 
-import type { FloorBackup } from "../../../shared/types/floorFiles";
+import type {
+  BackupFavourite,
+  BackupIr,
+  BackupSetting,
+  BackupUserDefault,
+  FloorBackup,
+} from "../../../shared/types/floorFiles";
 import type { RestoreJournal } from "../../../shared/types/floorPlaces";
 import { classifySetting } from "./restorableSettings";
 
@@ -24,6 +30,11 @@ export interface RestoreUnit {
   target: string;
   state: "write" | "unchanged" | "skipped";
   reason?: string;
+  /** The full record to restore, when one exists for this unit's kind. */
+  favourite?: BackupFavourite;
+  ir?: BackupIr;
+  setting?: BackupSetting;
+  userDefault?: BackupUserDefault;
 }
 
 export interface CurrentPlace {
@@ -98,6 +109,7 @@ function planIrs(backup: FloorBackup, current: RestoreCurrentState, units: Resto
       expected,
       target: ir.hash,
       state: expected === ir.hash ? "unchanged" : "write",
+      ir,
     });
   }
 }
@@ -118,6 +130,7 @@ function planSettings(backup: FloorBackup, current: RestoreCurrentState, units: 
       expected,
       target,
       ...(skipped ?? { state: expected === target ? "unchanged" : "write" }),
+      setting,
     });
   }
 }
@@ -134,6 +147,7 @@ function planFavourites(backup: FloorBackup, current: RestoreCurrentState, units
       expected: same ? favourite.name : null,
       target: favourite.name,
       state: same ? "unchanged" : "write",
+      favourite,
     });
   }
 }
@@ -165,8 +179,36 @@ function planUserDefaults(backup: FloorBackup, current: RestoreCurrentState, uni
       expected: held.has(key) ? key : null,
       target: key,
       state: held.has(key) ? "unchanged" : "write",
+      userDefault: entry,
     });
   }
+}
+
+/** Reads the state a safety backup recorded, so a resumed restore compares against what the player confirmed. */
+export function backupState(backup: FloorBackup): RestoreCurrentState {
+  const presets: CurrentPlace[] = [];
+  for (const setlist of backup.setlists) {
+    for (const preset of setlist.presets) {
+      presets.push({
+        setlist: preset.setlist,
+        number: preset.number,
+        fingerprint: preset.fingerprint?.contentSum ?? null,
+      });
+    }
+  }
+  for (const damaged of backup.damaged) {
+    presets.push({ setlist: damaged.setlist, number: damaged.number, fingerprint: null, damaged: true });
+  }
+  const setlistNames: string[] = [];
+  for (const setlist of backup.setlists) setlistNames[setlist.index] = setlist.name;
+  return {
+    presets,
+    irs: backup.irs.map((ir) => ({ slot: ir.slot, hash: ir.hash })),
+    settings: backup.settings.map((setting) => ({ identifier: setting.identifier, value: setting.value })),
+    favouriteNames: backup.favourites.map((favourite) => favourite.name),
+    setlistNames,
+    userDefaultKeys: backup.userDefaults.map((entry) => JSON.stringify(entry.key)),
+  };
 }
 
 /** Plans a restore of the chosen parts against what the Floor holds now. */
