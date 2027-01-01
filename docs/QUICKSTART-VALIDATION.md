@@ -19,22 +19,46 @@ the state of the manual real-Floor checklist. Commands used: `npm run typecheck`
 | Story 8 — live look, TONE3000 view, pictures without `.live.json`, real gear names, updates                                           | `floor-parity-look-live`, `floor-parity-live-look-service`, `floor-parity-live-look-ui`, `floor-parity-bridge-spike`, `floor-parity-tone-view`, `floor-parity-tone-view-panel`, `floor-parity-look-inputs`, `floor-parity-gear-names`, `floor-parity-updates`, `floor-parity-update-dialog`, `floor-parity-security-review`, `floor-parity-tone-codec` | pass   |
 | Polish — job responsiveness, progress cadence, live-look change latency, security                                                     | `floor-parity-job.test.js` (3 performance cases), `floor-parity-security-review`                                                                                                                                                                                                                                                                       | pass   |
 
-These scenario checks are covered by the automated suites only. No manual hardware run is included.
+These scenario checks are covered by the automated suites only.
 
-## Manual real-Floor checklist — not run
+## Manual real-Floor checklist — attempted 2027-01-01, in progress
 
-No Helix Floor (or HX Edit) hardware was available for this validation pass, so none of the manual checklist items
-were executed and **no hardware verification is claimed**:
+A Helix Floor was connected over USB and the app opened a live session. Later checks ran against the same Floor
+(setlist 0; the loaded preset was “US Double Nrm”). What was and was not verified:
 
-1. Backup with HX Edit before anything else — **not run** (no hardware).
-2. Re-run deterministic write scenarios on hardware (backup → change → restore; Save As/copy/move; capture/IR removal
-   guard; `.hls`/`.hlb` round trip; capture numbering send/partial send) — **not run** (no hardware).
-3. Live look on bridge-capable firmware: change a look, confirm it appears without Save/Apply, confirm the chip and
-   the restart behaviour, record the measured latency — **not run** (no hardware). The latency measured here is the
-   in-process change latency only (see `floor-parity-job.test.js`); it is not a hardware figure.
-4. TONE3000 embedded view on hardware: embed, pick a tone, preview; confirm navigation stays in allowed origins —
-   **not run** (no hardware).
-5. Record what was tried on hardware and what was only proven on the simulator — this record: all automated entries
-   are simulator/in-process evidence; no item was tried on hardware.
+- **Live connection and state read — pass.** `window.hxApi.liveStatus()` reported `live: true`, `model:
+"Helix Floor"`, and the Workbench showed the preset's chain, blocks and parameters. The app was relaunched
+  several times during the session and reconnected each time.
+- **Downloaded real-gear pictures — pass (editor display only).** After the look-change settings loss was fixed,
+  the boot catalog used the `/assets/realgear/...` pictures and real gear names, and the Workbench rendered them.
+- **Look change keeps the gear choice — pass.** A look change saved `settings.json` with its `floorLook` keys
+  added and `showGearAs`, `realNames` and `realGearArt` still present.
+- **Stored places — pass.** `places {what:"read", setlist:0}` returned 128 valid places. A copied preset was
+  pasted over setlist 0 number 3 and read back; the place was later put back byte-identically from the retained
+  original content (fingerprint `4c955b67…`, “German Xtra Red”).
+- **Preset files — export and `.hlx` import pass.** `files {what:"exportPreset"}` wrote a 4,696-byte `.hlx`
+  (“Essex A30”) and `files {what:"exportSetlist"}` wrote 73,836 bytes / 128 presets in ~43 s.
+  `files {what:"importPresets", paths:[the .hlx], to:{setlist:0, number:4}}` took ~2 s and reported “1 presets
+  imported.”; the place read back as “Essex A30” (7,441 bytes). A following presets restore put setlist 0 number 4
+  back to “US Deluxe Nrm”. `.hls`/`.hlb` import and the “empty place” default target were not exercised.
+- **Whole-Floor backup — create pass.** `backup {what:"create", path:…}` created a 128,525-byte
+  `.hxb` in ~25 s: “Backup saved: 311 presets, 1 IRs, 0 favourites, 0 damaged kept.” The backup carries presets,
+  IRs and named settings only (favourites and user defaults are not included yet).
+- **Restore — pass for presets.** After copying over setlist 0 / preset 3 with another preset, and later importing
+  over setlist 0 / preset 4, `backup {what:"restore", parts:["presets"]}` reported “Restored 1 unit.” and
+  “Restored 2 units.” respectively. The journal ended `complete`
+  with the unit `confirmed`, and the place read back as “German Xtra Red” (fingerprint `50415d6c…`, 8,348 bytes;
+  the tone was rebuilt through the importer so the bytes differ from the original 7,846-byte blob). Getting there
+  needed fixes for paired-cab values, split/join topology and snapshot metadata/block states; a failed check puts
+  the previous place content back (also exercised on the hardware). Not every restore part was tested: IRs,
+  settings, favourites and setlist names were not written by this run.
+- **1. Backup with HX Edit before anything else — not done.** The HX Edit window was not driven.
+- **3. Live look — not available for this unit.** The Floor reading reports `connection.live: false` (no bridge
+  port), and the live-look services still have no caller in the live worker.
+- **4. TONE3000 embedded view — not run.**
+- **5. This record lists everything tried.** The “passed” rows above are device reads or output-file checks; no
+  successful restore is claimed. The manual checklist remains incomplete.
 
-Anything marked "passed" above is evidence about the simulated Floor, not a statement about a physical unit.
+The manual checklist remains incomplete: hardware validation is blocked on finishing restore (topology-preserving
+tone → preset conversion) and on a unit with a bridge port for live look. No other item is claimed as verified on
+hardware.

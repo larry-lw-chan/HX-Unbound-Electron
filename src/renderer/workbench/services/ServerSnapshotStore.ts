@@ -9,7 +9,7 @@ import type { PresetState } from "../../../shared/types/preset";
 import type { ToneTrayState } from "../../../shared/types/tone3000";
 import type { FloorJobView, PlacesEvent } from "../../../shared/types/floorPlaces";
 import type { UpdateCheckResult } from "../../../shared/types/updates";
-import type { FileReport } from "../../../shared/types/floorFiles";
+import type { FileReport, RestorePreviewFile } from "../../../shared/types/floorFiles";
 import type { LookState, ToneViewState } from "../../../shared/types/floorLookLive";
 import type { CommandCenterView, FavouritesView, GlobalEqState, PresetEnds } from "../../../shared/types/floorAux";
 import { traceAppliedState } from "../../../domain/backend/live/liveSyncTrace";
@@ -63,6 +63,7 @@ export interface ServerSnapshot {
   fileReport?: FileReport | null;
   /** The live look the Floor reported: the one look change state the chip reads. */
   liveLook?: LookState | null;
+  restorePreview?: RestorePreviewFile | null;
   /** The embedded TONE3000 view: open or closed and the bounds the Workbench page reported. */
   toneView?: ToneViewState | null;
 }
@@ -96,6 +97,7 @@ export function emptySnapshot(visible: boolean): ServerSnapshot {
     ends: null,
     fileReport: null,
     liveLook: null,
+    restorePreview: null,
     toneView: null,
   };
 }
@@ -137,6 +139,10 @@ const SNAPSHOT_UPDATERS: Record<string, SnapshotUpdater> = {
   ends: (snapshot, input) => ({ ...snapshot, ends: (input.ends as PresetEnds | null) ?? null }),
   fileReport: (snapshot, input) => ({ ...snapshot, fileReport: (input.report as FileReport | null) ?? null }),
   liveLook: (snapshot, input) => ({ ...snapshot, liveLook: (input.look as LookState | null) ?? null }),
+  restorePreview: (snapshot, input) => ({
+    ...snapshot,
+    restorePreview: (input.restore as RestorePreviewFile | null) ?? null,
+  }),
   toneView: (snapshot, input) => ({
     ...snapshot,
     toneView: (input.toneView as ToneViewState | null) ?? null,

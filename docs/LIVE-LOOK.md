@@ -28,9 +28,13 @@ no Save, no Send, no Apply. The look is then saved to the Floor's card in the ba
 - **Closing.** Closing with a look change the Floor has not saved warns (`liveLookCloseWarning`); when the live look was
   on, `LiveLookService.close()` returns the saved look to put back on the Floor's screen.
 
-**Hardware status.** Everything above is tested against a simulated bridge session (`floor-parity-live-look-service`
-and `floor-parity-bridge-spike`). No live Floor run is recorded in this repository; measure a change's latency and the
-first save on hardware before relying on the timings the standalone notes quote.
+**Hardware status.** The live worker now builds `LiveLookService` over `LinkBridgeHost`/`FloorLiveSession` and
+routes the `liveLook` ask (`{what:"enable"|"change"|"close", record}`). On the connected Helix Floor, enable emitted
+`status:"unavailable"`, `bridge:"no-bridge-port"` with the capability reason, and close returned to `off` — this unit
+reports no bridge port, so no live look change was run. The service itself is tested against a simulated bridge
+session (`floor-parity-live-look-service`, `floor-parity-bridge-spike` and `floor-parity-live-look-worker`). A
+renderer control to enable live look is not mounted yet; measure latency and the first save on a bridge-capable unit
+before relying on the timings the standalone notes quote.
 
 ## TONE3000 inside the app
 

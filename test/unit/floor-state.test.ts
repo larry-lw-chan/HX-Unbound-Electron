@@ -93,6 +93,21 @@ describe("Floor Art pack state", () => {
     expect(page.can_send).toBe(true);
   });
 
+  it("does not claim a real-gear pack on the Floor when the reading has no gear overlay", () => {
+    const seen: FloorRecord = {
+      at: new Date().toISOString(),
+      ok: true,
+      store: true,
+      manifest,
+      matches_record: true,
+      firmware: { artPacks: true, names: "helix", version: 1 },
+    };
+    const page = state(seen);
+    expect(page.rows.find((row) => row.id === "real-named")?.floor).toMatchObject({ state: "not-on" });
+    expect(page.rows.find((row) => row.id === "real-plain")?.floor).toMatchObject({ state: "not-on" });
+    expect(page.rows.find((row) => row.id === "3d")?.floor).toMatchObject({ state: "on" });
+  });
+
   it("surfaces not-connected and unsupported readings instead of claiming a match", () => {
     expect(state({ at: new Date().toISOString(), ok: false, why: "not-connected" }).headline.key).toBe("not-connected");
     expect(state({ at: new Date().toISOString(), ok: false, why: "unsupported" }).headline.key).toBe("unsupported");

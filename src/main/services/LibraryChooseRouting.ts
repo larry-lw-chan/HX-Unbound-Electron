@@ -11,6 +11,7 @@ export type LibraryChooseRoute =
   | "openNative"
   | "favourites"
   | "presetFiles"
+  | "backup"
   | "unavailable"
   | "none";
 
@@ -25,9 +26,9 @@ const ROUTES: Record<string, LibraryChooseRoute> = {
   importPresets: "presetFiles",
   importSetlist: "presetFiles",
   importBundle: "presetFiles",
-  backup: "unavailable",
-  extractBackup: "unavailable",
-  restoreBackup: "unavailable",
+  backup: "backup",
+  extractBackup: "backup",
+  restoreBackup: "backup",
   exportFavourite: "favourites",
   favExport: "favourites",
   exportFavourites: "favourites",

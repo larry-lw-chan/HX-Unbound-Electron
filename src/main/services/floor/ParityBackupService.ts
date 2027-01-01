@@ -36,6 +36,11 @@ export interface ParityFloorPort {
   readContent(ref: string): Uint8Array | null;
   /** Reads what the Floor currently holds, so a restore only writes what differs. */
   currentState(): Promise<RestoreCurrentState>;
+  /** Hands the restore plan's content hashes to the bytes the plan names. */
+  prepareRestore?(
+    backup: import("../../../shared/types/floorFiles").FloorBackup,
+    read: (ref: string) => Uint8Array | null,
+  ): void;
 }
 
 /** The native file dialogs this service needs, free of Electron imports for node:test. */
@@ -81,32 +86,53 @@ export class ParityBackupService {
   }
 
   /** Creates a verified .hxb at the path the player chose. */
-  async create(): Promise<ServerMessage[]> {
-    const target = await this.options.dialog.saveBackup();
-    if (!target) return [];
-    const { outcome } = await this.writeBackup(target);
+  async create(target?: string): Promise<ServerMessage[]> {
+    const chosen = target ?? (await this.options.dialog.saveBackup());
+    if (!chosen) return [];
+    const { outcome } = await this.writeBackup(chosen);
     return notice(outcome ?? "Backup finished.");
   }
 
   /** Extracts a chosen .hxb into a new folder without overwriting. */
-  async extract(): Promise<ServerMessage[]> {
-    const source = await this.options.dialog.openBackup();
-    if (!source) return [];
-    const folder = await this.options.dialog.chooseExtractFolder();
-    if (!folder) return [];
-    const result = await extractBackupFile(source, folder);
+  async extract(source?: string, folder?: string): Promise<ServerMessage[]> {
+    const chosen = source ?? (await this.options.dialog.openBackup());
+    if (!chosen) return [];
+    const into = folder ?? (await this.options.dialog.chooseExtractFolder());
+    if (!into) return [];
+    const result = await extractBackupFile(chosen, into);
     const missing = result.missing.length ? ` ${result.missing.length} content file(s) were missing.` : "";
     return notice(`Extracted ${result.written} file(s)${result.skipped ? `, ${result.skipped} kept` : ""}.${missing}`);
   }
 
+  /** Reports the units a chosen backup's selected parts would restore, without writing to the Floor. */
+  async preview(source?: string, parts: readonly RestorePart[] = ALL_RESTORE_PARTS): Promise<ServerMessage[]> {
+    const chosen = source ?? (await this.options.dialog.openBackup());
+    if (!chosen) return [];
+    const read = await readBackupFile(chosen);
+    this.options.floor.prepareRestore?.(read.backup, read.readContent);
+    const plan = planRestore(read.backup, await this.options.floor.currentState(), parts);
+    return [
+      {
+        type: "restorePreview",
+        restore: {
+          path: chosen,
+          parts: plan.parts,
+          units: plan.units as unknown as Array<Record<string, unknown>>,
+        },
+      },
+    ];
+  }
+
   /** Takes a safety backup, then restores the chosen parts from a chosen .hxb. */
-  async restore(parts: readonly RestorePart[] = ALL_RESTORE_PARTS): Promise<ServerMessage[]> {
-    const source = await this.options.dialog.openBackup();
-    if (!source) return [];
-    const { backup } = await readBackupFile(source);
+  async restore(parts: readonly RestorePart[] = ALL_RESTORE_PARTS, source?: string): Promise<ServerMessage[]> {
+    const chosen = source ?? (await this.options.dialog.openBackup());
+    if (!chosen) return [];
+    const read = await readBackupFile(chosen);
+    const { backup } = read;
     const { identity: safetyHash } = await this.writeBackup(this.safetyPath);
-    await copyFile(source, this.targetPath);
+    await copyFile(chosen, this.targetPath);
     await writeFile(this.metaPath, JSON.stringify({ backupHash: backup.identity }));
+    this.options.floor.prepareRestore?.(backup, read.readContent);
     const plan = planRestore(backup, await this.options.floor.currentState(), parts);
     const { outcome } = await this.runRestore(plan, safetyHash);
     return notice(outcome ?? "Restore finished.");
@@ -116,13 +142,15 @@ export class ParityBackupService {
   async restoreContinue(): Promise<ServerMessage[]> {
     const saved = await this.journal.load();
     if (!saved) return notice("There is no restore to continue.");
-    const { backup } = await readBackupFile(this.targetPath);
+    const read = await readBackupFile(this.targetPath);
+    const { backup } = read;
     const meta = await this.readMeta();
     if (!meta || meta.backupHash !== backup.identity)
       return notice("The kept backup does not match the restore journal.");
     const safety = await readBackupFile(this.safetyPath);
     if (safety.backup.identity !== saved.safetyBackupHash)
       return notice("The safety backup does not match the restore journal.");
+    this.options.floor.prepareRestore?.(backup, read.readContent);
     const plan = planRestore(backup, backupState(safety.backup), readParts(saved.parts));
     const { outcome } = await this.runRestore(plan, saved.safetyBackupHash);
     return notice(outcome ?? "Restore finished.");

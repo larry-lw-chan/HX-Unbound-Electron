@@ -65,8 +65,20 @@ export interface FloorBackup {
   identity: string;
 }
 
+/** A restore preview: the chosen backup's path and the plan units the dialog shows. */
+export interface RestorePreviewFile {
+  path: string;
+  parts: string[];
+  units: Array<Record<string, unknown>>;
+}
+
 export type BackupRequest =
-  { what: "create" } | { what: "extract" } | { what: "restore" } | { what: "restoreContinue" } | { what: "filesStop" };
+  | { what: "create"; path?: string }
+  | { what: "extract"; path?: string; folder?: string }
+  | { what: "preview"; path?: string; parts?: readonly string[] }
+  | { what: "restore"; path?: string; parts?: readonly string[] }
+  | { what: "restoreContinue" }
+  | { what: "filesStop" };
 
 export type FileImportAsk = "loadedSetlist" | "allSetlists";
 

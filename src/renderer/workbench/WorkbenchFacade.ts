@@ -406,6 +406,7 @@ export function startWorkbenchEngine(
     receive(message);
     if (message.type === "favouritesImport") ask("favourites", { what: "import", favourites: message.favourites });
     if (message.type === "fileChosen") ask("files", message.request);
+    if (message.type === "backupChosen") ask("backup", message.request);
   });
   bindWorkbenchEvents(eventDeps);
   layoutService.drawRail();

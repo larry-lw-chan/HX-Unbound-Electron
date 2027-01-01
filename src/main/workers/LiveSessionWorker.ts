@@ -35,6 +35,8 @@ import {
   settingsFile,
   toEnv,
   type LiveWorkerBrowser,
+  pollLiveSession,
+  quietly,
 } from "./LiveWorkerSupport";
 import { checkUpdatesAnswer } from "./LiveWorkerUpdates";
 import { liveBootMessagesFor } from "./LiveWorkerBoot";
@@ -43,6 +45,8 @@ import { firmwareWorkerHost } from "./FirmwareWorkerHost";
 import { snapshotAmpAction } from "../services/floor/SnapshotAmpActions";
 import { requireEditable, requireHlx, requireLibrary, requireSession } from "./LiveWorkerRequirements";
 import { startLiveHardware } from "./LiveWorkerHardware";
+import { createLiveParity } from "./LiveWorkerParity";
+import { createLiveLookWorker } from "./LiveLookWorker";
 import type { UsbTransferBridge } from "./UsbTransferBridge";
 
 type LeaseState = "held" | "releasing" | "released" | "tool-running" | "resuming" | "failed";
@@ -59,6 +63,10 @@ export class LiveSessionWorker {
   private loaded: Awaited<ReturnType<typeof loadDemoCatalog>> | null = null;
   private settingsStore: LiveSettingsStore | null = null;
   private settings: Record<string, unknown> | null = null;
+  private dataFolder = "";
+  private jobs: ReturnType<typeof createLiveParity>["jobs"] | null = null;
+  private liveLook: ReturnType<typeof createLiveLookWorker> | null = null;
+  private openOptions: LiveWorkerOpenOptions | null = null;
   private resources = "";
   private hlxAvailable = true;
   private floorArtAvailable = true;
@@ -144,6 +152,7 @@ export class LiveSessionWorker {
       return firmwareWorkerHost.answerAsk(this.session, request["value"]);
     if (isRecord(request) && request.name === "snapAmp" && this.session)
       return snapshotAmpAction(this.session, request.value);
+    if (isRecord(request) && request.name === "liveLook" && this.liveLook) return this.liveLook.handle(request.value);
     if (this.session === null) {
       return notice("The live session is busy with the Floor. Try again when it finishes.");
     }
@@ -167,6 +176,7 @@ export class LiveSessionWorker {
     this.applicationVersion = options.applicationVersion ?? "0.0.0";
     this.hlxAvailable = options.hlx !== false;
     this.floorArtAvailable = options.floorArt !== false;
+    this.openOptions = options;
     const env = toEnv(options.env);
     this.settingsStore = new LiveSettingsStore(settingsFile(env));
     const settings = (this.settings = this.settingsStore.load());
@@ -174,20 +184,16 @@ export class LiveSessionWorker {
       resources: options.resources,
       rendererRoot: options.rendererRoot,
       ...(options.backendRoot ? { backendRoot: options.backendRoot } : {}),
-      dataFolder: path.dirname(liveLibraryFolder(env)),
+      dataFolder: (this.dataFolder = path.dirname(liveLibraryFolder(env))),
       settings,
       env,
     });
-    this.loaded = loaded;
-    this.folders = foldersFrom(loaded);
-    const converter = createLiveConverter(options);
-    this.converter = converter;
-    const library = liveLibrary(loaded, options, converter);
-    this.library = library;
-    const tone = liveToneHost(library, options, converter, this.browser);
-    this.trayBinding = new LiveToneTrayBinding((this.tone = tone));
+    this.folders = foldersFrom((this.loaded = loaded));
+    const converter = (this.converter = createLiveConverter(options));
+    const library = (this.library = liveLibrary(loaded, options, converter));
+    this.trayBinding = new LiveToneTrayBinding((this.tone = liveToneHost(library, options, converter, this.browser)));
     try {
-      this.floor = this.createFloorService(options, loaded, settings, path.dirname(liveLibraryFolder(env)));
+      this.floor = this.createFloorService(options, loaded, settings, this.dataFolder);
       return await this.startHardware();
     } catch (error) {
       await this.close();
@@ -215,7 +221,6 @@ export class LiveSessionWorker {
       runtime,
       /** Implements the `currentHost` helper in the live session worker module. */
       currentHost: () => this.session,
-      /** Implements the `currentSlots` helper in the live session worker module. */
       currentSlots: () => this.slots,
       lease: {
         /** Implements the `acquire` helper in the live session worker module. */
@@ -235,11 +240,9 @@ export class LiveSessionWorker {
 
   /** Starts the hardware. */
   private async startHardware(): Promise<LiveWorkerOpenResult> {
-    const loaded = this.loaded;
-    const library = this.library;
-    const tone = this.tone;
-    const floor = this.floor;
-    if (!loaded || !library || !tone || !floor) throw new Error("The live session is not configured.");
+    const options = this.openOptions;
+    const { loaded, library, tone, floor } = this;
+    if (!options || !loaded || !library || !tone || !floor) throw new Error("The live session is not configured.");
     const opened = await startLiveHardware({
       loaded,
       resources: this.resources,
@@ -251,9 +254,20 @@ export class LiveSessionWorker {
       /** Saves the settings. */
       saveSettings: (value) => this.settingsStore?.save(value),
     });
-    this.session = opened.session;
-    this.slots = opened.slots;
-    this.bridge = opened.bridge;
+    ({ session: this.session, slots: this.slots, bridge: this.bridge } = opened);
+    const parity = createLiveParity(opened.session, this.dataFolder, this.resources, (message) =>
+      this.events.push(message),
+    );
+    this.jobs = parity.jobs;
+    opened.session.ports.parity = parity.port;
+    this.liveLook = createLiveLookWorker(
+      opened.session,
+      options,
+      this.settings ?? {},
+      this.dataFolder,
+      this.floorArtAvailable,
+      (message) => this.events.push(message),
+    );
     this.trayBinding?.attach(opened.session, opened.slots);
     opened.session.notificationsActive = true;
     library.attachSlots(opened.slots);
@@ -262,23 +276,13 @@ export class LiveSessionWorker {
     return { folders: this.folders, boot: liveBootMessagesFor(this.session, this.floor) };
   }
 
-  /** Polls the session, falling back to the status poll if the notification path fails. */
-  private pollSession(session: LiveSessionService): ServerMessage[] {
-    try {
-      return session.pollUnitNotifications();
-    } catch (error) {
-      session.notificationsActive = false;
-      throw error;
-    }
-  }
-
   /** Starts the notification pump for a freshly opened hardware session. */
   private startPump(session: LiveSessionService): void {
     if (this.emitEvent === undefined) return;
     this.pump?.stop();
     this.pump = new LiveNotificationPump({
       /** Reads notifications and their resulting messages from the session. */
-      poll: () => this.pollSession(session),
+      poll: () => pollLiveSession(session),
       /** Posts the messages to the main-process client. */
       emit: (messages) => {
         session.syncTrace?.mark("push", `messages=${messages.length}`);
@@ -292,6 +296,8 @@ export class LiveSessionWorker {
   private async stopHardware(): Promise<void> {
     this.pump?.stop();
     this.pump = null;
+    this.liveLook?.service.close();
+    this.liveLook = null;
     const session = this.session;
     const slots = this.slots;
     const bridge = this.bridge;
@@ -377,6 +383,7 @@ export class LiveSessionWorker {
     this.library = null;
     if (library !== null) await quietly(() => library.close());
     this.loaded = null;
+    this.openOptions = null;
     this.converter = undefined;
     this.settingsStore = null;
     this.settings = null;
@@ -385,14 +392,5 @@ export class LiveSessionWorker {
     this.events = [];
     this.floorLease = false;
     this.leaseState = "held";
-  }
-}
-
-/** Awaits a teardown whose process may already be gone or busy stopping elsewhere. */
-async function quietly(close: () => void | Promise<void>): Promise<void> {
-  try {
-    await close();
-  } catch {
-    // Best-effort cleanup at shutdown: the owning process may already be gone.
   }
 }

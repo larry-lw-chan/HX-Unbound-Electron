@@ -21,7 +21,7 @@ import type { MetronomeOutcome, MetronomeState } from "../types/metronome";
 import type { TransferOutcome } from "../types/floorCapture";
 import type { FloorJobView, PlacesEvent } from "../types/floorPlaces";
 import type { CommandCenterView, Favourite, FavouritesView, GlobalEqState, PresetEnds } from "../types/floorAux";
-import type { FileReport, PresetFileRequest } from "../types/floorFiles";
+import type { BackupRequest, FileReport, PresetFileRequest, RestorePreviewFile } from "../types/floorFiles";
 import type { LookState, ToneViewState } from "../types/floorLookLive";
 import type { UpdateCheckResult } from "../types/updates";
 
@@ -179,6 +179,14 @@ interface FileChosenMessage {
   type: "fileChosen";
   request: PresetFileRequest;
 }
+interface BackupChosenMessage {
+  type: "backupChosen";
+  request: BackupRequest;
+}
+interface RestorePreviewMessage {
+  type: "restorePreview";
+  restore: RestorePreviewFile | null;
+}
 interface CommandCenterMessage {
   type: "commandCenter";
   commandCenter: CommandCenterView;
@@ -247,6 +255,8 @@ export type ServerMessage =
   | FavouritesImportMessage
   | FileReportMessage
   | FileChosenMessage
+  | BackupChosenMessage
+  | RestorePreviewMessage
   | CommandCenterMessage
   | GeqMessage
   | TempoDestinationMessage

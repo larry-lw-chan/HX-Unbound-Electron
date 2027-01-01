@@ -5,6 +5,8 @@ import os from "node:os";
 import path from "node:path";
 
 import { loadDemoCatalog } from "../../src/main/services/DemoCatalogLoader";
+import { LiveSessionService } from "../../src/domain/backend/live";
+import { FakeLiveEditor, liveDefaults, liveSymbolEntries } from "./fixtures/liveSessionFixture";
 
 const temporary: string[] = [];
 
@@ -279,5 +281,23 @@ describe("loadDemoCatalog", () => {
       { label: "Other gear", ids: [] },
     ]);
     expect(loaded.options.pictures).toEqual({});
+  });
+
+  it("shares the loaded settings with the session so a look change keeps the gear choice", async () => {
+    const { resources, renderer, env, settings } = fixture();
+    const loaded = await loadDemoCatalog({ resources, rendererRoot: renderer, env, settings });
+    expect(loaded.options.settings).toBe(settings);
+    const saved: unknown[] = [];
+    const session = new LiveSessionService(loaded.catalog, {
+      ...loaded.options,
+      editor: new FakeLiveEditor(),
+      symbolEntries: liveSymbolEntries(),
+      defaults: liveDefaults(),
+      ports: { settings: { save: (value) => saved.push(value) } },
+    });
+    await session.handle({ name: "look", value: { scope: "default", category: "default", scene: "stage" } });
+    expect(saved.at(-1)).toBe(settings);
+    expect(settings.showGearAs).toBe("real-named");
+    expect(settings.realNames).toBe(true);
   });
 });

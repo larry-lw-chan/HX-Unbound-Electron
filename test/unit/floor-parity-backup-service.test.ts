@@ -15,12 +15,24 @@ describe("renderer backup service", () => {
     service.stop();
     service.resume();
     expect(calls).toEqual([
-      { name: "backup", value: { what: "create" } },
-      { name: "backup", value: { what: "extract" } },
-      { name: "backup", value: { what: "restore" } },
+      { name: "choose", value: { kind: "backup" } },
+      { name: "choose", value: { kind: "extractBackup" } },
+      { name: "choose", value: { kind: "restoreBackup" } },
       { name: "backup", value: { what: "filesStop" } },
       { name: "backup", value: { what: "restoreContinue" } },
     ]);
+  });
+
+  it("keeps a restore preview in the server snapshot and clears it", () => {
+    const restore = {
+      path: "/tmp/floor.hxb",
+      parts: ["presets"],
+      units: [{ kind: "preset", name: "Test", state: "write" }],
+    };
+    let snapshot = reduceServerSnapshot(emptySnapshot(true), { type: "restorePreview", restore });
+    expect(snapshot.restorePreview).toEqual(restore);
+    snapshot = reduceServerSnapshot(snapshot, { type: "restorePreview", restore: null });
+    expect(snapshot.restorePreview).toBeNull();
   });
 
   it("reads the places view from the shared server snapshot reducer", () => {

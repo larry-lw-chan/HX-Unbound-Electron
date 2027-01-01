@@ -29,17 +29,17 @@ export class BackupService {
 
   /** Creates a whole-Floor backup file (asks the host for the file dialog). */
   create(): void {
-    this.ask("backup", { what: "create" });
+    this.ask("choose", { kind: "backup" });
   }
 
   /** Extracts a chosen backup file into a new folder. */
   extract(): void {
-    this.ask("backup", { what: "extract" });
+    this.ask("choose", { kind: "extractBackup" });
   }
 
   /** Opens the restore wizard for a chosen backup file. */
   restore(): void {
-    this.ask("backup", { what: "restore" });
+    this.ask("choose", { kind: "restoreBackup" });
   }
 
   /** Stops the running whole-Floor job between whole units. */

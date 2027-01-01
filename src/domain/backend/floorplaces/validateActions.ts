@@ -48,7 +48,15 @@ export function isPlacesRequest(value: unknown): value is PlacesRequest {
 /** Validates one whole-Floor backup action value. */
 export function isBackupRequest(value: unknown): value is BackupRequest {
   if (!record(value) || typeof value.what !== "string") return false;
-  return ["create", "extract", "restore", "restoreContinue", "filesStop"].includes(value.what);
+  if (!["create", "extract", "preview", "restore", "restoreContinue", "filesStop"].includes(value.what)) return false;
+  if (value.path !== undefined && typeof value.path !== "string") return false;
+  if (value.folder !== undefined && typeof value.folder !== "string") return false;
+  if (
+    value.parts !== undefined &&
+    !(Array.isArray(value.parts) && value.parts.every((part) => typeof part === "string"))
+  )
+    return false;
+  return true;
 }
 
 /** Validates one setlist/bundle/preset file action value. */

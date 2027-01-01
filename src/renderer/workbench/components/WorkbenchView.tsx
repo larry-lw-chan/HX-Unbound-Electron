@@ -11,6 +11,7 @@ import LevelsView from "./views/LevelsView";
 import LibraryView from "./views/LibraryView";
 import Tone3000View from "./views/Tone3000View";
 import BackupJobs from "./floor-parity/BackupJobs";
+import RestorePreviewHost from "./floor-parity/RestorePreviewHost";
 import PlaceNotice from "./floor-parity/PlaceNotice";
 import UpdateDialog from "./floor-parity/UpdateDialog";
 import FileReportNotice from "./floor-parity/FileReportNotice";
@@ -110,6 +111,7 @@ export default function WorkbenchView() {
         ) : null}
       </header>
       <BackupJobs />
+      <RestorePreviewHost />
       <PlaceNotice />
       <LiveLookChip look={liveLook} />
       {updates ? <UpdateDialog result={updates} onOpenPage={(url) => ask("updates", { what: "open", url })} /> : null}

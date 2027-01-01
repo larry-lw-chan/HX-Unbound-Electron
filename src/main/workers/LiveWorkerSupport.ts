@@ -6,6 +6,8 @@ import path from "node:path";
 
 import type { FloorAssetFolders } from "../services/floor/FloorStoreBuilder";
 import type { LiveWorkerOpenOptions } from "../../domain/backend/live/liveWorkerProtocol";
+import type { LiveSessionService } from "../../domain/backend/live";
+import type { ServerMessage } from "../../shared/protocol/messages";
 import { loadDemoCatalog } from "../services/DemoCatalogLoader";
 import type { LiveNamConverter } from "../services/LiveLibraryConverter";
 import { createLiveNamConverter } from "../services/LiveLibraryConverter";
@@ -122,4 +124,23 @@ export function createLiveConverter(options: LiveWorkerOpenOptions): ReturnType<
     env: toEnv(options.env),
     ...(options.backendRoot ? { backendRoot: options.backendRoot } : {}),
   });
+}
+
+/** Polls the session's unit notifications, turning notifications off for good if the path fails. */
+export function pollLiveSession(session: LiveSessionService): ServerMessage[] {
+  try {
+    return session.pollUnitNotifications();
+  } catch (error) {
+    session.notificationsActive = false;
+    throw error;
+  }
+}
+
+/** Awaits a teardown whose process may already be gone or busy stopping elsewhere. */
+export async function quietly(close: () => void | Promise<void>): Promise<void> {
+  try {
+    await close();
+  } catch {
+    // Best-effort cleanup at shutdown: the owning process may already be gone.
+  }
 }

@@ -115,11 +115,11 @@ async function readCatalogResources(resources: string): Promise<{
   return { definitions, tree, controls };
 }
 
-/** Returns the session options. */
-function sessionOptions(captureManifest: unknown): DemoSessionOptions {
+/** Returns the session options, sharing the loaded settings record with the session so a later save keeps every choice. */
+function sessionOptions(captureManifest: unknown, settings: unknown): DemoSessionOptions {
   const rules = captureRules(captureManifest);
   return {
-    settings: {},
+    settings: isRecord(settings) ? settings : {},
     pictures: {},
     ...(rules ? { iconRules: rules, pickerGroups: pickerGroups(rules) } : {}),
   };
@@ -152,7 +152,7 @@ export async function loadDemoCatalog(input: DemoCatalogInput): Promise<LoadedDe
   });
   return {
     catalog: assembleCatalog(built, definitions, controls),
-    options: sessionOptions(captureManifest),
+    options: sessionOptions(captureManifest, input.settings),
     folders: art.folder,
   };
 }

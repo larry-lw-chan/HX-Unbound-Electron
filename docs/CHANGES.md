@@ -3,6 +3,69 @@
 This changelog describes the behaviour of the Electron desktop app in this repository. Earlier releases were
 script-based macOS/Windows launchers; those are retired and their old manuals are no longer shipped.
 
+## Live preset files (.hlx, .hls, .hlb)
+
+- The live worker now answers the `files` parity family through `PresetFileService`: the preset-file port is built
+  over the stored-place port, the live edit buffer, the HLX catalog and a pure tone→preset-blob builder
+  (`liveToneBlob.ts`). Exporting the loaded preset and the loaded setlist now runs on the connected Floor; on
+  hardware, `exportPreset` wrote a 4.7 KB `.hlx` and `exportSetlist` wrote a 73.8 KB `.hls` holding its 128 presets;
+  `importPresets` from that `.hlx` into `setlist 0 / number 4` took ~2 s and the place read back as “Essex A30”,
+  then a presets restore put “US Deluxe Nrm” back.
+- `test/unit/floor-parity-tone-blob.test.ts` checks the tone→blob converter against the synthetic fixtures;
+  `floor-parity-files-live.test.js` stays the service-level suite.
+
+## Live-look stack wired into the live worker
+
+- The live worker now builds `LiveLookService` over `LinkBridgeHost` and the pinned `floor_look.py` worker
+  (`src/main/workers/LiveLookWorker.ts`). Its `liveLook` ask accepts `{what:"enable"|"change"|"close", record}`;
+  enable is gated on the Floor's own reported `bridgePort`/`liveLook` capabilities and every state change emits the
+  existing `liveLook` message. The service and its persistent session are torn down with the hardware session.
+- On the connected Helix Floor `liveLook {what:"enable"}` emitted `status:"unavailable"`, `bridge:"no-bridge-port"`
+  with the capability reason, and `close` returned to `off`. No live look could be run on this Floor (no bridge
+  port); a renderer control to enable live look is still not mounted.
+
+## Whole-Floor backup: live port and dialogs
+
+- The live worker now builds `ParityBackupService` over a live `ParityFloorPort` (`LiveBackupFloorPort.ts`):
+  backup reads every setlist (presets as `.hlx` tone content for the `.hxb`), IRs and named settings; the restore
+  reads the current Floor state and has per-unit write paths for presets, IRs and settings.
+- The backup File-menu actions now choose their paths through the main-process dialogs (`LibraryBackupDialogs.ts`,
+  `backupChosen` message) and the worker receives them as `path` / `folder` fields; setlist rename, favourites and
+  user defaults are not included by this build yet.
+- Restore now opens a preview before writing anything: the `preview` backup request reads the `.hxb` and plans its
+  units without touching the Floor, the `restorePreview` message lands in the Workbench server snapshot, and the
+  mounted `RestorePreviewHost`/`RestoreDialog` lists the differing units per part. Confirm sends `restore` with the
+  chosen parts (Cancel just clears the preview).
+- On hardware a whole-Floor backup was created in ~25 s: “Backup saved: 311 presets, 1 IRs, 0 favourites, 0
+  damaged kept.” `toneToPresetBlob` now also carries paired cab parameter values, the tone's split/join attach
+  positions and models, and its snapshot names, flags, tempo and per-slot enabled states. A failed read-back check
+  puts the previous place content back.
+- After those fixes a hardware restore of `presets` confirmed the overwritten setlist 1 / preset 003 (“German Xtra
+  Red”) with “Restored 1 unit.” The restored blob has a different byte fingerprint from the original (the tone was
+  rebuilt through the importer) while the read-back tone is equal, and the journal ends `complete` /
+  `confirmed`.
+
+## Stored-place parity actions on the live Floor
+
+- The live worker now builds the stored-place service over the connected editor and injects it as the session's
+  parity port: `places` read/list, Save As, rename, copy/paste, insert/move and their tickets answer instead of
+  "That action is not available in this session yet."
+- `LivePresetPlacePort` reads and writes stored presets through the editor's librarian channel, keeps content files
+  under the app data folder and uses `FloorPlaceProtocol`'s read-compare-write-read-back. A live read of setlist 1
+  returned its 128 places on the connected Floor.
+- `test/unit/floor-parity-live-place-port.test.ts` covers read, a tested write (`saveAs`), copy/paste with replaced
+  content kept, and rename.
+
+## Downloaded Art pack kept when a look changes
+
+- A Floor look change no longer drops the "Show gear as" choice from `settings.json`. The live session had its own
+  empty settings object instead of the record loaded from `settings.json`, so `changeLook` saved only the look keys;
+  the next start lost `showGearAs`, `realNames` and `realGearArt` and fell back to the 3D renders even though the
+  downloaded real-gear Art pack was installed. The catalog loader now shares the loaded settings record with the
+  session (`demo-host-catalog.test.ts`).
+- The Art packs page no longer claims a real-gear pack is on the Floor when the Floor reading has no gear overlay
+  (`floor-state.test.ts`).
+
 ## Standalone parity: validation record and final review
 
 - `docs/QUICKSTART-VALIDATION.md` records the quickstart automated scenarios (mapped to the tests that prove them)

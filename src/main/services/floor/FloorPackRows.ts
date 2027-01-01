@@ -56,13 +56,14 @@ function gearRow(
   overlay: Packs | null,
   known: boolean,
 ): Packs {
+  const shown = overlay === null ? null : (overlay["variant"] ?? "named");
   return {
     id: `real-${variant}`,
     kind: "gear",
     group: "helix",
     in_use: want === variant,
     pc: pcCell(variant, options.installed[variant] ?? { installed: false }, options.art),
-    floor: floorCell(known && (overlay?.["variant"] ?? "named") === variant, source, options.partial, {
+    floor: floorCell(known && shown === variant, source, options.partial, {
       showing: true,
       count: overlay?.["count"] ?? null,
     }),

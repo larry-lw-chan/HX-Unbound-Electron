@@ -348,9 +348,13 @@ test("the parity choose kinds hand the chosen setlist and bundle files to the pa
   const folder = tempDir();
   const hlxTarget = path.join(folder, "preset.hlx");
   const hls = path.join(folder, "Set List.hls");
+  const backupTarget = path.join(folder, "Floor.hxb");
   fs.writeFileSync(hls, "helix-bytes");
   const dialog = fakeDialog({
-    save: [{ canceled: false, filePath: hlxTarget }],
+    save: [
+      { canceled: false, filePath: hlxTarget },
+      { canceled: false, filePath: backupTarget },
+    ],
     open: [{ canceled: false, filePaths: [hls] }],
   });
   const library = createLibrary({
@@ -375,8 +379,9 @@ test("the parity choose kinds hand the chosen setlist and bundle files to the pa
   assert.deepEqual(dialog.calls[1].options.filters[0].extensions, ["hls"]);
 
   const backed = await library.choose({ kind: "backup" });
-  assert.equal(backed[0].type, "notice");
-  assert.equal(dialog.calls.length, 2);
+  assert.equal(backed[0].type, "backupChosen");
+  assert.deepEqual(backed[0].request, { what: "create", path: backupTarget });
+  assert.deepEqual(dialog.calls[2].options.filters[0].extensions, ["hxb"]);
 });
 
 test("a failed library request reports the server status instead of parsing its body", async () => {

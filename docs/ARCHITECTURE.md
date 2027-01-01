@@ -267,8 +267,9 @@ The design record is `specs/001-standalone-feature-parity/` (spec, plan, tasks, 
   The live worker answers the `updates` ask through `LiveWorkerUpdates` (open an approved page in the player's
   browser with the same allowlist) and receives the app version with its open options (`LiveWorkerBoot` holds the
   boot-message helper). `domain/backend/floorlook/liveLookState.ts` is the live-look state model (off / reading /
-  onFloorSaving / upToDate / unsaved / unavailable) and its capability messages; the link-bridge host and the live
-  path are not built yet. `domain/backend/firmware/captureVersionPlaces.ts` maps the one-number capture layout's
+  onFloorSaving / upToDate / unsaved / unavailable) and its capability messages; the live worker now builds the
+  `LiveLookService`/`LinkBridgeHost`/`FloorLiveSession` stack in `src/main/workers/LiveLookWorker.ts` and routes the
+  `liveLook` ask. `domain/backend/firmware/captureVersionPlaces.ts` maps the one-number capture layout's
   version places (1..5), and `ampNumbers.ts` builds the one-number amp view from a store list.
   `capabilities.auxSupport` gates Command Center/Favorites/Global EQ on a current Floor identity.
 - **Renderer**: `BackupService`/`JobService`, `BackupJobs`, `RestoreDialog`, the `job`/`places` fields of
