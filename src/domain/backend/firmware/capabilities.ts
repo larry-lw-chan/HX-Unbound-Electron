@@ -230,3 +230,30 @@ function identifyStore(value: unknown): FirmwareCapabilities["captureStore"] | n
     ...(value.versions === 1 && kinds.includes("original") ? { versionRegion: true } : {}),
   };
 }
+
+export type ParityFeature = "versionStore" | "bridgePort" | "liveLook";
+
+export interface ParitySupport {
+  features: Record<ParityFeature, boolean>;
+  reasons: Partial<Record<ParityFeature, string>>;
+}
+
+/** Capability-gated parity features: a missing firmware answer is a stated reason, never a silent enable. */
+export function paritySupport(state: FirmwareCapabilityState): ParitySupport {
+  const empty: Record<ParityFeature, boolean> = { versionStore: false, bridgePort: false, liveLook: false };
+  if (state.status !== "current") {
+    const reason = state.status === "historical" ? "The Floor must be identified again." : state.reason;
+    return { features: empty, reasons: { versionStore: reason, bridgePort: reason, liveLook: reason } };
+  }
+  const capabilities = state.capabilities;
+  const versionStore = capabilities.captureStore.versionRegion === true;
+  const bridgePort = capabilities.bridgePort === true;
+  return {
+    features: { versionStore, bridgePort, liveLook: bridgePort && capabilities.liveLook === true },
+    reasons: {
+      ...(versionStore ? {} : { versionStore: "This firmware has no capture-store version region." }),
+      ...(bridgePort ? {} : { bridgePort: "This firmware does not report the editor bridge port." }),
+      ...(bridgePort && capabilities.liveLook === true ? {} : { liveLook: "Live look needs the bridge port." }),
+    },
+  };
+}

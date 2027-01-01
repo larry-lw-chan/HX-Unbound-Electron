@@ -19,6 +19,10 @@ import type { SnapshotAmpProgress, SnapshotAmpResult } from "../types/snapshotAm
 import type { SettingsChangeOutcome, SettingsReading } from "../types/floorSettings";
 import type { MetronomeOutcome, MetronomeState } from "../types/metronome";
 import type { TransferOutcome } from "../types/floorCapture";
+import type { FloorJobView, PlacesEvent } from "../types/floorPlaces";
+import type { CommandCenterView, FavouritesView, GlobalEqState } from "../types/floorAux";
+import type { LookState, ToneViewState } from "../types/floorLookLive";
+import type { UpdateCheckResult } from "../types/updates";
 
 interface NoticeMessage {
   type: "notice";
@@ -150,6 +154,38 @@ interface CaptureTransferMessage {
   name?: string;
   drawer?: "captures" | "irs";
 }
+interface JobMessage {
+  type: "job";
+  job: FloorJobView;
+}
+interface PlacesMessage {
+  type: "places";
+  places: PlacesEvent;
+}
+interface FavouritesMessage {
+  type: "favourites";
+  favourites: FavouritesView;
+}
+interface CommandCenterMessage {
+  type: "commandCenter";
+  commandCenter: CommandCenterView;
+}
+interface GeqMessage {
+  type: "geq";
+  geq: GlobalEqState;
+}
+interface UpdatesMessage {
+  type: "updates";
+  updates: UpdateCheckResult;
+}
+interface LiveLookMessage {
+  type: "liveLook";
+  look: LookState;
+}
+interface ToneViewMessage {
+  type: "toneView";
+  toneView: ToneViewState;
+}
 
 export type ServerMessage =
   | NoticeMessage
@@ -183,6 +219,14 @@ export type ServerMessage =
   | VersionChangeMessage
   | VersionChangeProgressMessage
   | VersionChangePlanMessage
-  | CaptureTransferMessage;
+  | CaptureTransferMessage
+  | JobMessage
+  | PlacesMessage
+  | FavouritesMessage
+  | CommandCenterMessage
+  | GeqMessage
+  | UpdatesMessage
+  | LiveLookMessage
+  | ToneViewMessage;
 
 /** The static boot configuration the app injects as /api/boot.js. */

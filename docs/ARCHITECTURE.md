@@ -229,3 +229,22 @@ release-artifact check rejects packaging configuration that would bundle Line 6 
 data. Linux is a fully supported test and packaging target (Ubuntu CI, `scripts/build-linux.sh`, AppImage/.deb) and
 its package carries the same bundled Python runtime; its packaged smoke imports a synthetic fixture, removes the source
 and restarts the app under a virtual display.
+
+## 6. Standalone parity foundation (in progress)
+
+The design record is `specs/001-standalone-feature-parity/` (spec, plan, tasks, contracts, data model).
+
+- **Shared**: `src/shared/types/floor*.ts` and `src/shared/protocol/` carry the parity DTOs, action names and the
+  `job`/`places`/`favourites`/`commandCenter`/`geq`/`updates`/`liveLook`/`toneView` messages.
+- **Domain**: `firmware/workerPlaceProtocol.ts` and `workerAuxProtocol.ts` are the runtime-validated request schemas;
+  `floorplaces/` holds the backup plan/identity, restore plan/journal, outcome helpers and the restorable-settings
+  classification; `floorfiles/` holds the tone reuse wrapper and the `.hxb` container codec.
+- **Main**: `services/floor/FloorJobService`, `FloorJobJournal`, `FloorWriteGuard`, `ReplacedContentStore`,
+  `FloorPresetIndex`, `FloorIrIndex`, `FloorPlaceProtocol` (with `UsbPlaceDevice` over the editor librarian channel),
+  `BackupJob`, `RestoreJob`, `ExtractBackupService` and the sender-checked `FloorJobIpcController`. Place operations
+  are implemented; the auxiliary worker operations still return an explicit "not wired yet" refusal.
+- **Renderer**: `BackupService`/`JobService`, `BackupJobs`, `RestoreDialog`, the `job`/`places` fields of
+  `ServerSnapshot`, and the backup File-menu entries.
+
+The foundation is not wired end-to-end yet: `.hxb` part-content mapping and the host-side backup action remain
+open, so users cannot yet create a real whole-Floor backup.

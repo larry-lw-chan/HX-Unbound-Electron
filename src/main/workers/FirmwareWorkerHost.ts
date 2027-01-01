@@ -17,6 +17,7 @@ import { FloorSettingsService } from "../services/floor/FloorSettingsService";
 import type { FloorSettingsPort, FloorSettingsWorkerResult } from "../services/floor/FloorSettingsWorker";
 import { LiveFloorSettingsPort } from "../services/floor/LiveFloorSettingsPort";
 import { FirmwareOperationQueue } from "./FirmwareOperationQueue";
+import { placeWorkerResponse } from "./FloorPlaceWorker";
 import {
   permanentCaptureResponse,
   versionStoreResponse,
@@ -85,7 +86,9 @@ function operationKind(request: FirmwareWorkerRequest): DeviceOperationKind {
   if (request.method === "capture-store") return "capture";
   if (request.method === "permanent-capture") return "capture";
   if (request.method === "settings") return "settings-change";
-  return "metronome-change";
+  if (request.method === "metronome") return "metronome-change";
+  if (request.method === "place") return "place-operation";
+  return "aux-operation";
 }
 
 /** Serializes firmware work in the USB worker and translates it to the worker's response envelope. */
@@ -154,6 +157,9 @@ export class FirmwareWorkerHost {
     }
     if (request.method === "settings") return this.settingsResponse(session, request);
     if (request.method === "metronome") return this.metronomeResponse(session, request);
+    if (request.method === "place") return placeWorkerResponse(session, request);
+    if (request.method === "parity-aux")
+      return session === null ? noSessionResponse(request.id) : unwiredResponse(request.id);
     if (session === null)
       return { id: request.id, ok: false, error: { code: "NO_SESSION", message: "No live session is open." } };
     const state = this.capabilityState(session);

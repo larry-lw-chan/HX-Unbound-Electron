@@ -13,8 +13,10 @@ import type {
   FirmwareWorkerRequest,
   FirmwareWorkerResponse,
   MetronomeWorkerParams,
+  PlaceWorkerParams,
   PermanentCaptureWorkerParams,
   SettingsWorkerParams,
+  AuxWorkerParams,
 } from "../../../domain/backend/firmware/workerProtocol";
 import { FirmwareOperationQueue } from "../../workers/FirmwareOperationQueue";
 
@@ -58,6 +60,16 @@ export class FirmwareOperationService {
   /** Sends a context-guarded metronome read/change. */
   async metronome(params: MetronomeWorkerParams, target: DeviceOperationTarget = {}): Promise<DeviceOperation> {
     return this.run("metronome", target, async (id) => ({ id, method: "metronome", params }));
+  }
+
+  /** Sends one stored-place read/list/write operation with its expected-before fingerprint. */
+  async place(params: PlaceWorkerParams, target: DeviceOperationTarget = {}): Promise<DeviceOperation> {
+    return this.run("place", target, async (id) => ({ id, method: "place", params }));
+  }
+
+  /** Sends one auxiliary operation: favourites, Command Center, Global EQ, fingerprints or capture numbers. */
+  async aux(params: AuxWorkerParams, target: DeviceOperationTarget = {}): Promise<DeviceOperation> {
+    return this.run("parity-aux", target, async (id) => ({ id, method: "parity-aux", params }));
   }
 
   /** Returns the current operation snapshot by id. */
@@ -108,5 +120,7 @@ function operationKind(method: FirmwareWorkerRequest["method"]): DeviceOperation
   if (method === "capture-store") return "capture";
   if (method === "permanent-capture") return "capture";
   if (method === "settings") return "settings-change";
-  return "metronome-change";
+  if (method === "metronome") return "metronome-change";
+  if (method === "place") return "place-operation";
+  return "aux-operation";
 }

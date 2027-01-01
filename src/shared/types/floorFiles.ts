@@ -1,0 +1,75 @@
+// Shared DTOs for HX Edit compatible files (.hlx/.hls/.hlb/.hxb/.fav) and whole-Floor backup content.
+// Preset and IR bytes stay in files; these records carry names, fingerprints and file references only.
+
+import type { PresetFingerprint } from "./floorPlaces";
+
+export type BackupFormat = "hxb";
+
+export interface BackupPreset {
+  setlist: number;
+  number: number;
+  name: string;
+  /** The preset bytes as an app-managed file reference. */
+  contentRef: string;
+  fingerprint?: PresetFingerprint;
+}
+
+export interface BackupDamagedPreset {
+  setlist: number;
+  number: number;
+  name: string;
+  bytesHex: string;
+}
+
+export interface BackupIr {
+  slot: number;
+  name: string;
+  hash: string;
+  contentRef: string;
+}
+
+export interface BackupSetting {
+  identifier: string;
+  name: string;
+  kind: "number" | "string" | "boolean";
+  value: string | number | boolean;
+  range?: { min?: number; max?: number; values?: string[] };
+}
+
+export interface BackupFavourite {
+  number?: number;
+  name: string;
+  category?: string;
+  symbol?: string;
+  form?: string;
+  block?: Record<string, unknown>;
+  floor?: Record<string, unknown>;
+}
+
+export interface BackupUserDefault {
+  key: { primaryModel: string; composite?: boolean; fxType?: number };
+  values: Record<string, number | string | boolean>;
+}
+
+/** One `.hxb` backup: every stored preset, IR, named setting, favourite and setlist name. */
+export interface FloorBackup {
+  format: BackupFormat;
+  version: number;
+  setlists: { index: number; name: string; presets: BackupPreset[] }[];
+  irs: BackupIr[];
+  settings: BackupSetting[];
+  favourites: BackupFavourite[];
+  userDefaults: BackupUserDefault[];
+  damaged: BackupDamagedPreset[];
+  /** Content identity (hash) used to recognise the same backup after it moves. */
+  identity: string;
+}
+
+export type BackupRequest =
+  { what: "create" } | { what: "extract" } | { what: "restore" } | { what: "restoreContinue" } | { what: "filesStop" };
+
+export type FileImportAsk = "loadedSetlist" | "allSetlists";
+
+export type PresetFileRequest =
+  | { what: "importSetlist" | "importBundle" | "importPresets"; paths: string[] }
+  | { what: "exportSetlist" | "exportBundle" | "exportPreset"; seen?: { setlist: number; number: number } };

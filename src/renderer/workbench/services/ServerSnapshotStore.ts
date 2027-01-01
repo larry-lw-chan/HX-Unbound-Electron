@@ -7,6 +7,7 @@ import type { FloorLookState } from "../../../shared/types/floor";
 import type { LibraryState } from "../../../shared/types/library";
 import type { PresetState } from "../../../shared/types/preset";
 import type { ToneTrayState } from "../../../shared/types/tone3000";
+import type { FloorJobView, PlacesEvent } from "../../../shared/types/floorPlaces";
 import { traceAppliedState } from "../../../domain/backend/live/liveSyncTrace";
 
 export const SERVER_FIELDS = [
@@ -40,6 +41,10 @@ export interface ServerSnapshot {
   previews: unknown[];
   visible: boolean;
   toneTray: ToneTrayState | null;
+  /** The one long Floor job the user can see, stop and resume. */
+  job?: FloorJobView | null;
+  /** The latest stored-place operation message (names, ask, done). */
+  places?: PlacesEvent | null;
 }
 
 /** Returns a fresh empty snapshot with the given visibility flag. */
@@ -61,6 +66,8 @@ export function emptySnapshot(visible: boolean): ServerSnapshot {
     previews: [],
     visible,
     toneTray: null,
+    job: null,
+    places: null,
   };
 }
 
@@ -83,6 +90,8 @@ const SNAPSHOT_UPDATERS: Record<string, SnapshotUpdater> = {
   previews: (snapshot, input) => ({ ...snapshot, previews: array(input.previews) }),
   shown: (snapshot, input) => ({ ...snapshot, visible: input.shown === true }),
   session: (snapshot, input) => reduceSession(snapshot, input),
+  job: (snapshot, input) => ({ ...snapshot, job: (input.job as FloorJobView | null) ?? null }),
+  places: (snapshot, input) => ({ ...snapshot, places: (input.places as PlacesEvent | null) ?? null }),
 };
 
 /** Applies a state snapshot unless its epoch/revision metadata is older than the one already shown. */

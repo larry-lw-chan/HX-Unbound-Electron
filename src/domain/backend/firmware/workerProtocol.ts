@@ -9,6 +9,8 @@ import {
   type CaptureStoreWorkerParams,
   type PermanentCaptureWorkerParams,
 } from "./workerCaptureProtocol";
+import { parseAuxParams, type AuxWorkerParams } from "./workerAuxProtocol";
+import { parsePlaceParams, type PlaceWorkerParams } from "./workerPlaceProtocol";
 
 type SettingsAction = "read" | "change";
 
@@ -16,6 +18,8 @@ type SettingsAction = "read" | "change";
 type SettingScalar = string | number | boolean;
 
 export type { CaptureStoreWorkerParams, PermanentCaptureWorkerParams } from "./workerCaptureProtocol";
+export type { AuxWorkerParams } from "./workerAuxProtocol";
+export type { PlaceWorkerParams } from "./workerPlaceProtocol";
 
 export interface SettingsWorkerParams {
   action: SettingsAction;
@@ -68,12 +72,26 @@ interface MetronomeWorkerRequest extends WorkerBase {
   params: MetronomeWorkerParams;
 }
 
+/** A stored-place operation carries a fingerprint for its expected-before check. */
+interface PlaceWorkerRequest extends WorkerBase {
+  method: "place";
+  params: PlaceWorkerParams;
+}
+
+/** Auxiliary operations: favourites, Command Center, Global EQ, preset fingerprints and capture numbers. */
+interface AuxWorkerRequest extends WorkerBase {
+  method: "parity-aux";
+  params: AuxWorkerParams;
+}
+
 export type FirmwareWorkerRequest =
   | CapabilitiesWorkerRequest
   | CaptureStoreWorkerRequest
   | PermanentCaptureWorkerRequest
   | SettingsWorkerRequest
-  | MetronomeWorkerRequest;
+  | MetronomeWorkerRequest
+  | PlaceWorkerRequest
+  | AuxWorkerRequest;
 
 /** The worker's response mirrors the request id and never invents success for an unknown result. */
 export type FirmwareWorkerResponse =
@@ -172,6 +190,14 @@ export function parseFirmwareWorkerRequest(value: unknown): FirmwareWorkerReques
   if (value.method === "metronome") {
     const params = parseMetronomeParams(value.params);
     return params === null ? null : { ...base, method: "metronome", params };
+  }
+  if (value.method === "place") {
+    const params = parsePlaceParams(value.params);
+    return params === null ? null : { ...base, method: "place", params };
+  }
+  if (value.method === "parity-aux") {
+    const params = parseAuxParams(value.params);
+    return params === null ? null : { ...base, method: "parity-aux", params };
   }
   return null;
 }

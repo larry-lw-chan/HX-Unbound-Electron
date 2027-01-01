@@ -10,6 +10,7 @@ import FloorLookView from "./views/FloorLookView";
 import LevelsView from "./views/LevelsView";
 import LibraryView from "./views/LibraryView";
 import Tone3000View from "./views/Tone3000View";
+import BackupJobs from "./floor-parity/BackupJobs";
 import type { ToneStatus } from "../view-models";
 
 const boot =
@@ -101,6 +102,7 @@ export default function WorkbenchView() {
           </>
         ) : null}
       </header>
+      <BackupJobs />
       <div className="vbody" id="vbody">
         {view}
       </div>

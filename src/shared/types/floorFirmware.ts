@@ -42,6 +42,10 @@ export interface FirmwareCapabilities {
   namBlocks: readonly FirmwareNamBlock[];
   settingsTable: FirmwareSettingsTable;
   metronome: boolean;
+  /** The Floor carries the editor link bridge port; live look and the pinned look tool need it. */
+  bridgePort?: boolean;
+  /** The bridge can carry live look changes at once (reported by firmware that offers it). */
+  liveLook?: boolean;
   capturedAt: string;
 }
 

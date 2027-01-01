@@ -9,7 +9,9 @@ export type DeviceOperationKind =
   | "snapshot-amp"
   | "settings-change"
   | "settings-file"
-  | "metronome-change";
+  | "metronome-change"
+  | "place-operation"
+  | "aux-operation";
 
 export type DeviceOperationState =
   | "queued"

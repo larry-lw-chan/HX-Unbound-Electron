@@ -30,11 +30,16 @@ interface ToneKeyResult {
   error?: string;
 }
 
-export type MenuAction = "tuner" | "nextPreset" | "reloadFloor";
+export type MenuAction = "tuner" | "nextPreset" | "reloadFloor" | "backupCreate" | "backupExtract" | "backupRestore";
 
 export interface CommandRequest {
   name: string;
   value?: unknown;
+}
+
+/** The renderer's request to stop the running whole-Floor job or continue a stopped restore. */
+export interface FloorJobRequest {
+  what: "stop" | "resumeRestore";
 }
 
 interface IpcInvokeMap {
@@ -49,6 +54,7 @@ interface IpcInvokeMap {
   [IPC_CHANNELS.keyRemove]: { request: void; response: ToneKeyResult };
   [IPC_CHANNELS.keyClose]: { request: void; response: boolean };
   [IPC_CHANNELS.settingsFiles]: { request: SettingsFileDialogRequest; response: SettingsFileDialogResult };
+  [IPC_CHANNELS.floorJob]: { request: FloorJobRequest; response: boolean };
 }
 
 export type InvokeChannel = keyof IpcInvokeMap;

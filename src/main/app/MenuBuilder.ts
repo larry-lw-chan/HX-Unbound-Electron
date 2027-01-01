@@ -9,6 +9,9 @@ export interface MenuActions {
   importJson(): unknown;
   exportPreset(): unknown;
   exportHls(): unknown;
+  backupCreate(): unknown;
+  backupExtract(): unknown;
+  backupRestore(): unknown;
   tuner(): unknown;
   toneKey(): unknown;
   catalog(): unknown;
@@ -26,6 +29,9 @@ export const MENU_ACTION_NAMES = [
   "importJson",
   "exportPreset",
   "exportHls",
+  "backupCreate",
+  "backupExtract",
+  "backupRestore",
   "tuner",
   "toneKey",
   "catalog",
@@ -121,6 +127,10 @@ export class MenuBuilder {
         this.item("Import Preset JSON…", "importJson"),
         this.item("Export Preset JSON…", "exportPreset", { accelerator: "CmdOrCtrl+S" }),
         this.item("Export Helix File…", "exportHls"),
+        this.separator(),
+        this.item("Create Backup (HXB)…", "backupCreate"),
+        this.item("Extract Backup…", "backupExtract"),
+        this.item("Restore Backup…", "backupRestore"),
         this.separator(),
         this.item("Reload From Helix Floor", "reloadFloor"),
         this.separator(),

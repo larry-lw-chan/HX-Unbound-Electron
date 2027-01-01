@@ -38,7 +38,12 @@ export const CMD_SAVE_PRESET = 0x47;
 export const CMD_RENAME_PRESET = 0x06;
 export const CMD_LIB_PRESET_LIST = 0x01;
 export const CMD_LIB_RENAME_PRESET = 0x03;
+export const CMD_LIB_READ_PRESET = 0x04;
+export const CMD_LIB_WRITE_PRESET = 0x08;
 export const INFO_COMMAND = 0x4f;
+export const K_ENTRY_7B = 0x7b;
+export const K_ENTRY_7C = 0x7c;
+export const K_ENTRY_7D = 0x7d;
 
 export const CMD_SET_MODEL = 40;
 export const CMD_SET_PARAM = 30;

@@ -18,12 +18,14 @@ import type { LiveSessionWorkerClient } from "../services/LiveSessionWorkerClien
 import type { DemoApiService } from "../services/DemoApiService";
 import type { ILibraryDialogService, LibraryOptions } from "../services/LibraryDialogService";
 import { LibraryDialogService } from "../services/LibraryDialogService";
+import { FloorJobService } from "../services/floor/FloorJobService";
 import { registerSettingsIpc } from "../ipc/FloorSettingsIpcController";
 import { IpcRouter } from "../ipc/IpcRouter";
 import { LibraryIpcController } from "../ipc/LibraryIpcController";
 import { PresetIpcController } from "../ipc/PresetIpcController";
 import { SessionIpcController } from "../ipc/SessionIpcController";
 import { ToneKeyIpcController } from "../ipc/ToneKeyIpcController";
+import { FloorJobIpcController } from "../ipc/FloorJobIpcController";
 
 export type { ApplicationOptions };
 
@@ -42,6 +44,8 @@ export class Application {
   private catalogDialog!: CatalogDialog;
   private catalogBootstrap!: CatalogBootstrap;
   private catalogGenerationId: string | null = null;
+  /** The one long Floor job service; its progress messages go to the Workbench window. */
+  readonly jobs: FloorJobService;
 
   /** Initializes the Application instance and its dependencies. */
   constructor(options: ApplicationOptions) {
@@ -61,6 +65,7 @@ export class Application {
       log: (line) => this.log(line),
     });
     this.createCatalog(options);
+    this.jobs = new FloorJobService((message) => this.windowManager.sendMessages([message]));
     this.router = new IpcRouter({
       ipcMain: options.ipcMain,
       /** Returns the main window. */
@@ -151,14 +156,12 @@ export class Application {
       version: `Electron ${process.versions.electron}`,
       credits: "The Workbench editor, in one app.",
     });
-    let started = false;
     try {
-      started = await this.startSession();
+      if (!(await this.startSession())) return;
     } catch (error) {
       await this.showFatal(error);
       return;
     }
-    if (!started) return;
     this.handleProtocol();
     this.registerIpc();
     this.createWorkbenchWindow();
@@ -209,6 +212,7 @@ export class Application {
     this.router.register(new SessionIpcController({ getLocalApi: () => this.localApi }));
     this.router.register(new ToneKeyIpcController(this.options.toneKey));
     registerSettingsIpc(this.router, this.windowManager, this.options);
+    this.router.register(new FloorJobIpcController({ getJobs: () => this.jobs }));
   }
 
   /** Creates the workbench window. */

@@ -57,6 +57,12 @@ export function applicationMenuActions(deps: ApplicationMenuDeps): MenuActions {
     exportPreset: () => tool(() => library().exportPreset()),
     /** Exports the hls. */
     exportHls: () => tool(() => library().exportHls()),
+    /** Asks the page for a whole-Floor backup file. */
+    backupCreate: () => deps.sendPageAction("backupCreate"),
+    /** Asks the page to extract a backup. */
+    backupExtract: () => deps.sendPageAction("backupExtract"),
+    /** Asks the page to restore a backup. */
+    backupRestore: () => deps.sendPageAction("backupRestore"),
     /** Implements the `tuner` helper in the application menu module. */
     tuner: () => deps.sendPageAction("tuner"),
     /** Returns the tone key. */
