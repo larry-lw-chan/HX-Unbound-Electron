@@ -10,18 +10,11 @@ import type {
   TransferOutcome,
 } from "../../shared/types/floorCapture";
 import type { ServerMessage } from "../../shared/protocol/messages";
-import { sha256 } from "../../domain/backend/session/sha256";
+import { ampIdOfIdentity } from "../../domain/backend/firmware/ampNumbers";
 import { captureAddressLabel } from "../../domain/backend/firmware/captureTransfer";
 import { captureKindForVersionKey } from "./floor/FirmwareBlockService";
 import type { LiveSlotService } from "./LiveSlotService";
 import { capabilitiesForEditor } from "./floor/FirmwareBlockService";
-
-/** Stable 32-bit amplifier identity for a local capture; all of its versions share the same library id. */
-function captureAmpId(identity: string): string {
-  const hex = identity.toLowerCase().replace(/[^0-9a-f]/g, "");
-  if (hex.length >= 8) return hex.slice(0, 8);
-  return sha256(new TextEncoder().encode(identity)).slice(0, 8);
-}
 
 /** Resolves one library capture version into the exact immutable reference a transfer names. */
 export async function captureVersionReference(
@@ -34,7 +27,7 @@ export async function captureVersionReference(
     captureId: identity,
     version: captureKindForVersionKey(key) ?? "original",
     contentIdentity: payload.contentId,
-    ampId: captureAmpId(identity),
+    ampId: ampIdOfIdentity(identity),
   };
 }
 

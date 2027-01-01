@@ -400,6 +400,7 @@ export function startWorkbenchEngine(
     pickBlock,
     stickyNote,
     render,
+    ask,
   });
   bridge.setReceiver((message) => {
     receive(message);

@@ -1,6 +1,6 @@
 // The typed objects the preload scripts expose through contextBridge.
 
-import type { FloorJobRequest, MenuAction } from "./contracts";
+import type { FloorJobRequest, MenuAction, ToneViewReply, ToneViewRequest } from "./contracts";
 import type { ServerMessage } from "../protocol/messages";
 import type { BootConfig, LiveStatus } from "../types/app";
 import type { SettingsFileDialogRequest, SettingsFileDialogResult } from "../types/floorSettings";
@@ -23,6 +23,7 @@ export interface WorkbenchApi {
   onMenuAction(listener: MenuActionListener): () => void;
   settingsFiles(request: SettingsFileDialogRequest): Promise<SettingsFileDialogResult>;
   floorJob(request: FloorJobRequest): Promise<boolean>;
+  toneView(request: ToneViewRequest): Promise<ToneViewReply>;
 }
 
 export interface ToneKeyApi {

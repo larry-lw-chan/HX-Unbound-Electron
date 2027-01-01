@@ -6,3 +6,4 @@ export * from "./PresetIpcController";
 export * from "./FloorSettingsIpcController";
 export * from "./ToneKeyIpcController";
 export * from "./SessionIpcController";
+export * from "./ToneViewIpcController";

@@ -15,7 +15,12 @@ import {
 import { buildAmpNumbers } from "../../src/domain/backend/firmware/ampNumbers";
 import { parseCaptureParams } from "../../src/domain/backend/firmware/workerCaptureProtocol";
 import { numberActionResponse, numberListResponse } from "../../src/main/workers/CaptureNumberWorker";
-import { lateAmpVersions, missingAmpVersions, planAmpSend } from "../../src/main/services/floor/AmpNumberService";
+import {
+  decideNumberChange,
+  lateAmpVersions,
+  missingAmpVersions,
+  planAmpSend,
+} from "../../src/main/services/floor/AmpNumberService";
 import type { StoreEntry } from "../../src/shared/types/floorCapture";
 import type { CaptureKind } from "../../src/shared/types/floorFirmware";
 
@@ -349,5 +354,79 @@ describe("number-migrate-legacy worker answer", () => {
       params: { action: "number-migrate-legacy", number: 4, kind: "original", ampId: "amp-1", confirm: true },
     } as never;
     expect(numberActionResponse(request, adapter, "c")).toMatchObject({ result: "unchanged" });
+  });
+});
+
+describe("amp number change decisions", () => {
+  const use = { users: ["Clean", "Lead", "Rhythm", "Solo"], complete: true };
+
+  it("confirms a take-off or a move when stored presets use the number, naming them", () => {
+    const asked = decideNumberChange({ action: "take-off", from: 4, to: 4, use, linked: true });
+    expect(asked).toMatchObject({ allowed: false, needsConfirm: true, queued: false });
+    expect(asked.reason).toBe("Number 4 is used by Clean, Lead, Rhythm and 1 more. Take it off the Floor anyway?");
+    const confirmed = decideNumberChange({ action: "take-off", from: 4, to: 4, use, linked: true, confirmed: true });
+    expect(confirmed).toMatchObject({ allowed: true, needsConfirm: false, queued: false });
+    expect(decideNumberChange({ action: "change-number", from: 4, to: 9, use, linked: true }).reason).toContain(
+      "Change its number anyway?",
+    );
+  });
+
+  it("sends to the amp's own number without asking and sends to another number as a move", () => {
+    expect(decideNumberChange({ action: "send", from: 4, to: 4, use, linked: true })).toMatchObject({
+      allowed: true,
+      needsConfirm: false,
+    });
+    expect(decideNumberChange({ action: "send", from: 4, to: 9, use, linked: true })).toMatchObject({
+      allowed: false,
+      needsConfirm: true,
+    });
+  });
+
+  it("refuses while a known preset plays the number, and names the preset being edited", () => {
+    const played = decideNumberChange({
+      action: "take-off",
+      from: 4,
+      to: 4,
+      use: { ...use, playing: "Stage" },
+      linked: true,
+      confirmed: true,
+    });
+    expect(played.allowed).toBe(false);
+    expect(played.reason).toContain("Number 4 is played by Stage.");
+    const editing = decideNumberChange({
+      action: "change-number",
+      from: 4,
+      to: 9,
+      use: { users: [], complete: true, editing: true },
+      linked: true,
+    });
+    expect(editing.allowed).toBe(false);
+    expect(editing.reason).toContain("The preset you're editing plays number 4 (unsaved).");
+  });
+
+  it("refuses when the presets using the number could not all be read", () => {
+    const blocked = decideNumberChange({
+      action: "take-off",
+      from: 4,
+      to: 4,
+      use: { users: [], blocked: ["Broken"], complete: false },
+      linked: true,
+    });
+    expect(blocked.allowed).toBe(false);
+    expect(blocked.reason).toContain("Could not tell whether Broken plays number 4.");
+    const incomplete = decideNumberChange({
+      action: "take-off",
+      from: 4,
+      to: 4,
+      use: { users: [], complete: false },
+      linked: true,
+    });
+    expect(incomplete.reason).toContain("Could not tell whether a preset plays number 4.");
+  });
+
+  it("refuses without a link and never queues anything for later", () => {
+    const offline = decideNumberChange({ action: "send", from: 4, to: 4, use, linked: false });
+    expect(offline).toMatchObject({ allowed: false, needsConfirm: false, queued: false });
+    expect(offline.reason).toContain("The Floor link is not available. Nothing is queued.");
   });
 });

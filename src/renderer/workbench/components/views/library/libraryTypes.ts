@@ -2,6 +2,7 @@
 
 import type { SlotRow } from "../../../../../domain/workbench";
 import type { Block, PresetRef } from "../../../../../shared/types/preset";
+import type { AmpNumber } from "../../../../../shared/types/floorCapture";
 
 export type LibraryAsk = (name: string, value?: unknown) => void;
 export type LibraryConfirm = (message: string, okLabel?: string, withInput?: boolean | string) => Promise<unknown>;
@@ -89,6 +90,8 @@ export interface LibraryStateView {
   irs?: unknown;
   otherCaptures?: unknown;
   versionCaptures?: LibraryVersionCapture[];
+  /** The one-number amp view on a version-store Floor: every amp by number with its versions. */
+  amps?: AmpNumber[];
   blocks?: Block[];
   preset?: PresetRef | null;
   clearing?: number[];

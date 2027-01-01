@@ -14,6 +14,7 @@ import BackupJobs from "./floor-parity/BackupJobs";
 import PlaceNotice from "./floor-parity/PlaceNotice";
 import UpdateDialog from "./floor-parity/UpdateDialog";
 import FileReportNotice from "./floor-parity/FileReportNotice";
+import LiveLookChip from "./floor-parity/LiveLookChip";
 import type { ToneStatus } from "../view-models";
 
 const boot =
@@ -39,6 +40,7 @@ export default function WorkbenchView() {
   const tone = useWorkbenchStore((state) => state.server.tone);
   const updates = useWorkbenchStore((state) => state.server.updates ?? null);
   const fileReport = useWorkbenchStore((state) => state.server.fileReport ?? null);
+  const liveLook = useWorkbenchStore((state) => state.server.liveLook ?? null);
   const act = actions;
   let view: ReactNode = null;
   if (full === "presets") {
@@ -109,6 +111,7 @@ export default function WorkbenchView() {
       </header>
       <BackupJobs />
       <PlaceNotice />
+      <LiveLookChip look={liveLook} />
       {updates ? <UpdateDialog result={updates} onOpenPage={(url) => ask("updates", { what: "open", url })} /> : null}
       {fileReport ? (
         <FileReportNotice

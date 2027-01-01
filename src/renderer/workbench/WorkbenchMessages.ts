@@ -30,6 +30,7 @@ import { namePreferenceService } from "./services/NamePreferenceService";
 import { captureMigrationViewStore } from "./services/CaptureMigrationService";
 import { captureVersionView } from "./services/CaptureVersionService";
 import { settleDropMessages } from "./DropTransferView";
+import { toneViewClosed } from "./services/TonePreviewService";
 
 interface FacadeMessage {
   type?: string;
@@ -67,6 +68,7 @@ export interface WorkbenchMessageDeps {
   pickBlock: (block: Block, added?: boolean) => void;
   stickyNote: (words: unknown) => void;
   render: () => void;
+  ask?: (name: string, value?: unknown) => void;
 }
 
 /** Resolves the local pick against the host's latest selection without mutating prior snapshots. */
@@ -111,6 +113,7 @@ export function createWorkbenchReceiver(deps: WorkbenchMessageDeps): (input: Ser
     pick,
     stickyNote,
     render,
+    ask = () => undefined,
   } = deps;
   const server = createServerReader(store);
   return (input: ServerMessage) => {
@@ -123,7 +126,10 @@ export function createWorkbenchReceiver(deps: WorkbenchMessageDeps): (input: Ser
     if (input.type === "floorSettingsReading") namePreferenceService.observe(input.reading);
     const message = input as unknown as FacadeMessage;
     const priorState = store.getState().server.state;
+    const priorToneView = store.getState().server.toneView;
     store.getState().applyServerMessage(input);
+    if (message.type === "toneView")
+      toneViewClosed(ask, priorToneView?.open === true, store.getState().server.toneView?.open === true);
     if (input.type === "metronomeChange") {
       if (input.outcome.result === "confirmed" && priorState)
         metronomeDirtyState.markConfirmed(presetWordOf(priorState));

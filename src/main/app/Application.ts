@@ -1,6 +1,7 @@
 // The Electron app: lifecycle, backend startup, protocol serving, IPC registration, windows and menus. It owns no UI
 // logic; every service it calls is injected through the composition root.
 
+import { WebContentsView } from "electron";
 import type { Event as ElectronEvent } from "electron";
 
 import type { ApplicationOptions } from "./ApplicationOptions";
@@ -26,6 +27,8 @@ import { PresetIpcController } from "../ipc/PresetIpcController";
 import { SessionIpcController } from "../ipc/SessionIpcController";
 import { ToneKeyIpcController } from "../ipc/ToneKeyIpcController";
 import { FloorJobIpcController } from "../ipc/FloorJobIpcController";
+import { registerToneView } from "./ToneViewWiring";
+import { resolveDevTools } from "./ApplicationFlags";
 
 export type { ApplicationOptions };
 
@@ -50,7 +53,7 @@ export class Application {
   /** Initializes the Application instance and its dependencies. */
   constructor(options: ApplicationOptions) {
     this.options = options;
-    this.devTools = this.resolveDevTools();
+    this.devTools = resolveDevTools(options);
     this.windowManager = new WindowManager({
       app: options.app,
       BrowserWindow: options.BrowserWindow,
@@ -62,7 +65,7 @@ export class Application {
       windowTitle: options.windowTitle,
       devTools: this.devTools,
       /** Implements the `log` helper in the application module. */
-      log: (line) => this.log(line),
+      log: (line) => this.options.logger.log(line),
     });
     this.createCatalog(options);
     this.jobs = new FloorJobService((message) => this.windowManager.sendMessages([message]));
@@ -96,7 +99,7 @@ export class Application {
       paths: options.paths,
       env: options.env,
       platform: process.platform,
-      logger: { log: (line) => this.log(line) },
+      logger: { log: (line) => this.options.logger.log(line) },
     });
   }
 
@@ -213,6 +216,12 @@ export class Application {
     this.router.register(new ToneKeyIpcController(this.options.toneKey));
     registerSettingsIpc(this.router, this.windowManager, this.options);
     this.router.register(new FloorJobIpcController({ getJobs: () => this.jobs }));
+    registerToneView(this.router, {
+      newView: (webPreferences) => new WebContentsView({ webPreferences }),
+      window: () => this.windowManager.getMainWindow(),
+      send: (messages) => this.windowManager.sendMessages(messages),
+      pick: (toneId) => void this.liveClient?.handle({ name: "tone", value: { do: "pick", toneId: Number(toneId) } }),
+    });
   }
 
   /** Creates the workbench window. */
@@ -270,7 +279,7 @@ export class Application {
   /** Shows the fatal. */
   private async showFatal(error: unknown): Promise<void> {
     const detail = String((error as Error | undefined)?.message ?? error);
-    this.log(`fatal: ${detail}`);
+    this.options.logger.log(`fatal: ${detail}`);
     try {
       await this.options.messageDialog.showMessageBox({
         type: "error",
@@ -284,19 +293,5 @@ export class Application {
     }
     this.quitting = true;
     this.options.app.quit();
-  }
-
-  /** Resolves the dev tools. */
-  private resolveDevTools(): boolean {
-    return (
-      !this.options.app.isPackaged ||
-      this.options.argv.includes("--devtools") ||
-      this.options.env.HX_EDIT_UNBOUND_DEVTOOLS === "1"
-    );
-  }
-
-  /** Implements the `log` helper in the application module. */
-  private log(line: string): void {
-    this.options.logger.log(line);
   }
 }

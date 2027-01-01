@@ -5,6 +5,7 @@ import type { IPC_CHANNELS } from "./channels";
 import type { ServerMessage } from "../protocol/messages";
 import type { LiveStatus } from "../types/app";
 import type { SettingsFileDialogRequest, SettingsFileDialogResult } from "../types/floorSettings";
+import type { ToneViewBounds, ToneViewState } from "../types/floorLookLive";
 
 type LibraryChooseKind =
   | "nam"
@@ -79,6 +80,19 @@ export interface CommandRequest {
   value?: unknown;
 }
 
+/** The renderer's request to open, place, inspect or close the embedded TONE3000 view. */
+export type ToneViewRequest =
+  | { what: "open"; url: string; callback?: string }
+  | { what: "bounds"; bounds: ToneViewBounds | null }
+  | { what: "state" }
+  | { what: "close" };
+
+/** What the main tone view answers: its resulting state and whether the request was accepted. */
+export interface ToneViewReply {
+  state: ToneViewState;
+  ok: boolean;
+}
+
 /** The renderer's request to stop the running whole-Floor job or continue a stopped restore. */
 export interface FloorJobRequest {
   what: "stop" | "resumeRestore";
@@ -97,6 +111,7 @@ interface IpcInvokeMap {
   [IPC_CHANNELS.keyClose]: { request: void; response: boolean };
   [IPC_CHANNELS.settingsFiles]: { request: SettingsFileDialogRequest; response: SettingsFileDialogResult };
   [IPC_CHANNELS.floorJob]: { request: FloorJobRequest; response: boolean };
+  [IPC_CHANNELS.toneView]: { request: ToneViewRequest; response: ToneViewReply };
 }
 
 export type InvokeChannel = keyof IpcInvokeMap;

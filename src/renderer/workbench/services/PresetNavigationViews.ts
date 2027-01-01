@@ -54,6 +54,7 @@ export function buildSnapshotsModel(
   snapshotName: (index: number, saved: string) => string,
 ): Record<string, unknown> {
   const names = Array.isArray(state.snapshots) ? (state.snapshots as unknown as string[]) : [];
+  const colours = Array.isArray(state.snapshotColours) ? (state.snapshotColours as (number | null)[]) : [];
   const on = Number.isInteger(state.snapshot) ? (state.snapshot as number) : -1;
   const group = snapGroup ?? (on >= 4 ? 1 : 0);
   const first = group * 4;
@@ -63,7 +64,7 @@ export function buildSnapshotsModel(
     items: names.slice(first, first + 4).map((saved, i) => {
       const index = first + i;
       const name = snapshotName(index, saved);
-      return { index, name: name || "Snapshot " + (index + 1), on: index === on };
+      return { index, name: name || "Snapshot " + (index + 1), on: index === on, colour: colours[index] ?? null };
     }),
     more: names.length > 4,
     otherLabel: group ? "1–4" : "5–" + Math.min(8, names.length),

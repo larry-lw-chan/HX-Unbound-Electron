@@ -726,3 +726,36 @@ describe("ToneSessionPort", () => {
     });
   });
 });
+
+describe("ToneSession pick from the embedded view", () => {
+  it("loads the picked tone through the same download, library and link flow without the browser selection", async () => {
+    const result = setup();
+    expect(result.session.pickTone(42)).toBe(true);
+    await result.session.wait();
+    expect(result.selectCalls).toHaveLength(0);
+    expect(result.getToneCalls).toEqual([{ toneId: 42, token: "" }]);
+    expect(result.adds).toHaveLength(1);
+    expect(result.registered).toHaveLength(1);
+    expect(result.rememberCalls).toHaveLength(1);
+    expect(result.session.status).toMatchObject({ done: true, identity: "capture-1", tone_id: 42 });
+  });
+
+  it("refuses to pick while a selection is running and without a publishable key", () => {
+    const result = setup();
+    const port = new ToneSessionPort(result.session);
+    result.session.pickTone(42);
+    expect(result.session.pickTone(43)).toBe(false);
+    void result.session.cancel();
+    const keyless = setup({ readPublishableKey: () => "" });
+    expect(keyless.session.pickTone(42)).toBe(false);
+    expect(keyless.session.status.error).toContain("Publishable Key");
+  });
+
+  it("reports the started pick through the tone port and its page messages", () => {
+    const result = setup();
+    const port = new ToneSessionPort(result.session);
+    const messages = port.pick(42);
+    expect(messages[0]).toMatchObject({ type: "tone", tone: { running: true } });
+    expect(result.getToneCalls).toEqual([{ toneId: 42, token: "" }]);
+  });
+});

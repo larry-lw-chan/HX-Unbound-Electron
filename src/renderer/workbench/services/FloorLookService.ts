@@ -2,6 +2,15 @@
 // The page only projects the looks the session sends; every choice goes back as a "look" ask.
 
 import type { Block } from "../../../shared/types/preset";
+import { floorLookInputs, floorLookReading } from "../../../domain/backend/floorlook/floorLookInputs";
+import type { FloorLookInputs } from "../../../domain/backend/floorlook/floorLookInputs";
+import {
+  liveLookChip,
+  liveLookCloseWarning,
+  liveLookTakesChanges,
+} from "../../../domain/backend/floorlook/liveLookState";
+import type { LiveLookChip } from "../../../domain/backend/floorlook/liveLookState";
+import type { LookState } from "../../../shared/types/floorLookLive";
 import { runLookOp } from "./FloorLookActions";
 import type { FloorLookContext, FloorLookDeps, FloorLookOp, FloorLookState } from "./FloorLookContext";
 import { buildLookModel } from "./FloorLookModel";
@@ -99,6 +108,31 @@ export class FloorLookService {
     this.state.shown = key;
     this.deps.setLookView(buildLookModel(this.ctx) as unknown as LookViewModel);
     if (half) this.deps.dispatchTool("look");
+  }
+
+  /** The picture inputs the Floor's own look reading names; no .live.json file is needed for these. */
+  pictureInputs(): FloorLookInputs {
+    return floorLookInputs(floorLookReading(this.deps.server.floor));
+  }
+
+  /** The live look state the Floor reported; null when live look is off or not started. */
+  liveLook(): LookState | null {
+    return this.deps.server.liveLook ?? null;
+  }
+
+  /** Whether a look change now goes to the live path; false means the Apply/Save path keeps it. */
+  liveLookChangeLive(): boolean {
+    return liveLookTakesChanges(this.liveLook());
+  }
+
+  /** The chip the Workbench shows for the live look, or null when it has nothing to say. */
+  liveLookChip(): LiveLookChip | null {
+    return liveLookChip(this.liveLook());
+  }
+
+  /** The warning before closing with a look change not saved on the Floor; null when closing is safe. */
+  liveLookCloseWarning(): string | null {
+    return liveLookCloseWarning(this.liveLook());
   }
 
   /** Builds the model. */

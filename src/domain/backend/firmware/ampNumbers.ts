@@ -4,6 +4,7 @@
 import type { AmpNumber, AmpNumberState, AmpNumberVersion, StoreEntry } from "../../../shared/types/floorCapture";
 import type { CaptureKind } from "../../../shared/types/floorFirmware";
 import { placeOfVersion } from "./captureVersionPlaces";
+import { sha256 } from "../session/sha256";
 
 /** A version the player has asked to send (or knows is missing) for an amp number. */
 interface PendingAmpVersion {
@@ -65,4 +66,11 @@ function numberState(
   if (entries.some((entry) => entry.damaged)) return "damaged";
   if (pending.length > 0) return pending[0]?.state ?? "toSend";
   return "onFloor";
+}
+
+/** Stable 32-bit amplifier identity of a library capture: the first 8 hex digits of its identity. */
+export function ampIdOfIdentity(identity: string): string {
+  const hex = identity.toLowerCase().replace(/[^0-9a-f]/g, "");
+  if (hex.length >= 8) return hex.slice(0, 8);
+  return sha256(new TextEncoder().encode(identity)).slice(0, 8);
 }

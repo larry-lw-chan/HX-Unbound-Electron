@@ -3,6 +3,123 @@
 This changelog describes the behaviour of the Electron desktop app in this repository. Earlier releases were
 script-based macOS/Windows launchers; those are retired and their old manuals are no longer shipped.
 
+## Standalone parity: validation record and final review
+
+- `docs/QUICKSTART-VALIDATION.md` records the quickstart automated scenarios (mapped to the tests that prove them)
+  and the manual real-Floor checklist: it was not run because no Floor hardware was available, and no hardware
+  verification is claimed.
+- Performance checks in `test/floor-parity-job.test.js`: a long job yields to the event loop between its units;
+  progress messages arrive at least every second while a simulated Floor answers slowly; a look change reaches the
+  live worker at once (in-process latency measured, not a hardware figure).
+- `docs/SECURITY-REVIEW.md` + `test/unit/floor-parity-security-review.test.ts`: TONE3000 allowlist and callback-only
+  picking, sandboxed view without preload/Node, narrow IPC/preload surface, update feed and approved-link allowlist.
+- The constitution compliance check for the final diff is recorded in `.specify/memory/constitution.md`.
+
+## Standalone parity: snapshot colour, chain multi-select and preset ends UI
+
+- Snapshot colours: the live session now reports each snapshot's colour (`snapshotColours`); the snapshot bar
+  model carries it and the active snapshot's colour can be picked from an Automatic / Colour 1–11 select, which
+  sends the existing `edit {what:"colourSnapshot"}` ask (one undoable preset step).
+- Chain multi-select: `ChainMultiSelect` (chain component + `ChainMultiSelect.ts` service) lists the board's
+  blocks as checkboxes; a selection offers Bypass and Remove batch buttons that send the existing
+  `several {what, blocks}` asks, and Clear. Mounted in `WorkbenchBoard`.
+- Tempo and preset ends: `TempoEndsPanel` in the inspector shows the tempo destination (snapshot / preset /
+  global) and the preset's own input impedance, input pad, Powercab and DT inputs, reading and writing through the
+  `tempoDestination` and `ends` asks; each change is one undo step in the preset edit buffer and needs Save to keep.
+- Tests: `floor-parity-us3-controls.test.ts` (5).
+
+## Standalone parity: picked tones through the tone flow, and the extras guide
+
+- A tone picked in the embedded TONE3000 view now goes through the existing tone flow: `ToneSession.pickTone` runs
+  the same lookup, download, NAM library, conversion and link steps as a browser selection without the OAuth
+  selection step; `ToneSessionPort.pick` reports it as page messages; the live `tone {do:"pick", toneId}` ask routes
+  it from the Application's tone-view wiring to the live tone port. Tests in `backend-tone-session.test.ts`.
+- `docs/LIVE-LOOK.md` documents the live look (capability gate, main-process stack, protocol, state/chip, close
+  warning and restore, hardware status), the embedded TONE3000 view, real gear names, picture inputs without the
+  developer `.live.json`, and Check for Updates. `docs/README.md` links it and the user guide's TONE3000 section now
+  covers the in-app view and the Floor extras; the English manual PDF was regenerated.
+
+## Standalone parity: TONE3000 entry, view state and preview stop
+
+- The Workbench's TONE3000 view gains the in-app entry (`ToneViewPanel`): an "Open TONE3000 in this app" button that
+  asks the main tone-view service to open the site, reports the slot rectangle as bounds (and on resize), shows
+  whether the view is open over the Workbench and offers "Close TONE3000" when it is.
+- The existing block preview stops when the embedded view closes: the `toneView` state transition (open → closed,
+  whatever closed it — the page, a preset or block change, or a lost link) sends the tray's `end` through
+  `toneViewClosed` in `TonePreviewService`; the Workbench message receiver calls it with the tray ask.
+- Tests: `floor-parity-tone-view-panel.test.ts` (3) and the preview stop case in `tonePreviewService.test.ts`.
+
+## Standalone parity: the embedded TONE3000 view
+
+- `ToneViewService` owns one embedded child view: its own session partition, no preload, no Node, context isolation
+  and sandboxing on. It opens only TONE3000 https pages or the visit's callback URL, guards navigation and
+  window-open with the same allowlist, and a tone is picked only when the callback URL (with `tone_id`) loads —
+  never from another page. Bounds are reported by the page (`setBounds`, rounded, unusable rectangles ignored), and
+  the view closes (detaching and ending the existing block preview through `onClose`) on renderer close, preset or
+  block change, or link loss.
+- `ToneViewElectron.ts` is the single Electron `WebContentsView` adapter behind that service; `Application` creates
+  the service on first ask and sends its `toneView` state messages.
+- IPC: the `hx:tone-view` channel with a typed `ToneViewRequest`/`ToneViewReply` contract (open, bounds, state,
+  close), a sender-checked `ToneViewIpcController`, and the narrow preload method `toneView(request)`.
+- `floor-parity-tone-view.test.ts` now has 8 tests: origin/callback allowlist, restricted webPreferences, bounds
+  lifecycle, callback-only picking, and the close/preset/block/link-loss preview-stop events.
+
+## Standalone parity: live look in the Workbench
+
+- The Workbench server snapshot now keeps the `liveLook` message's `LookState` (and the `toneView` state for the
+  embedded TONE3000 view). `FloorLookService` exposes `liveLook()`, `liveLookChangeLive()` (whether a look change
+  takes the live path instead of the Apply path), `liveLookChip()` and `liveLookCloseWarning()`.
+- `liveLookState.ts` adds the chip words for every live-look status (reading, On your Floor · saving, Floor up to
+  date, not on your Floor yet, unavailable with its reason), the warning before closing with a look change the
+  Floor has not saved yet, and the live-path test.
+- `LiveLookChip` (mounted in `WorkbenchView`) shows that chip and the unavailable reason; it renders nothing when
+  live look is off. Tests: `floor-parity-live-look-ui.test.ts` (7).
+
+## Standalone parity: the live-look bridge (main process)
+
+- `LinkBridgeHost` reports the bridge capability from the Floor's own `bridgePort`/`liveLook` capabilities and the
+  hardware-lease state (`available` / `no-bridge-port` / `busy` / `lost`), owns the one persistent live-look worker
+  session and releases it before a lease takes the device.
+- `FloorLiveSession` runs the pinned `floor_look.py live` tool as one persistent child (`--json`), forwards its
+  `state` / `live` / `saved` / `error` / `gone` lines and writes the editor's look requests to its stdin.
+- `liveLookProtocol.ts` builds the look request lines, names each look by the SHA-256 of its canonical JSON, parses
+  the worker's events and moves the live-look state (`reading` after a stale answer, `saving` for a look whose save
+  is still due, `unavailable` with the worker's words or a lost bridge).
+- `LiveLookService` starts the worker on a capable Floor, writes each change to its own input file and sends it at
+  once (no Save/Apply), follows the saved answers, emits the `liveLook` LookState message and returns the saved look
+  to put back when closing with an unsaved one. Tests: `floor-parity-live-look-service.test.ts` (7) and the bridge
+  spike `floor-parity-bridge-spike.test.ts` (4).
+
+## Standalone parity: picture inputs from the Floor and real gear names
+
+- Look picture inputs (`floorLookInputs.ts`): the scene backgrounds, capture slots, model pictures and missing
+  pictures a look needs are resolved from the Floor's own look reading (`fromFloor: true`) with no developer
+  `.live.json`; an unread look says so instead of guessing. `FloorLookService.pictureInputs()` uses the resolver.
+- Real gear names (`realGearNames.ts`): the reference 533-row table maps HX Edit model symbols to the real gear name
+  and to the Floor firmware's own name. `gearDisplayName` follows the Real gear names choice; the Focus catalog's
+  model names and the Workbench's model facts use it.
+- Tests: `floor-parity-look-inputs.test.ts` (4) and `floor-parity-gear-names.test.ts` (3).
+
+## Standalone parity: one capture number and the amp send flow
+
+- Number-level capture-store operations: `CaptureStoreService` lists one number's amp view and missing versions, sends
+  one version only when the number lacks it, takes every version off a number, moves one version to a new number
+  (upload, then take the old copy off) and migrates a legacy file-n capture after the replace confirmation; firmware
+  without the version region is refused before any request is sent.
+- `AmpNumberService.decideNumberChange` decides a take-off, a change of number or a send to a different number against
+  the whole-library preset scan: stored presets that use the number are named for confirmation, a known preset
+  playing the number (loaded or being edited) refuses the change, an incomplete scan refuses it, and without a Floor
+  link nothing is queued for later.
+- Legacy captures (`place` 0) are listed and planned into their version places: unknown content in the target place
+  needs the replace confirmation, another amp's number refuses the move, and an already placed version is left alone.
+- Library capture UI: one amp number with its versions, places and state words (`AmpNumberPanel`), the 128-number
+  picker/send dialog with its keyboard listbox and version ticks (`AmpNumberPicker`), the replace,
+  presets-using-number and refusal dialogs (`AmpNumberDialogs`), wired into the library capture detail when the
+  snapshot carries `state.amps`; view models live in `AmpNumberView`.
+- `ampIdOfIdentity` moved to `ampNumbers.ts` so main and renderer derive the same amplifier identity.
+- Tests: `floor-parity-amp-send.test.js` (5 integration cases), `floor-parity-amp-view.test.ts` (9), additions to the
+  amp-number, amp-migration and capture-store service unit tests.
+
 ## Standalone parity: live preset files and other-device imports
 
 - Live preset files: `PresetFileService` exports the loaded preset as `.hlx` with its unsaved edit-buffer changes, a

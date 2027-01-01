@@ -148,6 +148,8 @@ export interface DemoLibraryView {
 export interface TonePort {
   choose(): ServerMessage[] | Promise<ServerMessage[]>;
   cancel(): ServerMessage[] | Promise<ServerMessage[]>;
+  /** Loads a tone picked in the embedded TONE3000 view through the same tone flow. */
+  pick?(toneId: number): ServerMessage[];
   status: Record<string, unknown>;
   subscribe?(listener: (status: Record<string, unknown>) => void): () => void;
 }

@@ -5,7 +5,7 @@ import { contextBridge, ipcRenderer, webUtils } from "electron";
 
 import { createBridge } from "./bridge";
 import { IPC_CHANNELS } from "../shared/ipc/channels";
-import type { FloorJobRequest, MenuAction } from "../shared/ipc/contracts";
+import type { FloorJobRequest, MenuAction, ToneViewReply, ToneViewRequest } from "../shared/ipc/contracts";
 import type { MenuActionListener, WorkbenchApi } from "../shared/ipc/preload-api";
 import type { ServerMessage } from "../shared/protocol/messages";
 import type { SettingsFileDialogRequest, SettingsFileDialogResult } from "../shared/types/floorSettings";
@@ -95,6 +95,10 @@ const api: WorkbenchApi = {
   /** Stops the running whole-Floor job or continues a stopped restore. */
   floorJob(request: FloorJobRequest) {
     return ipcRenderer.invoke(IPC_CHANNELS.floorJob, request) as Promise<boolean>;
+  },
+  /** Opens, places, inspects or closes the embedded TONE3000 view. */
+  toneView(request: ToneViewRequest) {
+    return ipcRenderer.invoke(IPC_CHANNELS.toneView, request) as Promise<ToneViewReply>;
   },
 };
 

@@ -5,6 +5,21 @@ import { useEffect, useRef, useState } from "react";
 import { workbenchNameTyped } from "../../../../domain/workbench/index";
 import { useWorkbenchRuntime, useWorkbenchStore } from "../../WorkbenchContext";
 
+const SNAPSHOT_COLOURS: readonly string[] = [
+  "Automatic",
+  "Colour 1",
+  "Colour 2",
+  "Colour 3",
+  "Colour 4",
+  "Colour 5",
+  "Colour 6",
+  "Colour 7",
+  "Colour 8",
+  "Colour 9",
+  "Colour 10",
+  "Colour 11",
+];
+
 const PEN =
   '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M10.5 2.5l3 3-8 8H2.5v-3z"/><path d="M9 4l3 3"/></svg>';
 
@@ -116,6 +131,21 @@ export default function SnapshotBar() {
           >
             Paste
           </button>
+          <select
+            className="grp snap-colour"
+            aria-label="Snapshot colour"
+            title="Colour of this snapshot"
+            value={active.colour ?? 0}
+            onChange={(event) =>
+              ask("edit", { what: "colourSnapshot", snapshot: active.index, colour: Number(event.target.value) })
+            }
+          >
+            {SNAPSHOT_COLOURS.map((name, colour) => (
+              <option key={colour} value={colour}>
+                {name}
+              </option>
+            ))}
+          </select>
         </>
       ) : null}
       {data.more && !rename ? (

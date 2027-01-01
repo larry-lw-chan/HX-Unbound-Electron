@@ -7,6 +7,7 @@ import DemoTonePanel from "../../../shared/components/DemoTonePanel";
 import { useOptionalWorkbenchRuntime, useOptionalWorkbenchStore } from "../../WorkbenchContext";
 import type { WorkbenchActions } from "../../WorkbenchFacade";
 import { endTone3000, previewTone3000 } from "../../services/TonePreviewService";
+import ToneViewPanel from "../floor-parity/ToneViewPanel";
 import type { ToneGroup, ToneListItem, TonePlaying, ToneProfile, ToneStatus, ToneTrayModel } from "../../view-models";
 
 const boot =
@@ -285,6 +286,7 @@ export default function Tone3000View({ tone, ask, demo, onOpenLibrary, tray, act
   const context = useOptionalWorkbenchRuntime();
   const storedTone = useOptionalWorkbenchStore((state) => state.server.tone);
   const toneOpenError = useOptionalWorkbenchStore((state) => state.toneOpenError);
+  const toneViewState = useOptionalWorkbenchStore((state) => state.server.toneView ?? null);
   const status: ToneStatus = tone || (storedTone as ToneStatus | null) || {};
   const send: (name: string, value?: unknown) => void = ask || context?.ask || (() => {});
   const act: Partial<WorkbenchActions> = actions || context?.actions || {};
@@ -302,6 +304,7 @@ export default function Tone3000View({ tone, ask, demo, onOpenLibrary, tray, act
       }}
     >
       <h2>TONE3000</h2>
+      <ToneViewPanel state={toneViewState} />
       <p>
         TONE3000 opens in your browser. Sign in there, choose an A2 tone and the first compatible model is downloaded
         into your NAM library. Then open Library to put that capture on the Floor.

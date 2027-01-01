@@ -18,3 +18,8 @@ export function previewTone3000(ask: PreviewAsk): void {
 export function endTone3000(ask: PreviewAsk, trial: unknown): void {
   ask("tray", { do: "end", trial });
 }
+
+/** Stops the existing block preview when the embedded TONE3000 view closes (or a preset/block/link change closes it). */
+export function toneViewClosed(ask: PreviewAsk, wasOpen: boolean, open: boolean): void {
+  if (wasOpen && !open) ask("tray", { do: "end" });
+}

@@ -16,6 +16,7 @@ export const IPC_CHANNELS = Object.freeze({
   keyClose: "hx:key-close",
   settingsFiles: "hx:settings-files",
   floorJob: "hx:floor-job",
+  toneView: "hx:tone-view",
 } as const);
 
 export type IpcChannel = (typeof IPC_CHANNELS)[keyof typeof IPC_CHANNELS];
@@ -32,6 +33,7 @@ export type IpcInvokeChannel =
   | typeof IPC_CHANNELS.keyRemove
   | typeof IPC_CHANNELS.keyClose
   | typeof IPC_CHANNELS.settingsFiles
-  | typeof IPC_CHANNELS.floorJob;
+  | typeof IPC_CHANNELS.floorJob
+  | typeof IPC_CHANNELS.toneView;
 
 export type IpcEventChannel = typeof IPC_CHANNELS.messages | typeof IPC_CHANNELS.action;

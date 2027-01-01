@@ -83,3 +83,34 @@ export function closeLiveLook(state: LiveLookState): { state: LiveLookState; res
 function sameLook(a: LookContent, b: LookContent): boolean {
   return JSON.stringify(a) === JSON.stringify(b);
 }
+
+/** The chip a Workbench shows for the live look: its words and tone. */
+export interface LiveLookChip {
+  tone: "ok" | "wait" | "warn";
+  lead: string;
+  rest?: string;
+}
+
+/** The chip for a live-look state, or null when live look has nothing to say (off or absent). */
+export function liveLookChip(state: { status: string; reason?: string } | null | undefined): LiveLookChip | null {
+  if (!state || state.status === "off") return null;
+  if (state.status === "reading")
+    return { tone: "wait", lead: "Reading your Floor’s look", rest: "your change goes there in a moment" };
+  if (state.status === "onFloorSaving") return { tone: "ok", lead: "On your Floor", rest: "saving" };
+  if (state.status === "upToDate") return { tone: "ok", lead: "Floor up to date" };
+  if (state.status === "unsaved")
+    return { tone: "wait", lead: "Not on your Floor yet", rest: "your change waits for Apply" };
+  return { tone: "warn", lead: "Live look unavailable", rest: state.reason ?? "The live look is not running." };
+}
+
+/** The warning before closing with a look change the Floor has not saved yet, or null when closing is safe. */
+export function liveLookCloseWarning(state: { status: string } | null | undefined): string | null {
+  if (!state || (state.status !== "onFloorSaving" && state.status !== "unsaved")) return null;
+  return "Your look change is not saved on the Floor yet. Close anyway? The saved look is put back.";
+}
+
+/** Whether a look change now goes to the live path; false means the Apply/Save path keeps it. */
+export function liveLookTakesChanges(state: { status: string } | null | undefined): boolean {
+  if (!state) return false;
+  return ["reading", "onFloorSaving", "upToDate", "unsaved"].includes(state.status);
+}

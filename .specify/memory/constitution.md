@@ -154,3 +154,25 @@ deviations block completion. The Sync Impact Report is temporary review material
 amendment is committed.
 
 **Version**: 1.0.0 | **Ratified**: 2026-12-28 | **Last Amended**: 2026-12-28
+
+## Compliance check — spec 001-standalone-feature-parity (2027-01-01)
+
+Final-diff review of the standalone feature parity work:
+
+- **I. Strict Process Boundaries** — PASS. Main owns hardware/OS access and the embedded view; the React Renderer
+  reaches it only through narrow preload methods (`hxApi.toneView` and the existing typed asks); the domain layer has
+  no Electron, DOM or fs imports. The Python Floor tools are the pinned existing tool set, not a new backend.
+- **II. Typed IPC, Transport and Contracts** — PASS. Every new channel (`hx:tone-view`) has shared request/response
+  types, sender check and validation at the main boundary. Large binaries stay out of JSON (file references, the
+  existing binary channels); the tone-view contract carries only strings, numbers and bounds.
+- **III. Hardware, Memory and Model Governance** — PASS. Capability gating is explicit (`bridgePort`/`liveLook`,
+  capture version-region capability, TONE3000 capability reasons); no new training or memory path was added.
+- **IV. Pragmatic React and TypeScript** — PASS. Strict TypeScript, no new `any`, small components with the shape
+  audit green (≤350/250 code lines, ≤35 code lines per function, depth ≤2).
+- **V. Spec-First with Bounded Exploration** — PASS. All work follows `specs/001-standalone-feature-parity`;
+  no prototypes merged.
+- **VI. Verification Gate** — PASS. Evidence recorded: `npm run typecheck`, `npm run lint`, `npm run format:check`,
+  `npm run audit:shape`, `npm run test:unit`, `npm test`, `npm run build`, `npm run knip`, `git diff --check`.
+
+No amendment or exception was required. Hardware-only checks that could not run (no physical Floor) are recorded as
+not hardware-verified in `docs/QUICKSTART-VALIDATION.md`.

@@ -3,7 +3,7 @@
 import type { ServerMessage } from "../../../shared/protocol/messages";
 import { isRecord } from "../catalog/catalogRecord";
 import { decode, encode } from "../helix/helixBlob";
-import { snapshotIndex, snapshotNames, snapshotTempos, tempo } from "../helix/helixSnapshots";
+import { snapshotColour, snapshotIndex, snapshotNames, snapshotTempos, tempo } from "../helix/helixSnapshots";
 import type { WireMap } from "../helix/wireTypes";
 import { clone } from "../session/bytes";
 import { dspMessage, stateMessage } from "../session/messages";
@@ -217,6 +217,7 @@ export class LiveSessionService extends SessionBase implements LiveHost {
       preset: { setlist, number, name },
       presets: names,
       snapshots,
+      snapshotColours: snapshots.map((_, index) => snapshotColour(this.sections, index)),
       snapshot,
       tempo: tempo(this.sections) || (snapshotTempos(this.sections)[0] ?? 0) || 120.0,
       topology: [topologyWord(this.sections, 0), topologyWord(this.sections, 1)],

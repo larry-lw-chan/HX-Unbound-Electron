@@ -29,6 +29,17 @@ export class ToneSessionPort implements TonePort {
     return [toneMessage(this.session.status)];
   }
 
+  /** Loads a tone picked in the embedded TONE3000 view through the same selection flow. */
+  pick(toneId: number): ServerMessage[] {
+    const started = this.session.pickTone(toneId);
+    const status = this.session.status;
+    if (started) {
+      void this.session.wait().then(() => this.notify());
+      return [toneMessage(status)];
+    }
+    return [...notice(status.error || "TONE3000 could not be started."), toneMessage(status)];
+  }
+
   /** Returns the status value. */
   get status(): ToneStatus {
     return this.session.status;

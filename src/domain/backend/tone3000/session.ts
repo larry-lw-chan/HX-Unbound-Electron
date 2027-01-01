@@ -166,6 +166,27 @@ export class ToneSession {
     return true;
   }
 
+  /** Loads one tone picked in the embedded TONE3000 view through the same download and library flow. */
+  pickTone(toneId: number): boolean {
+    if (this.closed || this.current.running) return false;
+    try {
+      this.requireKey();
+    } catch (error) {
+      if (this.closed) return false;
+      this.current = { ...emptyToneStatus(), done: true, error: toneErrorMessage(error) };
+      return false;
+    }
+    const controller = new AbortController();
+    this.controller = controller;
+    this.current = { ...emptyToneStatus(), running: true, text: "Loading the selected tone from TONE3000..." };
+    const task = this.executePicked(toneId, controller.signal);
+    this.task = task;
+    void task.finally(() => {
+      if (this.task === task) this.task = null;
+    });
+    return true;
+  }
+
   /** Ask the selection to stop; a waiting browser callback notices through its AbortSignal. */
   cancel(): void {
     this.controller?.abort();
@@ -256,6 +277,17 @@ export class ToneSession {
     }
   }
 
+  /** Runs the embedded-view pick: the same completion without the browser sign-in selection. */
+  private async executePicked(toneId: number, signal: AbortSignal): Promise<void> {
+    const state: RunState = { identity: "", rollback: null };
+    try {
+      await this.completeSelection({ toneId, token: "" }, signal, state);
+    } catch (error) {
+      await this.rollback(state);
+      this.finish({ error: toneErrorMessage(error) });
+    }
+  }
+
   /** Runs the selection. */
   private async runSelection(clientId: string, signal: AbortSignal, state: RunState): Promise<void> {
     if (signal.aborted) {
@@ -271,7 +303,11 @@ export class ToneSession {
       this.finishCancelled();
       return;
     }
-    const chosen = readClientSelection(selection);
+    await this.completeSelection(readClientSelection(selection), signal, state);
+  }
+
+  /** Runs the shared lookup, download, library and Floor flow for a chosen tone. */
+  private async completeSelection(chosen: ToneSelection, signal: AbortSignal, state: RunState): Promise<void> {
     this.set({ text: "Loading the selected tone...", tone_id: chosen.toneId });
     const found: unknown = await this.client.getTone(chosen.toneId, chosen.token);
     const selected = selectLookupModel(found, chosen.toneId);

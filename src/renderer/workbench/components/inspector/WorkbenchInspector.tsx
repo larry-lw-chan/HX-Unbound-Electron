@@ -1,6 +1,7 @@
 // Renders the Workbench inspector shell and selects among its block and control tabs.
 
 import { traceRender } from "../../../shared/dev/renderTrace";
+import TempoEndsPanel from "./TempoEndsPanel";
 import type { CSSProperties, ReactNode } from "react";
 import BlockCard from "./BlockCard";
 import BlockControls from "./BlockControls";
@@ -163,6 +164,7 @@ function contentFor(data: InspectorModel, act: WorkbenchActions, ask: InspectorA
         )}
       </div>
       {view.isNam && view.taken ? <CapturePanel view={view} actions={act} /> : null}
+      <TempoEndsPanel ask={ask} />
     </>
   );
 }

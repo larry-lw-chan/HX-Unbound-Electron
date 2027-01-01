@@ -233,10 +233,10 @@ describe("preset bar, transport and snapshots", () => {
     });
     const items = first.items as Array<Record<string, unknown>>;
     expect(items).toEqual([
-      { index: 0, name: "Saved One", on: false },
-      { index: 1, name: "Snapshot 2", on: true },
-      { index: 2, name: "Saved Three", on: false },
-      { index: 3, name: "Saved Four", on: false },
+      { index: 0, name: "Saved One", on: false, colour: null },
+      { index: 1, name: "Snapshot 2", on: true, colour: null },
+      { index: 2, name: "Saved Three", on: false, colour: null },
+      { index: 3, name: "Saved Four", on: false, colour: null },
     ]);
     const second = buildSnapshotsModel(
       { ...(s as unknown as Record<string, unknown>), snapshot: 5 } as never,
@@ -249,10 +249,10 @@ describe("preset bar, transport and snapshots", () => {
       otherTitle: "Show snapshots 1 to 4",
     });
     expect(second.items as Array<Record<string, unknown>>).toEqual([
-      { index: 4, name: "Five", on: false },
-      { index: 5, name: "Snapshot 6", on: true },
-      { index: 6, name: "Seven", on: false },
-      { index: 7, name: "Eight", on: false },
+      { index: 4, name: "Five", on: false, colour: null },
+      { index: 5, name: "Snapshot 6", on: true, colour: null },
+      { index: 6, name: "Seven", on: false, colour: null },
+      { index: 7, name: "Eight", on: false, colour: null },
     ]);
     expect(buildSnapshotsModel(s, 1, (_i, saved) => saved).group).toBe(1);
     expect(buildSnapshotsModel({ snapshots: ["A", "B"] } as never, null, (_i, saved) => saved)).toMatchObject({

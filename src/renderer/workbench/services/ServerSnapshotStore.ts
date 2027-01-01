@@ -10,6 +10,7 @@ import type { ToneTrayState } from "../../../shared/types/tone3000";
 import type { FloorJobView, PlacesEvent } from "../../../shared/types/floorPlaces";
 import type { UpdateCheckResult } from "../../../shared/types/updates";
 import type { FileReport } from "../../../shared/types/floorFiles";
+import type { LookState, ToneViewState } from "../../../shared/types/floorLookLive";
 import type { CommandCenterView, FavouritesView, GlobalEqState, PresetEnds } from "../../../shared/types/floorAux";
 import { traceAppliedState } from "../../../domain/backend/live/liveSyncTrace";
 
@@ -60,6 +61,10 @@ export interface ServerSnapshot {
   ends?: PresetEnds | null;
   /** The latest preset-file job's outcome and what the player should know about its presets. */
   fileReport?: FileReport | null;
+  /** The live look the Floor reported: the one look change state the chip reads. */
+  liveLook?: LookState | null;
+  /** The embedded TONE3000 view: open or closed and the bounds the Workbench page reported. */
+  toneView?: ToneViewState | null;
 }
 
 /** Returns a fresh empty snapshot with the given visibility flag. */
@@ -90,6 +95,8 @@ export function emptySnapshot(visible: boolean): ServerSnapshot {
     tempoDestination: null,
     ends: null,
     fileReport: null,
+    liveLook: null,
+    toneView: null,
   };
 }
 
@@ -129,6 +136,11 @@ const SNAPSHOT_UPDATERS: Record<string, SnapshotUpdater> = {
   geq: (snapshot, input) => ({ ...snapshot, geq: (input.geq as GlobalEqState | null) ?? null }),
   ends: (snapshot, input) => ({ ...snapshot, ends: (input.ends as PresetEnds | null) ?? null }),
   fileReport: (snapshot, input) => ({ ...snapshot, fileReport: (input.report as FileReport | null) ?? null }),
+  liveLook: (snapshot, input) => ({ ...snapshot, liveLook: (input.look as LookState | null) ?? null }),
+  toneView: (snapshot, input) => ({
+    ...snapshot,
+    toneView: (input.toneView as ToneViewState | null) ?? null,
+  }),
   tempoDestination: (snapshot, input) => ({
     ...snapshot,
     tempoDestination: (input.tempoDestination as "snapshot" | "preset" | "global" | null) ?? null,

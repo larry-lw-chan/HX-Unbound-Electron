@@ -21,6 +21,7 @@ import {
 import { addCaptureGallery, capturePicturesOf, type FocusPicture } from "./focusPictures";
 import { modelRenderEntries } from "./namModelDefinitions";
 import { NAM_ENGINES, realGearPictureName } from "./namCatalog";
+import { gearDisplayName, realGearNamesChosen } from "./realGearNames";
 
 export interface FocusCatalogInput {
   /** Decoded HelixModelDefs.bin with cleaned strings. */
@@ -174,7 +175,8 @@ function modelEntry(
   const pictures = picturesOf(image, renders[image], input);
   const params = modelParameters(model, entry.params, input.controls);
   for (const param of params) used.add(param.display);
-  const title = String(entry.name || model.name || symbol).trim();
+  const choice = realGearNamesChosen(input.settings) ? "real" : "helix";
+  const title = gearDisplayName(symbol, String(entry.name || model.name || symbol).trim(), choice);
   const own = pictures.length > 0 && PICTURE_ID.test(`model:${image}`) ? `model:${image}` : null;
   if (own !== null && !nam && !Object.prototype.hasOwnProperty.call(gallery, own)) {
     gallery[own] = { name: title, group: label, urls: [...pictures] };

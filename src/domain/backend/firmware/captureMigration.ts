@@ -4,6 +4,7 @@
 import type { CaptureMigrationView, MigrationRow } from "../../../shared/types/floorCaptureIdentity";
 import type { StoreEntry } from "../../../shared/types/floorCapture";
 import type { CaptureKind, FirmwareCapabilityState } from "../../../shared/types/floorFirmware";
+import { placeOfVersion } from "./captureVersionPlaces";
 import { storePlaceOf } from "./captureStoreProtocol";
 
 interface MigrationCandidate {
@@ -162,4 +163,92 @@ export function migrationVerified(
 /** True when the store list predates the version region: at least one entry carries no place. */
 export function legacyCaptureLayout(entries: readonly StoreEntry[]): boolean {
   return entries.some((entry) => entry.place === undefined);
+}
+
+/** A pre-one-number capture still held in file n only. */
+export interface LegacyAmpCapture {
+  number: number;
+  version: CaptureKind;
+  name: string;
+  identity: string;
+  ampId?: string;
+}
+
+/** One row of the plan that brings legacy captures into the one-number layout. */
+interface LegacyAmpMigrationRow extends LegacyAmpCapture {
+  place: number;
+  state: "planned" | "already" | "blocked";
+  /** The content already in the target place: replacing it needs the player's confirmation. */
+  replaces?: string;
+  detail: string;
+}
+
+export interface LegacyAmpMigrationPlan {
+  rows: LegacyAmpMigrationRow[];
+  /** True when a row waits for the replace confirmation before its move can start. */
+  needsConfirm: boolean;
+}
+
+/** Lists the captures still in the old layout: file-n entries without a version place. */
+export function legacyAmpCaptures(entries: readonly StoreEntry[]): LegacyAmpCapture[] {
+  return entries
+    .filter((entry) => (entry.place ?? 0) === 0)
+    .map((entry) => ({
+      number: entry.number,
+      version: entry.version ?? entry.kind,
+      name: entry.name,
+      identity: entry.identity,
+      ...(entry.ampId ? { ampId: entry.ampId } : {}),
+    }));
+}
+
+/** Plans every legacy file-n capture into its version place; unknown content needs the replace confirmation. */
+export function planLegacyAmpMigration(
+  entries: readonly StoreEntry[],
+  options: { confirm?: boolean } = {},
+): LegacyAmpMigrationPlan {
+  const rows = legacyAmpCaptures(entries).map((capture) =>
+    legacyAmpMigrationRow(entries, capture, options.confirm === true),
+  );
+  return { rows, needsConfirm: rows.some((row) => row.state === "blocked" && row.replaces !== undefined) };
+}
+
+/** Classifies one legacy capture: already placed, owned by another amp, or waiting for replace confirmation. */
+function legacyAmpMigrationRow(
+  entries: readonly StoreEntry[],
+  capture: LegacyAmpCapture,
+  confirm: boolean,
+): LegacyAmpMigrationRow {
+  const place = placeOfVersion(capture.version);
+  const base = { ...capture, place };
+  const occupied = entries.find((entry) => entry.number === capture.number && entry.place === place);
+  if (occupied?.identity === capture.identity)
+    return { ...base, state: "already", detail: `Already in place ${place} at number ${capture.number}.` };
+  const foreign = entries.find(
+    (entry) => entry.number === capture.number && entry.ampId && capture.ampId && entry.ampId !== capture.ampId,
+  );
+  if (foreign) return blockedLegacy(base, `Number ${capture.number} belongs to another amp (${foreign.name}).`);
+  if (occupied && !confirm)
+    return blockedLegacy(
+      base,
+      `Place ${place} at number ${capture.number} holds ${occupied.name}; replacing it needs confirmation.`,
+      occupied.name,
+    );
+  if (occupied)
+    return {
+      ...base,
+      state: "planned",
+      replaces: occupied.name,
+      detail: `Move to number ${capture.number}, place ${place}, replacing ${occupied.name}.`,
+    };
+  return { ...base, state: "planned", detail: `Move to number ${capture.number}, place ${place}.` };
+}
+
+/** Builds a blocked legacy row, optionally recording the content that a confirmation would replace. */
+function blockedLegacy(
+  base: LegacyAmpCapture & { place: number },
+  detail: string,
+  replaces?: string,
+): LegacyAmpMigrationRow {
+  return { ...base, state: "blocked", detail, ...(replaces === undefined ? {} : { replaces }) };
 }

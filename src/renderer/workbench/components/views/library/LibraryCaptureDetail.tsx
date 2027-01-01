@@ -15,6 +15,8 @@ import type {
 import { dateOf, deleteCaptureMessage, fromWords, lightWords, pictureUrls } from "./libraryModel";
 import LibraryFloorActions from "./LibraryFloorActions";
 import LibraryVersions from "./LibraryVersions";
+import AmpNumberDetail from "./AmpNumberDetail";
+import { ampOfCapture } from "../../../services/AmpNumberView";
 import { firmwareOperationView } from "../../../services/FirmwareOperationService";
 import { captureStorageAction, defaultCaptureKind } from "../../../services/CaptureLibraryModels";
 
@@ -226,6 +228,7 @@ function CaptureDetailBody({
   act: Partial<WorkbenchActions>;
   openDialog: (dialog: LibraryDialogState) => void;
 }) {
+  const amp = ampOfCapture(model.state.amps, row.id);
   return (
     <div className="body">
       <h3>
@@ -235,6 +238,15 @@ function CaptureDetailBody({
       <CaptureDetailFacts row={row} model={model} source={source} act={act} />
       <LibraryFloorActions row={row} data={model} act={act} openDialog={openDialog} />
       <LibraryVersions row={row} data={captureVersionsData(model)} act={act} openDialog={openDialog} />
+      {amp ? (
+        <AmpNumberDetail
+          amp={amp}
+          amps={model.state.amps ?? []}
+          name={row.name}
+          onSend={(number, versions) => act.libAsk?.("library", { do: "ampSend", id: row.id, number, versions })}
+          onTakeOff={() => act.libAsk?.("library", { do: "ampTakeOff", id: row.id, number: amp.number })}
+        />
+      ) : null}
     </div>
   );
 }

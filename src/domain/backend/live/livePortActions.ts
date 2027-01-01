@@ -74,6 +74,12 @@ function toneRequest(host: LiveHost, value: unknown): ServerMessage[] | Promise<
   const doing = isRecord(value) ? value.do : undefined;
   if (doing === "choose") return tone.choose();
   if (doing === "cancel") return tone.cancel();
+  if (doing === "pick" && tone.pick) {
+    const toneId = isRecord(value) ? value.toneId : undefined;
+    if (typeof toneId !== "number" || !Number.isInteger(toneId) || toneId <= 0)
+      return host.notice("A TONE3000 tone id is needed.");
+    return tone.pick(toneId);
+  }
   return [toneMessage(tone.status)];
 }
 

@@ -13,6 +13,7 @@ import type { BoardEndpoint, BoardModel, BoardNode, BoardPath, BoardPreview, Boa
 import { BOARD_JACK, BOARD_MIX, BOARD_SPLIT, boardGeometry } from "./WorkbenchBoardChrome";
 import { FlowHead, StageHead } from "./WorkbenchBoardHeads";
 import { BlockDragGhost, LibraryDragGhost } from "./WorkbenchBoardGhosts";
+import ChainMultiSelect from "./ChainMultiSelect";
 
 const R = 14;
 const NO_ALLOWED: number[] = [];
@@ -356,6 +357,7 @@ export default function WorkbenchBoard({ data: given, actions, ask }: WorkbenchB
       style={{ "--gh": sizes.TILE_TOP + "px" } as CSSProperties}
     >
       {data.preview ? <PreviewBanner preview={data.preview} actions={act} ask={send} /> : null}
+      <ChainMultiSelect model={model} ask={send} />
       {layout === "stage" ? <StageHead stage={data.stage} actions={act} /> : null}
       {layout === "classicplus" ? <FlowHead dsp={data.dsp} /> : null}
       {paths}

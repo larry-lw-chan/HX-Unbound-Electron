@@ -24,6 +24,8 @@ interface SnapshotItemModel {
   index: number;
   name: string;
   on: boolean;
+  /** The Floor's colour of the snapshot (0 automatic, 1..11), when read. */
+  colour?: number | null;
 }
 
 export interface SnapshotsModel {

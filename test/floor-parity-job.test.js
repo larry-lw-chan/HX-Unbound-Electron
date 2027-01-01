@@ -73,3 +73,78 @@ test("a long job publishes progress for every unit as it happens, not only at th
   });
   assert.deepEqual(seen, [1, 2, 3, 4, 5]);
 });
+
+test("a long job yields between units, so the page keeps drawing while it runs", async () => {
+  const service = new FloorJobService(() => undefined);
+  let ticks = 0;
+  const timer = setInterval(() => {
+    ticks += 1;
+  }, 5);
+  try {
+    await service.run("backup", 40, async (run) => {
+      for (let i = 1; i <= 40; i += 1) {
+        await new Promise((resolve) => setTimeout(resolve, 5));
+        run.progress(i, 40, `unit ${i}`);
+      }
+      return { status: "done" };
+    });
+  } finally {
+    clearInterval(timer);
+  }
+  assert.ok(ticks > 0, "a page timer fired while the long job was working");
+});
+
+test("progress reaches the page at least every second while the Floor answers", async () => {
+  const stamps = [];
+  const service = new FloorJobService((message) => {
+    if (message.type === "job") stamps.push(Date.now());
+  });
+  await service.run("backup", 6, async (run) => {
+    for (let i = 1; i <= 6; i += 1) {
+      await new Promise((resolve) => setTimeout(resolve, 120));
+      run.progress(i, 6, `unit ${i}`);
+    }
+    return { status: "done" };
+  });
+  assert.ok(stamps.length >= 6, "every unit published a progress message");
+  const gaps = stamps.slice(1).map((time, index) => time - stamps[index]);
+  const longest = Math.max(...gaps);
+  assert.ok(longest < 1000, `the longest gap between progress messages was ${longest} ms`);
+});
+
+test("a look change reaches the live worker at once without waiting for its save", () => {
+  const { LinkBridgeHost } = require("../build/main/services/floor/LinkBridgeHost");
+  const { LiveLookService } = require("../build/main/services/floor/LiveLookService");
+  const { mkdtempSync, rmSync } = require("node:fs");
+  const folder = mkdtempSync(join(tmpdir(), "hx-live-latency-"));
+  const lines = [];
+  const session = {
+    running: false,
+    start() {
+      this.running = true;
+      return true;
+    },
+    send(line) {
+      if (!this.running) return false;
+      lines.push(line);
+      return true;
+    },
+    stop() {
+      this.running = false;
+    },
+  };
+  const service = new LiveLookService({
+    host: new LinkBridgeHost(),
+    folder,
+    createSession: () => session,
+    emit: () => undefined,
+  });
+  service.enable({ bridgePort: true, liveLook: true }, { scene: "A" });
+  const started = performance.now();
+  assert.equal(service.change({ scene: "B" }), true);
+  const latency = performance.now() - started;
+  assert.equal(service.status().status, "onFloorSaving", "the chip says saving straight away");
+  assert.ok(lines.length > 0, "the look was asked of the worker");
+  assert.ok(latency < 100, `the in-process change took ${latency.toFixed(1)} ms`);
+  rmSync(folder, { recursive: true, force: true });
+});

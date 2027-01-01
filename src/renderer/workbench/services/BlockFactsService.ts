@@ -2,6 +2,7 @@
 // for every view (chain, inspector, tower of pickers, stage, library) that asks the same questions.
 
 import { workbenchName } from "../../../domain/workbench";
+import { gearDisplayName, realGearNamesChosen } from "../../../domain/backend/catalog/realGearNames";
 import type { Block } from "../../../shared/types/preset";
 import type { ServerSnapshot } from "./ServerSnapshotStore";
 
@@ -52,16 +53,20 @@ export class BlockFactsService {
   model(block: Block): ModelFacts {
     const models = this.server.catalog?.models;
     const found = models && block.model ? models[block.model] : undefined;
-    return (
-      (found as ModelFacts | undefined) || {
-        name: block.model,
+    const choice = realGearNamesChosen(this.server.options) ? "real" : "helix";
+    if (!found) {
+      return {
+        name: gearDisplayName(block.model, block.model ?? "", choice),
         category: "",
         key: "",
         tint: NEUTRAL,
         pictures: [],
         params: [],
-      }
-    );
+      };
+    }
+    const facts = found as ModelFacts;
+    const name = gearDisplayName(block.model, String(facts.name || block.model), choice);
+    return name === facts.name ? facts : { ...facts, name };
   }
 
   /** Checks whether the value is a NAM block. */

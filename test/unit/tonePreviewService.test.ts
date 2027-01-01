@@ -4,6 +4,7 @@ import {
   endTone3000,
   previewTone3000,
   toggleCapturePreview,
+  toneViewClosed,
 } from "../../src/renderer/workbench/services/TonePreviewService";
 
 describe("capture preview requests", () => {
@@ -27,5 +28,17 @@ describe("capture preview requests", () => {
       ["tray", { do: "preview" }],
       ["tray", { do: "end", trial: "capture-1" }],
     ]);
+  });
+});
+
+describe("block preview with the embedded TONE3000 view", () => {
+  it("ends the existing preview when the view closes, not when it opens or stays open", () => {
+    const asks: unknown[] = [];
+    const ask = (name: string, value?: unknown) => asks.push([name, value]);
+    toneViewClosed(ask, true, true);
+    toneViewClosed(ask, false, true);
+    expect(asks).toEqual([]);
+    toneViewClosed(ask, true, false);
+    expect(asks).toEqual([["tray", { do: "end" }]]);
   });
 });

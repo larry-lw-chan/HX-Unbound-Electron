@@ -9,13 +9,42 @@ import {
 import { requiredCaptureStorage } from "../../../domain/backend/firmware/capturePlacement";
 import type { CaptureStoreWorkerParams } from "../../../domain/backend/firmware/workerProtocol";
 import type { DeviceOperation, DeviceOperationTarget } from "../../../shared/types/firmwareOperation";
-import type { FirmwareCapabilityState } from "../../../shared/types/floorFirmware";
+import type { CaptureKind, FirmwareCapabilityState } from "../../../shared/types/floorFirmware";
 import type { PresetUsageReport } from "../../../shared/types/floorPresetScan";
 import type { FirmwareOperationService } from "./FirmwareOperationService";
 import type { PresetDependencyGuard } from "./PresetDependencyGuard";
 import type { PresetUsageScanOptions } from "./PresetUsageScan";
 
 export type CaptureStoreCall = { kind: "operation"; operation: DeviceOperation } | { kind: "refused"; reason: string };
+
+/** The number-level capture-store actions of the one-number layout. */
+type AmpNumberAction =
+  "number-list" | "number-missing" | "number-clear" | "number-send-missing" | "number-change" | "number-migrate-legacy";
+
+/** One version sent only when the number still lacks it. */
+export interface AmpVersionSend {
+  number: number;
+  kind: CaptureKind;
+  ampId: string;
+  name: string;
+  data: Uint8Array;
+}
+
+/** One version moved from its old number to a new one. */
+export interface AmpVersionChange extends AmpVersionSend {
+  from: number;
+}
+
+/** A legacy file-n capture moved into its version place; replacing what is there needs confirm. */
+export interface AmpLegacyMigration {
+  number: number;
+  kind?: CaptureKind;
+  ampId: string;
+  confirm: boolean;
+}
+
+/** What a number-level request carries beyond its action. */
+type AmpNumberParams = CaptureStoreWorkerParams & { action: AmpNumberAction };
 
 /** Coordinates capture actions and refuses removal when a known loaded/opened preset uses the entry. */
 export class CaptureStoreService {
@@ -56,6 +85,53 @@ export class CaptureStoreService {
     const refusal = params.kind ? this.kindRefusal(state, params.kind) : this.storeRefusal(state);
     if (refusal) return refusal;
     return this.run(params, params.kind ? { kind: params.kind, number: params.number } : { number: params.number });
+  }
+
+  /** Reads the grouped amp view of one number, or the whole version list when no number is given. */
+  listNumber(state: FirmwareCapabilityState, number?: number): Promise<CaptureStoreCall> {
+    return this.number(state, { action: "number-list", ...(number === undefined ? {} : { number }) });
+  }
+
+  /** Lists the version kinds a number still lacks on the Floor. */
+  missingAtNumber(state: FirmwareCapabilityState, number: number): Promise<CaptureStoreCall> {
+    return this.number(state, { action: "number-missing", number });
+  }
+
+  /** Takes every version of one amp number off the Floor. */
+  takeOffNumber(state: FirmwareCapabilityState, number: number): Promise<CaptureStoreCall> {
+    return this.number(state, { action: "number-clear", number });
+  }
+
+  /** Sends one version to a number only when that number still lacks it. */
+  sendMissingVersion(state: FirmwareCapabilityState, version: AmpVersionSend): Promise<CaptureStoreCall> {
+    return this.number(state, { action: "number-send-missing", ...version });
+  }
+
+  /** Moves one version to a new number: upload there first, then take the old number's copy off. */
+  changeNumber(state: FirmwareCapabilityState, change: AmpVersionChange): Promise<CaptureStoreCall> {
+    return this.number(state, { action: "number-change", ...change });
+  }
+
+  /** Brings a legacy file-n capture into its version place; without confirm it is refused. */
+  migrateLegacy(state: FirmwareCapabilityState, migration: AmpLegacyMigration): Promise<CaptureStoreCall> {
+    const params: AmpNumberParams = { action: "number-migrate-legacy", ...migration };
+    return this.number(state, params);
+  }
+
+  /** Runs one number-level action only on a Floor that reports the capture version store. */
+  private number(state: FirmwareCapabilityState, params: AmpNumberParams): Promise<CaptureStoreCall> {
+    const refusal = this.numberRefusal(state);
+    if (refusal) return Promise.resolve(refusal);
+    return this.run(params, { number: params.number, ...(params.ampId ? { ampId: params.ampId } : {}) });
+  }
+
+  /** Refuses number actions on firmware without the version region or without a current reading. */
+  private numberRefusal(state: FirmwareCapabilityState): CaptureStoreCall | null {
+    const store = this.storeRefusal(state);
+    if (store) return store;
+    if (state.status === "current" && state.capabilities.captureStore.versionRegion !== true)
+      return refused("This firmware keeps one version per number. Update it for the one-number layout.");
+    return null;
   }
 
   /** Calls the coordinated operation service and returns it only; its own read-back decides the outcome. */
