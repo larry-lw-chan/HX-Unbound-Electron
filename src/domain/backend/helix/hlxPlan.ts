@@ -43,12 +43,15 @@ function valuesFor(symbol: SymbolInfo, node: Record<string, unknown>, catalog: C
       if (!Number.isFinite(parsed)) throw new HlxConvertError(`${name} is not a finite number`);
       const param = catalog.param(symbol.number, index);
       if (param && !param.accepts(parsed)) {
-        throw new HlxConvertError(
-          `${param.name} value ${formatPythonFloat(parsed)} is outside ` +
-            `${formatPythonFloat(param.minimum)}..${formatPythonFloat(param.maximum)}`,
-        );
-      }
-      value = parsed;
+        const slack = Math.max(1, Math.abs(param.maximum - param.minimum)) * 1e-4;
+        if (parsed < param.minimum - slack || parsed > param.maximum + slack) {
+          throw new HlxConvertError(
+            `${param.name} value ${formatPythonFloat(parsed)} is outside ` +
+              `${formatPythonFloat(param.minimum)}..${formatPythonFloat(param.maximum)}`,
+          );
+        }
+        value = Math.min(param.maximum, Math.max(param.minimum, parsed));
+      } else value = parsed;
     } else {
       value = catalog.defaultOf(symbol.number, name);
     }

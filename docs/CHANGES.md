@@ -11,8 +11,38 @@ script-based macOS/Windows launchers; those are retired and their old manuals ar
   hardware, `exportPreset` wrote a 4.7 KB `.hlx` and `exportSetlist` wrote a 73.8 KB `.hls` holding its 128 presets;
   `importPresets` from that `.hlx` into `setlist 0 / number 4` took ~2 s and the place read back as “Essex A30”,
   then a presets restore put “US Deluxe Nrm” back.
+- `toneToPresetBlob` now copies the tone’s global tempo into the rebuilt preset. A hardware `.hls` round trip
+  imported 90 of 128 presets (38 were refused by the converter: float-noise values out of range, or a SplitX
+  model the plan does not support); 32 places changed, and after the tempo copy the backup restore reported
+  “Restored 32 units.” and the next preview showed all 311 presets unchanged. A float tolerance and five-significant
+  digit tone rounding let a second import take 92 presets; the remaining 36 all want a different split model
+  (`HD2_AppDSPFlowSplitXOver` / `HD2_AppDSPFlowSplitAB` vs the chain’s `HD2_AppDSPFlowSplitY`). After the rounding
+  change the remaining restore reported “Restored 4 units.” and the preview was again 0 writes.
 - `test/unit/floor-parity-tone-blob.test.ts` checks the tone→blob converter against the synthetic fixtures;
   `floor-parity-files-live.test.js` stays the service-level suite.
+
+## Live Favorites carried by whole-Floor backup and restore
+
+- `LiveBackupFavourites.ts` reads the live session’s Favorites list into the backup and applies favourite restore
+  units through the session’s own `favourites` actions: remove the listed current favourites, import the backup
+  records and read the list back to confirm each unit.
+- On hardware a session favourite produced “Backup saved: 311 presets, 1 IRs, 1 favourites, 0 damaged kept.”;
+  deleting it made the preview list it as `write`, `backup restore parts:["favourites"]` reported “Restored 1
+  unit.” and the Favorites view showed it again. With an extra favourite added, the preview listed 2 removals + 1
+  write and the restore reported “Restored 3 units.”, leaving only the backup’s favourite. The test favourite was
+  removed afterwards. The list is the live session’s Favorites state; it does not read a device-side favourites
+  store.
+
+## PC model defaults wired into the live session and the backup
+
+- `LiveDefaultsWiring.ts` opens the PC's `UserDefaultsStore` (`model-defaults.json`) for each hardware session and
+  installs it as the session's defaults port, so the `defaults` ask family can save, use, forget and list the
+  player's per-model defaults instead of answering “not available in this session”.
+- The same store is handed to `ParityBackupService`, so a whole-Floor backup now carries the PC's user defaults;
+  a restore preview merges the store's keys into the current state, and a user-default restore unit goes to the
+  store (existing keys are kept).
+- On the connected Floor, `defaults {what:"list"}` answered “There are no saved model defaults.” (the defaults
+  action path is wired). A unit test covers load/save/forget round-tripping through `session.ports.defaults`.
 
 ## Live-look stack wired into the live worker
 
@@ -30,8 +60,8 @@ script-based macOS/Windows launchers; those are retired and their old manuals ar
   backup reads every setlist (presets as `.hlx` tone content for the `.hxb`), IRs and named settings; the restore
   reads the current Floor state and has per-unit write paths for presets, IRs and settings.
 - The backup File-menu actions now choose their paths through the main-process dialogs (`LibraryBackupDialogs.ts`,
-  `backupChosen` message) and the worker receives them as `path` / `folder` fields; setlist rename, favourites and
-  user defaults are not included by this build yet.
+  `backupChosen` message) and the worker receives them as `path` / `folder` fields; setlist rename is not included
+  by this build yet (favourites and user defaults are wired: see below).
 - Restore now opens a preview before writing anything: the `preview` backup request reads the `.hxb` and plans its
   units without touching the Floor, the `restorePreview` message lands in the Workbench server snapshot, and the
   mounted `RestorePreviewHost`/`RestoreDialog` lists the differing units per part. Confirm sends `restore` with the
@@ -44,6 +74,12 @@ script-based macOS/Windows launchers; those are retired and their old manuals ar
   Red”) with “Restored 1 unit.” The restored blob has a different byte fingerprint from the original (the tone was
   rebuilt through the importer) while the read-back tone is equal, and the journal ends `complete` /
   `confirmed`.
+
+- Restore preset fingerprints are now the SHA-1 of the canonical tone (ignoring `@unnamed`) instead of the raw
+  blob hash, so a confirmed restore compares unchanged against its backup on the next preview. On hardware a fresh
+  backup previewed 311 presets unchanged / 0 write; after a copy/paste the preview showed 1 write, the restore
+  confirmed it, and the next preview showed 0 writes. Backups created before this change (`/tmp/hx-backup-1.hxb`)
+  still hold raw-blob fingerprints and compare presets as changed.
 
 ## Stored-place parity actions on the live Floor
 

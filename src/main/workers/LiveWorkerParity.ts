@@ -22,6 +22,7 @@ import { ParityBackupService } from "../services/floor/ParityBackupService";
 import { LiveBackupFloorPort } from "../services/floor/LiveBackupFloorPort";
 import type { RestorePart } from "../../domain/backend/floorplaces/restorePlan";
 import { notice } from "../../domain/backend/session/messages";
+import { openLiveDefaults } from "./LiveDefaultsWiring";
 
 /** Paths come from the renderer's chosen files; there is no dialog inside this worker. */
 const NO_BACKUP_DIALOG = {
@@ -36,13 +37,14 @@ export interface LiveParityServices {
 }
 
 /** Builds the stored-place and preset-file parity services over one live session. */
-export function createLiveParity(
+export async function createLiveParity(
   session: LiveSessionService,
   dataFolder: string,
   resources: string,
   emit: (message: ServerMessage) => void,
-): LiveParityServices {
+): Promise<LiveParityServices> {
   const places = new LivePresetPlacePort(session.editor, dataFolder);
+  const defaults = await openLiveDefaults(session, dataFolder);
   const placeService = new PresetPlaceService(places, new ReplacedContentStore(dataFolder));
   const jobs = new FloorJobService(emit);
   const catalog = new Catalog(liveHlxSources((name) => readResource(resources, name)));
@@ -56,6 +58,7 @@ export function createLiveParity(
     dataFolder,
     floor: new LiveBackupFloorPort(session, places, catalog),
     dialog: NO_BACKUP_DIALOG,
+    defaults,
   });
   const placePort = placeParityPort(placeService);
   return {

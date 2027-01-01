@@ -265,6 +265,16 @@ describe("hlx export and plan parity", () => {
     expect(plan.skipped[0]).toContain("no engine class for HD2_Unused");
   });
 
+  it("clamps a float that round-off puts a hair outside its range", () => {
+    const document = JSON.parse(Buffer.from(expectedDocument).toString("utf8")) as {
+      data: { tone: { dsp0: Record<string, Record<string, unknown>> } };
+    };
+    const block = Object.values(document.data.tone.dsp0).find((node) => node["@slot"] === 1)!;
+    block["Gain"] = -0.00002;
+    const plan = planHlx(JSON.stringify(document), blob, catalog);
+    expect(plan.steps.find((step) => step.block === 1)?.params[0]?.value).toBe(0);
+  });
+
   it("reports a malformed document or template as an HlxConvertError", () => {
     expect(() => exportHlx(new Uint8Array(), "Name", catalog)).toThrow();
     expect(() => planHlx("not json", blob, catalog)).toThrow();

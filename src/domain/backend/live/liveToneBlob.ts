@@ -21,6 +21,8 @@ import {
 import {
   K_ATTACH,
   K_JUNCTION_MODEL,
+  K_SETTINGS,
+  K_TEMPO,
   K_SNAPSHOT_NAME,
   K_SNAPSHOT_NAMED,
   K_SNAPSHOT_SECTION,
@@ -97,7 +99,16 @@ export function toneToPresetBlob(
   const preset = new HlxPreset(decoded.sections);
   applyTopology(preset, tone.tone, catalog);
   applySnapshots(preset, tone.tone);
+  applyTempo(preset, tone.tone);
   return encode(decoded.magic, decoded.sections, template);
+}
+
+/** Copies the tone's global tempo into the rebuilt preset's settings section. */
+function applyTempo(preset: HlxPreset, tone: Record<string, unknown>): void {
+  const tempo = (tone.global as Record<string, unknown> | undefined)?.["@tempo"];
+  if (typeof tempo !== "number") return;
+  const settings = preset.sections.get(K_SETTINGS) as WireMap | undefined;
+  settings?.set(K_TEMPO, tempo);
 }
 
 /** Copies the tone's snapshot names, flags, tempo and block states onto the template's snapshots. */

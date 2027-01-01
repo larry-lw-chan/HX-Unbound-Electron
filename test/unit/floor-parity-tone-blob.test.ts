@@ -9,6 +9,7 @@ import { symbolEntries } from "../../src/domain/backend/live";
 import { buildModelContext } from "../../src/domain/backend/live/liveModels";
 import { decodePreset } from "../../src/domain/backend/helix/hlxPreset";
 import { toneToPresetBlob } from "../../src/domain/backend/live/liveToneBlob";
+import { toneHash } from "../../src/main/services/floor/LiveBackupTone";
 import { liveCatalog } from "./fixtures/liveSessionFixture";
 
 function helixSources(): Record<string, string> {
@@ -58,6 +59,7 @@ describe("toneToPresetBlob", () => {
     expect(snapshots[0]).toMatchObject({ name: "MAIN", valid: true, named: true });
     const blockSlot = (document.data.tone.dsp0 as Record<string, { "@slot"?: number }>).block1?.["@slot"];
     expect(snapshots[0]?.enabled[blockSlot as number]).toBe(false);
+    expect(decodePreset(out, false).tempo()).toBeCloseTo(110.5, 3);
   });
 
   it("throws when the tone holds content the shared importer cannot place", () => {
@@ -69,5 +71,14 @@ describe("toneToPresetBlob", () => {
     expect(() =>
       toneToPresetBlob({ name: document.data.meta.name, tone: document.data.tone }, blob, catalog, models()),
     ).toThrow(/cannot place/);
+  });
+});
+
+describe("tone backup hashes", () => {
+  it("treats float round-off and unnamed placeholders as the same tone", () => {
+    expect(toneHash({ x: 0.0999999, block: { Gain: 0.100000001 } })).toBe(
+      toneHash({ x: 0.1, block: { Gain: 0.1, "@unnamed": [0] } }),
+    );
+    expect(toneHash({ x: 0.1 })).not.toBe(toneHash({ x: 0.2 }));
   });
 });

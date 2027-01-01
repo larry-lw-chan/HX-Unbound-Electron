@@ -10,6 +10,7 @@ import { presetDocument } from "../../../domain/backend/floorfiles/presetFiles";
 import { readFileSync } from "node:fs";
 
 import type { BackupDamagedPreset, BackupIr, BackupSetting, FloorBackup } from "../../../shared/types/floorFiles";
+import type { PresetPlace } from "../../../shared/types/floorPlaces";
 import type { LiveSessionService } from "../../../domain/backend/live";
 import type { RestoreCurrentState, RestoreUnit } from "../../../domain/backend/floorplaces/restorePlan";
 import type { RestoreUnitOutcome } from "./RestoreJob";
@@ -17,7 +18,8 @@ import type { ParityFloorPort } from "./ParityBackupService";
 import type { BackupSource, BackupSetlistSource } from "../../../domain/backend/floorplaces/backupPlan";
 import { LiveFloorSettingsPort } from "./LiveFloorSettingsPort";
 import type { LivePresetPlacePort } from "./LivePresetPlacePort";
-import { canonical, withoutUnnamed } from "./LiveBackupTone";
+import { rebasePresetFingerprint, toneComparable, toneFingerprint, tonePlaceFor, toneSumFor } from "./LiveBackupTone";
+import { applyFavouriteUnit, favouriteRecordsOf } from "./LiveBackupFavourites";
 
 /** The hash our IR content refs use for the same bytes. */
 function hash(bytes: Uint8Array): string {
@@ -33,6 +35,8 @@ function settingValue(value: unknown): string | number | boolean | undefined {
 export class LiveBackupFloorPort implements ParityFloorPort {
   private readonly settings: LiveFloorSettingsPort;
   private readonly restoreContent = new Map<string, Uint8Array>();
+  /** Raw blob content sums already mapped to their canonical tone hash. */
+  private readonly toneSums = new Map<string, string>();
 
   /** Builds the port over the live session and the stored-place port. */
   constructor(
@@ -60,7 +64,7 @@ export class LiveBackupFloorPort implements ParityFloorPort {
       setlists,
       irs: await this.irList(),
       settings: await this.settingList(),
-      favourites: [],
+      favourites: favouriteRecordsOf(this.session),
       userDefaults: [],
       damaged,
     };
@@ -77,7 +81,10 @@ export class LiveBackupFloorPort implements ParityFloorPort {
     for (const place of found) {
       const bytes = await this.places.readContent(place);
       if (place.state === "valid" && bytes) {
-        entries.push({ place, contentRef: await this.hlxContent(place.name, bytes) });
+        entries.push({
+          place: tonePlaceFor(place, bytes, this.catalog, this.toneSums),
+          contentRef: await this.hlxContent(place.name, bytes),
+        });
         continue;
       }
       if (place.state === "damaged") {
@@ -98,10 +105,12 @@ export class LiveBackupFloorPort implements ParityFloorPort {
     const presets = [];
     for (let setlist = 0; setlist < names.length; setlist += 1) {
       for (const place of await this.places.list(setlist)) {
+        const raw = place.fingerprint?.contentSum ?? null;
         presets.push({
           setlist,
           number: place.number,
-          fingerprint: place.fingerprint?.contentSum ?? null,
+          fingerprint:
+            place.state === "valid" ? await toneSumFor(place, this.places, this.catalog, this.toneSums) : raw,
           damaged: place.state === "damaged",
         });
       }
@@ -112,7 +121,7 @@ export class LiveBackupFloorPort implements ParityFloorPort {
       presets,
       irs: await this.irHashes(),
       settings: rows.map((row) => ({ identifier: row.identifier, value: row.rawValue })),
-      favouriteNames: [],
+      favouriteNames: favouriteRecordsOf(this.session).map((item) => item.name),
       setlistNames: names,
     };
   }
@@ -122,7 +131,8 @@ export class LiveBackupFloorPort implements ParityFloorPort {
     this.restoreContent.clear();
     for (const setlist of backup.setlists) {
       for (const preset of setlist.presets) {
-        this.remember(read, preset.contentRef, preset.fingerprint?.contentSum ?? preset.contentRef);
+        const key = rebasePresetFingerprint(preset, read(preset.contentRef));
+        this.remember(read, preset.contentRef, key);
       }
     }
     for (const ir of backup.irs) this.remember(read, ir.contentRef, ir.hash);
@@ -146,6 +156,7 @@ export class LiveBackupFloorPort implements ParityFloorPort {
     if (unit.kind === "preset") return this.applyPreset(unit);
     if (unit.kind === "ir") return this.applyIr(unit);
     if (unit.kind === "setting") return this.applySetting(unit);
+    if (unit.kind === "favourite") return applyFavouriteUnit(this.session, unit);
     return { state: "skipped", reason: `a ${unit.kind} is not changed on the Floor by this build` };
   }
 
@@ -153,7 +164,8 @@ export class LiveBackupFloorPort implements ParityFloorPort {
   private async applyPreset(unit: RestoreUnit): Promise<RestoreUnitOutcome> {
     const place = { setlist: unit.setlist ?? 0, number: unit.number ?? 0 };
     const here = await this.places.read(place);
-    const expected = here.state === "damaged" ? "damaged" : (here.fingerprint?.contentSum ?? null);
+    const expected =
+      here.state === "damaged" ? "damaged" : await toneSumFor(here, this.places, this.catalog, this.toneSums);
     if (expected !== unit.expected) return { state: "skipped", reason: "the stored place changed" };
     const hlx = this.restoreContent.get(unit.target);
     if (!hlx) return { state: "skipped", reason: "the backup content is missing" };
@@ -167,9 +179,9 @@ export class LiveBackupFloorPort implements ParityFloorPort {
       const contentRef = await this.places.storeContent(unit.name, blob);
       const after = await this.places.write({ place, name: unit.name, contentRef, expected: here.fingerprint });
       const read = await this.places.readContent(place);
-      const now = read ? canonical(withoutUnnamed(toneFromPresetBlob(read, unit.name, this.catalog).tone)) : "";
-      const want = canonical(withoutUnnamed(tone));
-      if (now === want && after.state === "valid") return { state: "confirmed" };
+      const now = read ? toneComparable(toneFromPresetBlob(read, unit.name, this.catalog).tone) : "";
+      const want = toneComparable(tone);
+      if (now === want && after.state === "valid") return this.confirmPreset(unit, after, read);
       if (original) await this.putBack(place, here.name, original);
       let at = 0;
       while (at < Math.min(now.length, want.length) && now[at] === want[at]) at += 1;
@@ -180,6 +192,13 @@ export class LiveBackupFloorPort implements ParityFloorPort {
     } catch (error) {
       return { state: "failed", reason: error instanceof Error ? error.message : String(error) };
     }
+  }
+
+  /** Records the rebuilt preset's tone hash after a confirmed restore. */
+  private confirmPreset(unit: RestoreUnit, after: PresetPlace, read: Uint8Array | null): RestoreUnitOutcome {
+    if (after.fingerprint && read)
+      this.toneSums.set(after.fingerprint.contentSum, toneFingerprint(this.catalog, unit.name, read));
+    return { state: "confirmed" };
   }
 
   /** Puts a place's previous bytes back after a restore check that did not confirm. */

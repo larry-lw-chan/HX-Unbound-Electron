@@ -64,7 +64,7 @@ export class LiveSessionWorker {
   private settingsStore: LiveSettingsStore | null = null;
   private settings: Record<string, unknown> | null = null;
   private dataFolder = "";
-  private jobs: ReturnType<typeof createLiveParity>["jobs"] | null = null;
+  private jobs: Awaited<ReturnType<typeof createLiveParity>>["jobs"] | null = null;
   private liveLook: ReturnType<typeof createLiveLookWorker> | null = null;
   private openOptions: LiveWorkerOpenOptions | null = null;
   private resources = "";
@@ -255,9 +255,7 @@ export class LiveSessionWorker {
       saveSettings: (value) => this.settingsStore?.save(value),
     });
     ({ session: this.session, slots: this.slots, bridge: this.bridge } = opened);
-    const parity = createLiveParity(opened.session, this.dataFolder, this.resources, (message) =>
-      this.events.push(message),
-    );
+    const parity = await createLiveParity(opened.session, this.dataFolder, this.resources, (m) => this.events.push(m));
     this.jobs = parity.jobs;
     opened.session.ports.parity = parity.port;
     this.liveLook = createLiveLookWorker(

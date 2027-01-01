@@ -110,7 +110,7 @@ export class ParityBackupService {
     if (!chosen) return [];
     const read = await readBackupFile(chosen);
     this.options.floor.prepareRestore?.(read.backup, read.readContent);
-    const plan = planRestore(read.backup, await this.options.floor.currentState(), parts);
+    const plan = planRestore(read.backup, await this.currentState(), parts);
     return [
       {
         type: "restorePreview",
@@ -123,6 +123,15 @@ export class ParityBackupService {
     ];
   }
 
+  /** What the Floor and this PC hold now: the Floor reading plus the keys of the PC's user defaults. */
+  private async currentState(): Promise<RestoreCurrentState> {
+    const state = await this.options.floor.currentState();
+    const defaults = this.options.defaults;
+    if (!defaults) return state;
+    await defaults.load();
+    return { ...state, userDefaultKeys: defaults.list().map((entry) => JSON.stringify(entry.key)) };
+  }
+
   /** Takes a safety backup, then restores the chosen parts from a chosen .hxb. */
   async restore(parts: readonly RestorePart[] = ALL_RESTORE_PARTS, source?: string): Promise<ServerMessage[]> {
     const chosen = source ?? (await this.options.dialog.openBackup());
@@ -133,7 +142,7 @@ export class ParityBackupService {
     await copyFile(chosen, this.targetPath);
     await writeFile(this.metaPath, JSON.stringify({ backupHash: backup.identity }));
     this.options.floor.prepareRestore?.(backup, read.readContent);
-    const plan = planRestore(backup, await this.options.floor.currentState(), parts);
+    const plan = planRestore(backup, await this.currentState(), parts);
     const { outcome } = await this.runRestore(plan, safetyHash);
     return notice(outcome ?? "Restore finished.");
   }
