@@ -112,3 +112,10 @@ export const CMD_USE_FAVOURITE = 0x76;
 export const CMD_SAVE_FAVOURITE = 0x77;
 export const K_INSERT = 0x1f;
 export const K_FAVOURITE_DATA = 0x22;
+
+export const CMD_READ_COMMAND = 0x30;
+export const CMD_SET_COMMAND_TYPE = 0x43;
+export const CMD_SET_COMMAND_VALUE = 0x44;
+export const K_COMMAND_SOURCE = 0x18;
+export const K_COMMAND_TYPE = 0x4d;
+export const K_COMMAND_VALUES = 0x4e;
