@@ -54,11 +54,18 @@ export function isBackupRequest(value: unknown): value is BackupRequest {
 /** Validates one setlist/bundle/preset file action value. */
 export function isPresetFileRequest(value: unknown): value is PresetFileRequest {
   if (!record(value) || typeof value.what !== "string") return false;
-  if (value.what === "importSetlist" || value.what === "importBundle" || value.what === "importPresets")
-    return (
-      Array.isArray(value.paths) && value.paths.length > 0 && value.paths.every((path) => typeof path === "string")
-    );
-  if (value.what === "exportSetlist" || value.what === "exportBundle" || value.what === "exportPreset")
+  if (value.what === "importSetlist" || value.what === "importBundle" || value.what === "importPresets") {
+    const paths = value.paths;
+    if (!Array.isArray(paths) || paths.length === 0 || !paths.every((path) => typeof path === "string")) return false;
+    if (value.scope !== undefined && value.scope !== "loaded" && value.scope !== "all") return false;
+    if (value.names !== undefined && typeof value.names !== "boolean") return false;
+    return value.to === undefined || place(value.to);
+  }
+  if (value.what === "exportSetlist" || value.what === "exportBundle" || value.what === "exportPreset") {
+    const paths = value.paths;
+    if (paths !== undefined && (!Array.isArray(paths) || paths.length > 1 || typeof paths[0] !== "string"))
+      return false;
     return value.seen === undefined || place(value.seen);
+  }
   return false;
 }

@@ -121,6 +121,26 @@ function isTarget(value: unknown): value is FavouriteTarget {
   return isRecord(value) && typeof value.number === "number" && typeof value.name === "string";
 }
 
+/** Adds imported favourites, each at the next free number, up to the list's 128 limit. */
+function importAction(host: LiveHost, state: FavouritesState, value: Record<string, unknown>): ServerMessage[] {
+  const incoming = Array.isArray(value.favourites) ? value.favourites : [];
+  let added = 0;
+  let refusal = "";
+  for (const raw of incoming) {
+    const number = nextFavouriteNumber(state.list);
+    if (number === null) {
+      refusal = "The Favorites list is full (128).";
+      break;
+    }
+    const candidate = { ...(isRecord(raw) ? raw : {}), number } as unknown as Favourite;
+    const failure = addFavourite(state.list, candidate);
+    if (failure) refusal = failure;
+    else added += 1;
+  }
+  const said = added ? `${added} favourite${added === 1 ? "" : "s"} added.` : "Nothing was added.";
+  return [...host.notice(refusal ? `${said} ${refusal}` : said), ...reply(state)];
+}
+
 /** Renames, moves or sorts the list, or undefined for another action. */
 function listAction(
   host: LiveHost,
@@ -229,6 +249,7 @@ export function favouriteAction(host: LiveHost, value: unknown): ServerMessage[]
     return reply(state);
   }
   if (action === "save") return saveAction(host, state, value);
+  if (action === "import") return importAction(host, state, value);
   if (action === "copy") return copyAction(host, state, value);
   if (action === "paste") return pasteAction(host, state, value);
   if (action === "delete") return deleteAction(host, state, value);

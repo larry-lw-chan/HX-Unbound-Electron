@@ -48,6 +48,12 @@ test("the menus offer the library files, the Tuner and the TONE3000 key, wired t
     "Import Preset JSON…",
     "Export Preset JSON…",
     "Export Helix File…",
+    "Import Setlist (HLS)…",
+    "Import Bundle (HLB)…",
+    "Import Presets (HLX)…",
+    "Export Setlist (HLS)…",
+    "Export Bundle (HLB)…",
+    "Export Preset (HLX)…",
     "Create Backup (HXB)…",
     "Extract Backup…",
     "Restore Backup…",
@@ -61,10 +67,21 @@ test("the menus offer the library files, the Tuner and the TONE3000 key, wired t
   item(template, "Tuner").click();
   item(template, "TONE3000 Publishable Key…").click();
   item(template, "Import NAM Captures…").click();
+  item(template, "Import Setlist (HLS)…").click();
+  item(template, "Export Bundle (HLB)…").click();
   item(template, "Create Backup (HXB)…").click();
   item(template, "Extract Backup…").click();
   item(template, "Restore Backup…").click();
-  assert.deepEqual(seen, ["tuner", "toneKey", "importNam", "backupCreate", "backupExtract", "backupRestore"]);
+  assert.deepEqual(seen, [
+    "tuner",
+    "toneKey",
+    "importNam",
+    "importSetlistFile",
+    "exportBundleFile",
+    "backupCreate",
+    "backupExtract",
+    "backupRestore",
+  ]);
 });
 
 test("the File menu offers reloading the preset from the Helix on USB", () => {

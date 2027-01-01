@@ -70,6 +70,32 @@ export type BackupRequest =
 
 export type FileImportAsk = "loadedSetlist" | "allSetlists";
 
+/** Which setlists a bundle import replaces: only the loaded one, or all. */
+type FileImportScope = "loaded" | "all";
+
+/** What an import request carries besides its kind. */
+interface PresetFileImport {
+  paths: string[];
+  /** The loaded setlist only or all setlists (a bundle import). */
+  scope?: FileImportScope;
+  /** Take the setlist names the file carries. */
+  names?: boolean;
+  /** Replace from this place (a preset import) instead of the first empty places. */
+  to?: { setlist: number; number: number };
+}
+
 export type PresetFileRequest =
-  | { what: "importSetlist" | "importBundle" | "importPresets"; paths: string[] }
-  | { what: "exportSetlist" | "exportBundle" | "exportPreset"; seen?: { setlist: number; number: number } };
+  | ({ what: "importSetlist" } & PresetFileImport)
+  | ({ what: "importBundle" } & PresetFileImport)
+  | ({ what: "importPresets" } & PresetFileImport)
+  | { what: "exportSetlist"; paths?: string[]; seen?: { setlist: number; number: number } }
+  | { what: "exportBundle"; paths?: string[]; seen?: { setlist: number; number: number } }
+  | { what: "exportPreset"; paths?: string[]; seen?: { setlist: number; number: number } };
+
+/** The outcome of one preset file job: the notice, and what the player should know per preset. */
+export interface FileReport {
+  what: PresetFileRequest["what"];
+  text: string;
+  notes: string[];
+  omitted: string[];
+}

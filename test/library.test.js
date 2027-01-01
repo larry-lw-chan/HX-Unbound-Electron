@@ -344,27 +344,35 @@ test("an unknown choose kind is answered with a notice", async () => {
   assert.equal(dialog.calls.length, 0);
 });
 
-test("the parity choose kinds use the preset, setlist and bundle dialogs", async () => {
+test("the parity choose kinds hand the chosen setlist and bundle files to the page", async () => {
   const folder = tempDir();
-  const jsonTarget = path.join(folder, "preset.json");
-  const setlist = path.join(folder, "Set List.hls");
-  fs.writeFileSync(setlist, "helix-bytes");
+  const hlxTarget = path.join(folder, "preset.hlx");
+  const hls = path.join(folder, "Set List.hls");
+  fs.writeFileSync(hls, "helix-bytes");
   const dialog = fakeDialog({
-    save: [{ canceled: false, filePath: jsonTarget }],
-    open: [{ canceled: false, filePaths: [setlist] }],
+    save: [{ canceled: false, filePath: hlxTarget }],
+    open: [{ canceled: false, filePaths: [hls] }],
   });
-  const { calls, fetchImpl } = fakeFetch([
-    ["/api/preset.json", binaryReply(Buffer.from('{"blocks":[]}'), { filename: "hx-edit-unbound-demo.json" })],
-    ["/api/native/import", jsonReply([{ type: "state" }])],
-  ]);
-  const library = createLibrary({ dialog, nativeImage: {}, baseUrl: "http://127.0.0.1:9999/", fetchImpl });
+  const library = createLibrary({
+    dialog,
+    nativeImage: {},
+    baseUrl: "http://127.0.0.1:9999/",
+    fetchImpl: async () => jsonReply([]),
+  });
 
-  await library.choose({ kind: "exportPreset" });
-  assert.equal(fs.readFileSync(jsonTarget, "utf8"), '{"blocks":[]}');
-  const bundle = await library.choose({ kind: "importBundle" });
-  assert.equal(bundle[0].type, "state");
-  assert.equal(calls[1].url, "http://127.0.0.1:9999/api/native/import?name=Set%20List.hls");
-  assert.deepEqual(dialog.calls[1].options.filters[0].extensions, ["hlx", "hls", "hlb"]);
+  const chosen = await library.choose({ kind: "exportPreset", seen: { setlist: 0, number: 3 } });
+  assert.equal(chosen[0].type, "fileChosen");
+  assert.deepEqual(chosen[0].request, {
+    what: "exportPreset",
+    paths: [hlxTarget],
+    seen: { setlist: 0, number: 3 },
+  });
+  assert.deepEqual(dialog.calls[0].options.filters[0].extensions, ["hlx"]);
+
+  const bundle = await library.choose({ kind: "importSetlist" });
+  assert.equal(bundle[0].type, "fileChosen");
+  assert.deepEqual(bundle[0].request, { what: "importSetlist", paths: [hls] });
+  assert.deepEqual(dialog.calls[1].options.filters[0].extensions, ["hls"]);
 
   const backed = await library.choose({ kind: "backup" });
   assert.equal(backed[0].type, "notice");

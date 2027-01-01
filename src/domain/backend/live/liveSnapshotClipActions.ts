@@ -4,7 +4,13 @@
 import type { ServerMessage } from "../../../shared/protocol/messages";
 import { SECTION_DSP } from "../helix/helixBlob";
 import { GRID_SIZE } from "../helix/helixBlob";
-import { setSnapshotEnabled, setSnapshotValue, snapshotEnabled, snapshotValues } from "../helix/helixSnapshots";
+import {
+  setSnapshotColour,
+  setSnapshotEnabled,
+  setSnapshotValue,
+  snapshotEnabled,
+  snapshotValues,
+} from "../helix/helixSnapshots";
 import { isRecord } from "../catalog/catalogRecord";
 import type { LiveHost } from "./liveTypes";
 
@@ -62,10 +68,26 @@ function pasteSnapshotAction(host: LiveHost, value: unknown): ServerMessage[] {
   return host.messages();
 }
 
+/** Sets one snapshot's colour (0..11) as one undoable edit-buffer step. */
+function colourSnapshotAction(host: LiveHost, value: unknown): ServerMessage[] {
+  const index = snapshotNumberOf(value);
+  if (index === null || index < 0 || index >= host.state.snapshots.length)
+    return host.notice("The snapshot is not in the unit’s preset.");
+  const colour = (value as { colour?: unknown }).colour;
+  if (typeof colour !== "number") return host.notice("A snapshot colour is needed.");
+  const previous = host.blob;
+  if (!setSnapshotColour(host.sections, index, colour))
+    return host.notice("That snapshot colour is not one of the Floor’s colours.");
+  host.commitBlob(previous);
+  host.refresh();
+  return host.messages();
+}
+
 /** Answers the snapshot clipboard actions, or undefined for another family. */
 export function snapshotClipAction(host: LiveHost, value: unknown): ServerMessage[] | undefined {
   if (!isRecord(value) || typeof value.what !== "string") return undefined;
   if (value.what === "copySnapshot") return copySnapshotAction(host, value.snapshot);
   if (value.what === "pasteSnapshot") return pasteSnapshotAction(host, value.snapshot);
+  if (value.what === "colourSnapshot") return colourSnapshotAction(host, value);
   return undefined;
 }

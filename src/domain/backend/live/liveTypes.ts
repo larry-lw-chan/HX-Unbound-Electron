@@ -196,6 +196,8 @@ interface LiveSetlistState {
 }
 
 export interface LivePresetState extends DemoPresetState {
+  /** Tempo Select (setting 14): per snapshot, per preset, or one global tempo; null when unknown. */
+  tempoDestination?: "snapshot" | "preset" | "global" | null;
   presetRenameReady: boolean;
   presetRename: LivePresetRename | null;
   setlists?: LiveSetlistState;

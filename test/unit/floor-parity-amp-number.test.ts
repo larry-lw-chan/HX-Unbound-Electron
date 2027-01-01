@@ -13,6 +13,8 @@ import {
   versionOfPlace,
 } from "../../src/domain/backend/firmware/captureVersionPlaces";
 import { buildAmpNumbers } from "../../src/domain/backend/firmware/ampNumbers";
+import { parseCaptureParams } from "../../src/domain/backend/firmware/workerCaptureProtocol";
+import { numberActionResponse, numberListResponse } from "../../src/main/workers/CaptureNumberWorker";
 import { lateAmpVersions, missingAmpVersions, planAmpSend } from "../../src/main/services/floor/AmpNumberService";
 import type { StoreEntry } from "../../src/shared/types/floorCapture";
 import type { CaptureKind } from "../../src/shared/types/floorFirmware";
@@ -136,5 +138,216 @@ describe("amp send-only-missing", () => {
         "original",
       ]),
     ).toEqual(["pedal"]);
+  });
+});
+
+describe("number-level capture-store worker answers", () => {
+  const entries: StoreEntry[] = [
+    { number: 4, kind: "original", place: 1, name: "Amp", identity: "id", ampId: "amp-1" },
+    { number: 4, kind: "full", place: 5, name: "Amp", identity: "id", ampId: "amp-1" },
+    { number: 9, kind: "original", place: 1, name: "Other", identity: "id2", ampId: "amp-2" },
+  ];
+  const adapter = {
+    versions: { list: () => ({ ok: true, value: { connectionId: "c", entries, complete: true } }) },
+  } as never;
+
+  it("accepts number-list in the capture-store params parser", () => {
+    expect(parseCaptureParams({ action: "number-list", number: 4 })).toEqual({ action: "number-list", number: 4 });
+    expect(parseCaptureParams({ action: "number-list" })).toEqual({ action: "number-list" });
+  });
+
+  it("answers one number's grouped amp view and still answers version-list", () => {
+    const request = { id: 1, method: "capture-store", params: { action: "number-list", number: 4 } } as never;
+    const answer = numberListResponse(request, adapter, "c");
+    expect(answer).toMatchObject({ id: 1, ok: true, result: "confirmed" });
+    expect((answer as { value: unknown }).value).toMatchObject({
+      number: 4,
+      ampId: "amp-1",
+      state: "onFloor",
+      versions: [
+        { version: "original", place: 1, state: "onFloor" },
+        { version: "full", place: 5, state: "onFloor" },
+      ],
+    });
+    const listed = numberListResponse(
+      { id: 2, method: "capture-store", params: { action: "version-list" } } as never,
+      adapter,
+      "c",
+    );
+    expect((listed as { value: { entries: unknown[] } }).value.entries).toHaveLength(3);
+  });
+});
+
+describe("number-clear worker answer", () => {
+  const entries: StoreEntry[] = [
+    { number: 4, kind: "original", place: 1, name: "Amp", identity: "id-a", ampId: "amp-1" },
+    { number: 4, kind: "full", place: 5, name: "Amp", identity: "id-b", ampId: "amp-1" },
+    { number: 9, kind: "original", place: 1, name: "Other", identity: "id-c", ampId: "amp-2" },
+  ];
+  const request = { id: 1, method: "capture-store", params: { action: "number-clear", number: 4 } } as never;
+
+  it("deletes every listed version of the number by its identity", () => {
+    const calls: unknown[] = [];
+    const adapter = {
+      versions: {
+        list: () => ({ ok: true, value: { connectionId: "c", entries, complete: true } }),
+        delete: (params: unknown) => (calls.push(params), { ok: true, number: 4 }),
+      },
+      delete: (number: number, identity: string) => (calls.push({ number, identity }), { ok: true, number }),
+    } as never;
+    expect(numberActionResponse(request, adapter, "c")).toMatchObject({ ok: true, result: "confirmed" });
+    expect(calls).toEqual([
+      { mode: "delete", kind: "original", number: 4, ampId: "amp-1", expectedIdentity: "id-a" },
+      { mode: "delete", kind: "full", number: 4, ampId: "amp-1", expectedIdentity: "id-b" },
+    ]);
+  });
+
+  it("answers unchanged for an empty number and stops at the first refusal", () => {
+    const empty = { versions: { list: () => ({ ok: true, value: { entries: [], complete: true } }) } } as never;
+    expect(numberActionResponse(request, empty, "c")).toMatchObject({ result: "unchanged" });
+    const failing = {
+      versions: {
+        list: () => ({ ok: true, value: { entries, complete: true } }),
+        delete: () => ({ ok: false, outcome: "unknown", reason: "The link was lost." }),
+      },
+    } as never;
+    expect(numberActionResponse(request, failing, "c")).toMatchObject({
+      ok: true,
+      result: "unknown",
+      detail: "The link was lost.",
+    });
+  });
+});
+
+describe("number-missing worker answer", () => {
+  it("lists the version kinds a number still lacks", () => {
+    const entries: StoreEntry[] = [
+      { number: 4, kind: "original", place: 1, name: "Amp", identity: "id", ampId: "amp-1" },
+    ];
+    const adapter = {
+      versions: { list: () => ({ ok: true, value: { connectionId: "c", entries, complete: true } }) },
+    } as never;
+    const answer = numberActionResponse(
+      { id: 1, method: "capture-store", params: { action: "number-missing", number: 4 } } as never,
+      adapter,
+      "c",
+    );
+    expect((answer as { value: unknown }).value).toEqual({
+      number: 4,
+      missing: ["light16", "light14", "pedal", "full"],
+    });
+    const empty = { versions: { list: () => ({ ok: true, value: { entries: [], complete: true } }) } } as never;
+    const none = numberActionResponse(
+      { id: 2, method: "capture-store", params: { action: "number-missing", number: 4 } } as never,
+      empty,
+      "c",
+    );
+    expect((none as { value: { missing: string[] } }).value.missing).toHaveLength(5);
+  });
+});
+
+describe("number-send-missing worker answer", () => {
+  const entries: StoreEntry[] = [
+    { number: 4, kind: "original", place: 1, name: "Amp", identity: "id", ampId: "amp-1" },
+  ];
+  const data = new Uint8Array([1, 2, 3]);
+
+  it("uploads only a version the number lacks and reports an existing one unchanged", () => {
+    const uploads: unknown[] = [];
+    const adapter = {
+      versions: {
+        list: () => ({ ok: true, value: { entries, complete: true } }),
+        upload: (params: unknown) => (uploads.push(params), { ok: true, number: 4 }),
+      },
+    } as never;
+    const request = (kind: string) =>
+      ({
+        id: 1,
+        method: "capture-store",
+        params: { action: "number-send-missing", number: 4, kind, ampId: "amp-1", name: "Amp Lite", data },
+      }) as never;
+    expect(numberActionResponse(request("light16"), adapter, "c")).toMatchObject({ ok: true, result: "confirmed" });
+    expect(uploads).toHaveLength(1);
+    expect(uploads[0]).toMatchObject({ mode: "upload", kind: "light16", number: 4, ampId: "amp-1" });
+    expect(numberActionResponse(request("original"), adapter, "c")).toMatchObject({ result: "unchanged" });
+    expect(uploads).toHaveLength(1);
+    expect(
+      parseCaptureParams({ action: "number-send-missing", number: 4, kind: "light16", ampId: "amp-1" }),
+    ).toBeNull();
+  });
+});
+
+describe("number-change worker answer", () => {
+  it("uploads at the target number, then deletes the old number's version by identity", () => {
+    const entries: StoreEntry[] = [
+      { number: 4, kind: "original", place: 1, name: "Amp", identity: "id-old", ampId: "amp-1" },
+    ];
+    const uploads: unknown[] = [];
+    const deletes: unknown[] = [];
+    const adapter = {
+      versions: {
+        list: () => ({ ok: true, value: { entries, complete: true } }),
+        upload: (params: unknown) => (uploads.push(params), { ok: true, number: 6 }),
+        delete: (params: unknown) => (deletes.push(params), { ok: true, number: 4 }),
+      },
+    } as never;
+    const request = {
+      id: 1,
+      method: "capture-store",
+      params: {
+        action: "number-change",
+        from: 4,
+        number: 6,
+        kind: "original",
+        ampId: "amp-1",
+        name: "Amp",
+        data: new Uint8Array([1]),
+      },
+    } as never;
+    expect(numberActionResponse(request, adapter, "c")).toMatchObject({ ok: true, result: "confirmed" });
+    expect(uploads[0]).toMatchObject({ mode: "upload", kind: "original", number: 6, ampId: "amp-1" });
+    expect(deletes[0]).toMatchObject({ mode: "delete", kind: "original", number: 4, expectedIdentity: "id-old" });
+    const bad = parseCaptureParams({ action: "number-change", from: 4, number: 6, kind: "original", ampId: "a" });
+    expect(bad).toBeNull();
+  });
+});
+
+describe("number-migrate-legacy worker answer", () => {
+  const base: StoreEntry = { number: 4, kind: "original", name: "Amp", identity: "id-base" };
+
+  it("needs a confirmation, then reads the legacy base, uploads its version place and removes the base", () => {
+    const uploads: unknown[] = [];
+    const removals: unknown[] = [];
+    let readCalls = 0;
+    const adapter = {
+      versions: {
+        list: () => ({ ok: true, value: { entries: [base], complete: true } }),
+        upload: (params: unknown) => (uploads.push(params), { ok: true, number: 4 }),
+      },
+      read: () => (readCalls++, { ok: true, data: new Uint8Array([1, 2]) }),
+      delete: (number: number, identity: string) => (removals.push({ number, identity }), { ok: true, number }),
+    } as never;
+    const request = (confirm: boolean) =>
+      ({
+        id: 1,
+        method: "capture-store",
+        params: { action: "number-migrate-legacy", number: 4, kind: "original", ampId: "amp-1", confirm },
+      }) as never;
+    expect(numberActionResponse(request(false), adapter, "c")).toMatchObject({ result: "refused" });
+    expect(readCalls).toBe(0);
+    expect(numberActionResponse(request(true), adapter, "c")).toMatchObject({ ok: true, result: "confirmed" });
+    expect(readCalls).toBe(1);
+    expect(uploads[0]).toMatchObject({ mode: "upload", kind: "original", number: 4, ampId: "amp-1", name: "Amp" });
+    expect(removals).toEqual([{ number: 4, identity: "id-base" }]);
+  });
+
+  it("answers unchanged when there is no legacy base capture", () => {
+    const adapter = { versions: { list: () => ({ ok: true, value: { entries: [], complete: true } }) } } as never;
+    const request = {
+      id: 2,
+      method: "capture-store",
+      params: { action: "number-migrate-legacy", number: 4, kind: "original", ampId: "amp-1", confirm: true },
+    } as never;
+    expect(numberActionResponse(request, adapter, "c")).toMatchObject({ result: "unchanged" });
   });
 });

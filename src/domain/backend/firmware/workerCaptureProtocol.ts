@@ -22,6 +22,12 @@ type CaptureStoreAction =
   | "preview"
   | "end-preview"
   | "version-list"
+  | "number-list"
+  | "number-clear"
+  | "number-missing"
+  | "number-send-missing"
+  | "number-change"
+  | "number-migrate-legacy"
   | "version-upload"
   | "version-replace"
   | "version-delete"
@@ -32,6 +38,10 @@ export interface CaptureStoreWorkerParams {
   action: CaptureStoreAction;
   kind?: CaptureKind;
   number?: number;
+  /** The number a number-level change takes the version away from. */
+  from?: number;
+  /** True when the player confirmed replacing the legacy capture. */
+  confirm?: boolean;
   name?: string;
   data?: Uint8Array;
   expectedIdentity?: string;
@@ -57,6 +67,12 @@ const CAPTURE_ACTIONS: readonly CaptureStoreAction[] = [
   "preview",
   "end-preview",
   "version-list",
+  "number-list",
+  "number-clear",
+  "number-missing",
+  "number-send-missing",
+  "number-change",
+  "number-migrate-legacy",
   "version-upload",
   "version-replace",
   "version-delete",
@@ -70,6 +86,8 @@ const CAPTURE_KEYS = new Set([
   "action",
   "kind",
   "number",
+  "from",
+  "confirm",
   "name",
   "data",
   "expectedIdentity",
@@ -224,11 +242,15 @@ function captureBase(value: Record<string, unknown>): CaptureStoreWorkerParams |
     return null;
   if (value.kind !== undefined && !CAPTURE_KINDS.includes(value.kind as CaptureKind)) return null;
   if (value.number !== undefined && !validNumber(value.number)) return null;
+  if (value.from !== undefined && !validNumber(value.from)) return null;
+  if (value.confirm !== undefined && typeof value.confirm !== "boolean") return null;
   if (value.data !== undefined && !(value.data instanceof Uint8Array)) return null;
   return {
     action: value.action as CaptureStoreAction,
     ...(value.kind === undefined ? {} : { kind: value.kind as CaptureKind }),
     ...(value.number === undefined ? {} : { number: value.number as number }),
+    ...(value.from === undefined ? {} : { from: value.from as number }),
+    ...(value.confirm === undefined ? {} : { confirm: value.confirm === true }),
     ...(value.name === undefined ? {} : { name: value.name as string }),
     ...(value.data instanceof Uint8Array ? { data: value.data } : {}),
     ...(value.expectedIdentity === undefined ? {} : { expectedIdentity: value.expectedIdentity as string }),
@@ -249,7 +271,10 @@ function validateVersionAction(params: CaptureStoreWorkerParams): boolean {
     params.action === "version-upload" ||
     params.action === "version-replace" ||
     params.action === "full-upload" ||
-    params.action === "full-replace"
+    params.action === "full-replace" ||
+    params.action === "number-send-missing" ||
+    params.action === "number-change" ||
+    params.action === "number-migrate-legacy"
   ) {
     if (!params.name || !(params.data instanceof Uint8Array)) return false;
   }
@@ -271,8 +296,20 @@ export function parseCaptureParams(value: unknown): CaptureStoreWorkerParams | n
     return null;
   const params = captureBase(value);
   if (!params) return null;
-  if (params.action === "version-list") return params;
-  if (VERSION_ACTIONS.includes(params.action) || FULL_ACTIONS.includes(params.action)) {
+  if (
+    params.action === "version-list" ||
+    params.action === "number-list" ||
+    params.action === "number-clear" ||
+    params.action === "number-missing"
+  )
+    return params;
+  if (
+    VERSION_ACTIONS.includes(params.action) ||
+    FULL_ACTIONS.includes(params.action) ||
+    params.action === "number-send-missing" ||
+    params.action === "number-change" ||
+    params.action === "number-migrate-legacy"
+  ) {
     return validateVersionAction(params) ? params : null;
   }
   if ((params.action === "upload" || params.action === "replace") && !(params.data instanceof Uint8Array)) return null;

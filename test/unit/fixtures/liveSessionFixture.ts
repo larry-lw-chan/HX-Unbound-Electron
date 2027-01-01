@@ -28,6 +28,7 @@ import { modelDefaults, type ModelDefaults, type SymbolEntry } from '../../../sr
 import type { LiveEditor } from '../../../src/domain/backend/live/liveTypes';
 import type { SessionCatalog, SessionModelParam } from '../../../src/domain/backend';
 import type { CurrentPreset } from '../../../src/domain/backend/usb/editor';
+import { CMD_READ_SETTING, K_SETTING_ID, K_VALUE } from '../../../src/domain/backend/usb/constants';
 import type { UsbMap, UsbValue } from '../../../src/domain/backend/usb/types';
 import { usbMap } from '../../../src/domain/backend/usb/types';
 import { sessionCatalog } from './sessionCatalog';
@@ -172,6 +173,18 @@ export function liveEditBuffer(): Uint8Array {
   return encode(MAGIC, sections);
 }
 
+/** A raw editor channel that answers setting reads for the given settings only. */
+function gateChannel(values: Record<number, number>): { request(command: number, params?: UsbValue | null): unknown } {
+  return {
+    request(command: number, params?: UsbValue | null): unknown {
+      if (command !== CMD_READ_SETTING || !(params instanceof Map)) return undefined;
+      const number = params.get(K_SETTING_ID);
+      if (typeof number !== 'number' || !(number in values)) return undefined;
+      return usbMap([[K_SETTING_ID, number], [K_VALUE, values[number] ?? 0]]);
+    },
+  };
+}
+
 export class FakeLiveEditor implements LiveEditor {
   blob: Uint8Array;
   name: string;
@@ -195,12 +208,16 @@ export class FakeLiveEditor implements LiveEditor {
   normalizeControl: ((value: boolean | number) => boolean | number) | undefined;
   port: { link: { product?: number }; startHeartbeat(interval?: number): void; stopHeartbeat(): void };
 
+  editor?: { request(command: number, params?: UsbValue | null): unknown };
+
   constructor(options: {
     blob?: Uint8Array;
     name?: string;
     presets?: string[];
     product?: number;
+    gates?: Record<number, number>;
   } = {}) {
+    if (options.gates) this.editor = gateChannel(options.gates);
     this.blob = options.blob ?? liveEditBuffer();
     this.name = options.name ?? 'Test Preset';
     this.presets = options.presets ?? ['Test Preset', 'Second Preset'];

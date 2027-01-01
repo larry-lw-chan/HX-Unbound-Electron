@@ -401,7 +401,11 @@ export function startWorkbenchEngine(
     stickyNote,
     render,
   });
-  bridge.setReceiver(receive);
+  bridge.setReceiver((message) => {
+    receive(message);
+    if (message.type === "favouritesImport") ask("favourites", { what: "import", favourites: message.favourites });
+    if (message.type === "fileChosen") ask("files", message.request);
+  });
   bindWorkbenchEvents(eventDeps);
   layoutService.drawRail();
   layoutService.drawDrawer();

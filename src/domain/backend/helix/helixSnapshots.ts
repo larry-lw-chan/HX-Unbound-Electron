@@ -22,6 +22,9 @@ import {
 import { asMap, type WireMap } from "./wireMsgpack";
 import { GRID_SIZE } from "./helixBlob";
 
+/** The snapshot node's colour field (0 = automatic, 1..11 HX Edit's colours). */
+const SNAPSHOT_COLOUR = 12;
+
 export interface SnapshotRecord {
   slot: number;
   row: number;
@@ -285,4 +288,18 @@ function setRecordValue(entry: WireMap, param: number, value: unknown): void {
   } catch (error) {
     if (!(error instanceof BlobError)) throw error;
   }
+}
+
+/** The colour of a snapshot (0..11), or null when the blob holds none. */
+export function snapshotColour(sections: WireMap, index: number): number | null {
+  const value = snapshotEntry(sections, index)?.get(SNAPSHOT_COLOUR);
+  return typeof value === "number" && Number.isInteger(value) && value >= 0 && value <= 11 ? value : null;
+}
+
+/** Sets a snapshot's colour in the blob; false for an unknown snapshot or a colour outside 0..11. */
+export function setSnapshotColour(sections: WireMap, index: number, colour: number): boolean {
+  const entry = snapshotEntry(sections, index);
+  if (!entry || !Number.isInteger(colour) || colour < 0 || colour > 11) return false;
+  entry.set(SNAPSHOT_COLOUR, colour);
+  return true;
 }

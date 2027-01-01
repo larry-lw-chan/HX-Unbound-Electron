@@ -17,7 +17,10 @@
     "src/main/services/ToneKeyStore.ts",
     "src/shared/ipc/index.ts",
     "src/shared/ipc/channels.ts",
-    "config/electron-builder.config.cjs"
+    "config/electron-builder.config.cjs",
+    "src/main/services/floor/PresetFileService.ts",
+    "src/main/services/floor/PresetFileSupport.ts",
+    "src/main/services/floor/PresetFileImports.ts"
   ],
   "project": ["src/**/*.{ts,tsx}", "config/**/*.cjs", "scripts/**/*.{js,mjs}"],
   "ignoreDependencies": ["electron-builder"]

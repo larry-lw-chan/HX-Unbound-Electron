@@ -29,6 +29,8 @@ import type {
   SaveDialogOptions,
 } from "./LibraryDialogTypes";
 import { chooseRoute } from "./LibraryChooseRouting";
+import { chooseFavouritesFile } from "./LibraryFavouriteDialogs";
+import { choosePresetFileDialog } from "./LibraryPresetFileChoices";
 import { LibraryTransport } from "./LibraryDialogTransport";
 
 export type {
@@ -73,6 +75,8 @@ export class LibraryDialogService implements ILibraryDialogService {
     if (route === "exportPreset") return this.exportPreset();
     if (route === "exportHls") return this.exportHls();
     if (route === "openNative") return this.openNative();
+    if (route === "favourites") return chooseFavouritesFile(this.dialog, this.window, choice);
+    if (route === "presetFiles") return choosePresetFileDialog(this.dialog, this.window, choice);
     if (route === "unavailable") return notice("That file dialog is not available yet.");
     return notice("File dialogs are not available in this view.");
   }

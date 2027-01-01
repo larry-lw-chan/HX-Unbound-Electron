@@ -11,6 +11,10 @@ interface FavoritesPanelActions {
   onMove?: (favourite: Favourite, by: -1 | 1) => void;
   onSort?: (by: "device" | "category" | "name") => void;
   onPaste?: () => void;
+  onExport?: (favourite: Favourite) => void;
+  onExportAll?: () => void;
+  onExportFolder?: () => void;
+  onImport?: () => void;
 }
 
 export interface FavoritesPanelProps {
@@ -45,7 +49,39 @@ function FavouriteRow({ favourite, actions }: { favourite: Favourite; actions?: 
       <button className="btn" onClick={() => actions?.onDelete?.(favourite)}>
         Delete
       </button>
+      <button className="btn" onClick={() => actions?.onExport?.(favourite)}>
+        Export .fav…
+      </button>
     </li>
+  );
+}
+
+/** The Favorites toolbar: sort order choices and the file import/export commands. */
+function FavoritesToolbar({ actions }: { actions?: FavoritesPanelActions }) {
+  return (
+    <div className="favorites-toolbar">
+      <button className="btn" onClick={() => actions?.onSort?.("device")}>
+        Sort by Device
+      </button>
+      <button className="btn" onClick={() => actions?.onSort?.("category")}>
+        Sort by Category
+      </button>
+      <button className="btn" onClick={() => actions?.onSort?.("name")}>
+        Sort by Name
+      </button>
+      <button className="btn" onClick={() => actions?.onPaste?.()}>
+        Paste
+      </button>
+      <button className="btn" onClick={() => actions?.onImport?.()}>
+        Import…
+      </button>
+      <button className="btn" onClick={() => actions?.onExportAll?.()}>
+        Export .json…
+      </button>
+      <button className="btn" onClick={() => actions?.onExportFolder?.()}>
+        Export .fav files…
+      </button>
+    </div>
   );
 }
 
@@ -54,20 +90,7 @@ export default function FavoritesPanel({ view, actions }: FavoritesPanelProps) {
   return (
     <div className="favorites-panel" aria-label="Favorites">
       <h3>Favorites{view.copied ? ` · copied: ${view.copied}` : ""}</h3>
-      <div className="favorites-toolbar">
-        <button className="btn" onClick={() => actions?.onSort?.("device")}>
-          Sort by Device
-        </button>
-        <button className="btn" onClick={() => actions?.onSort?.("category")}>
-          Sort by Category
-        </button>
-        <button className="btn" onClick={() => actions?.onSort?.("name")}>
-          Sort by Name
-        </button>
-        <button className="btn" onClick={() => actions?.onPaste?.()}>
-          Paste
-        </button>
-      </div>
+      <FavoritesToolbar actions={actions} />
       {view.list.length === 0 ? (
         <p className="favorites-empty">No favorites yet.</p>
       ) : (

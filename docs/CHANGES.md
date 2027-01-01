@@ -3,6 +3,29 @@
 This changelog describes the behaviour of the Electron desktop app in this repository. Earlier releases were
 script-based macOS/Windows launchers; those are retired and their old manuals are no longer shipped.
 
+## Standalone parity: live preset files and other-device imports
+
+- Live preset files: `PresetFileService` exports the loaded preset as `.hlx` with its unsaved edit-buffer changes, a
+  stored setlist as `.hls` and every setlist as `.hlb`, through the existing `.hlx` exporter and the native container
+  adapter, and imports `.hlx` presets (printer files for the first empty places of the loaded setlist, or explicit
+  `to` places), `.hls` setlists over the loaded setlist and `.hlb` bundles after the loaded-setlist-or-all question.
+  Empty places in a file stay as they are, a file may give its setlists their names, a `seen` guard refuses an export
+  when another preset or setlist is loaded, a POD Go `.pgp` is refused with the sentence the player reads, and all
+  imports/exports run as one-at-a-time `FloorJobService` jobs with progress and orderly stop.
+- HX Stomp, HX Stomp XL and HX Effects presets are translated to the Floor's tone (`otherDevices.ts`): ends and
+  topology, controller and footswitch numbers where known, free-switch moves, Variax notes, and a sentence naming
+  what was changed and what was left out. A second path, a ninth place, an unknown device or a POD Go file is refused.
+- File menu entries: Import Setlist (HLS), Import Bundle (HLB), Import Presets (HLX), Export Setlist (HLS), Export
+  Bundle (HLB), Export Preset (HLX). The dialog choices come back to the page as a `fileChosen` request, which the
+  workbench sends to the now-`files` parity action; the `fileReport` outcome (text, notes, omitted) is shown by a
+  `FileReportNotice` component.
+- Favourites files: `.fav` / favourites `.json` export-all, single `.fav`, `.fav`-per-favourite folder export and
+  import through the main dialog service, with an imported favourites list appended through the live favourites
+  action. The Favorites panel gains Import, Export .json, Export .fav files and a per-row Export .fav button.
+- Preset ends: the Variax settings (45..56, 111..116), the chosen Powercab part (254/266/278 + 0..9) and DT part
+  (326/335/344 + 0..8) join the global ends (30/134/252/253/380/381), with the Floor's own switches 33/250/324 read
+  over the raw editor channel; each change is one undo step.
+
 ## Standalone parity: whole-Floor backup and restore foundation (in progress)
 
 - Editing moved beyond the four old block families: placement is catalog-family driven; the live session now has

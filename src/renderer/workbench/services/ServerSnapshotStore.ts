@@ -9,7 +9,8 @@ import type { PresetState } from "../../../shared/types/preset";
 import type { ToneTrayState } from "../../../shared/types/tone3000";
 import type { FloorJobView, PlacesEvent } from "../../../shared/types/floorPlaces";
 import type { UpdateCheckResult } from "../../../shared/types/updates";
-import type { CommandCenterView, FavouritesView, GlobalEqState } from "../../../shared/types/floorAux";
+import type { FileReport } from "../../../shared/types/floorFiles";
+import type { CommandCenterView, FavouritesView, GlobalEqState, PresetEnds } from "../../../shared/types/floorAux";
 import { traceAppliedState } from "../../../domain/backend/live/liveSyncTrace";
 
 export const SERVER_FIELDS = [
@@ -53,6 +54,12 @@ export interface ServerSnapshot {
   favourites?: FavouritesView | null;
   commandCenter?: CommandCenterView | null;
   geq?: GlobalEqState | null;
+  /** Tempo Select: per snapshot, per preset, one global tempo, or null while unknown. */
+  tempoDestination?: "snapshot" | "preset" | "global" | null;
+  /** The preset's own ends (impedance, pad, Powercab, DT). */
+  ends?: PresetEnds | null;
+  /** The latest preset-file job's outcome and what the player should know about its presets. */
+  fileReport?: FileReport | null;
 }
 
 /** Returns a fresh empty snapshot with the given visibility flag. */
@@ -80,6 +87,9 @@ export function emptySnapshot(visible: boolean): ServerSnapshot {
     favourites: null,
     commandCenter: null,
     geq: null,
+    tempoDestination: null,
+    ends: null,
+    fileReport: null,
   };
 }
 
@@ -117,6 +127,12 @@ const SNAPSHOT_UPDATERS: Record<string, SnapshotUpdater> = {
     commandCenter: (input.commandCenter as CommandCenterView | null) ?? null,
   }),
   geq: (snapshot, input) => ({ ...snapshot, geq: (input.geq as GlobalEqState | null) ?? null }),
+  ends: (snapshot, input) => ({ ...snapshot, ends: (input.ends as PresetEnds | null) ?? null }),
+  fileReport: (snapshot, input) => ({ ...snapshot, fileReport: (input.report as FileReport | null) ?? null }),
+  tempoDestination: (snapshot, input) => ({
+    ...snapshot,
+    tempoDestination: (input.tempoDestination as "snapshot" | "preset" | "global" | null) ?? null,
+  }),
 };
 
 /** Applies a state snapshot unless its epoch/revision metadata is older than the one already shown. */

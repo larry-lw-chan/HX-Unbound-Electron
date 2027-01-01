@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { decode } from "../../src/domain/backend/helix/helixBlob";
-import { snapshotValues } from "../../src/domain/backend/helix/helixSnapshots";
+import { snapshotColour, snapshotValues } from "../../src/domain/backend/helix/helixSnapshots";
 import { LiveSessionService } from "../../src/domain/backend/live";
 import { FakeLiveEditor, liveCatalog, liveDefaults, liveSymbolEntries } from "./fixtures/liveSessionFixture";
 
@@ -44,5 +44,17 @@ describe("snapshot clipboard", () => {
     const session = makeSession() as Session;
     const answer = ask(session, { name: "edit", value: { what: "pasteSnapshot", snapshot: 0 } });
     expect(answer[0]).toMatchObject({ type: "notice", text: expect.stringContaining("Copy a snapshot first") });
+  });
+});
+
+describe("snapshot colour", () => {
+  it("sets one snapshot's colour (0..11) as one undoable edit step", () => {
+    const session = makeSession() as Session;
+    ask(session, { name: "edit", value: { what: "colourSnapshot", snapshot: 0, colour: 5 } });
+    expect(snapshotColour(lastSections(session), 0)).toBe(5);
+    ask(session, { name: "undo" });
+    expect(snapshotColour(lastSections(session), 0)).not.toBe(5);
+    const bad = ask(session, { name: "edit", value: { what: "colourSnapshot", snapshot: 0, colour: 12 } });
+    expect(bad[0]).toMatchObject({ type: "notice" });
   });
 });

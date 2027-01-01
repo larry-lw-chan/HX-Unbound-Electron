@@ -24,6 +24,12 @@ export interface MenuActions {
   commandCenter(): unknown;
   globalEq(): unknown;
   favorites(): unknown;
+  importPresetsFile(): unknown;
+  importSetlistFile(): unknown;
+  importBundleFile(): unknown;
+  exportPresetsFile(): unknown;
+  exportSetlistFile(): unknown;
+  exportBundleFile(): unknown;
 }
 
 export const MENU_ACTION_NAMES = [
@@ -48,6 +54,12 @@ export const MENU_ACTION_NAMES = [
   "commandCenter",
   "globalEq",
   "favorites",
+  "importPresetsFile",
+  "importSetlistFile",
+  "importBundleFile",
+  "exportPresetsFile",
+  "exportSetlistFile",
+  "exportBundleFile",
 ] as const;
 
 export type MenuActionName = (typeof MENU_ACTION_NAMES)[number];
@@ -135,6 +147,13 @@ export class MenuBuilder {
         this.item("Import Preset JSON…", "importJson"),
         this.item("Export Preset JSON…", "exportPreset", { accelerator: "CmdOrCtrl+S" }),
         this.item("Export Helix File…", "exportHls"),
+        this.separator(),
+        this.item("Import Setlist (HLS)…", "importSetlistFile"),
+        this.item("Import Bundle (HLB)…", "importBundleFile"),
+        this.item("Import Presets (HLX)…", "importPresetsFile"),
+        this.item("Export Setlist (HLS)…", "exportSetlistFile"),
+        this.item("Export Bundle (HLB)…", "exportBundleFile"),
+        this.item("Export Preset (HLX)…", "exportPresetsFile"),
         this.separator(),
         this.item("Create Backup (HXB)…", "backupCreate"),
         this.item("Extract Backup…", "backupExtract"),

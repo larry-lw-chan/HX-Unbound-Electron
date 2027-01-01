@@ -87,5 +87,17 @@ export function applicationMenuActions(deps: ApplicationMenuDeps): MenuActions {
     globalEq: () => deps.sendPageAction("globalEq"),
     /** Asks the page to open the Favorites panel. */
     favorites: () => deps.sendPageAction("favorites"),
+    /** Asks the page to choose preset files to import. */
+    importPresetsFile: () => deps.sendPageAction("importPresetsFile"),
+    /** Asks the page to choose the setlist file to import. */
+    importSetlistFile: () => deps.sendPageAction("importSetlistFile"),
+    /** Asks the page to choose the bundle file to import. */
+    importBundleFile: () => deps.sendPageAction("importBundleFile"),
+    /** Asks the page to choose where the loaded preset is exported. */
+    exportPresetsFile: () => deps.sendPageAction("exportPresetsFile"),
+    /** Asks the page to choose where the loaded setlist is exported. */
+    exportSetlistFile: () => deps.sendPageAction("exportSetlistFile"),
+    /** Asks the page to choose where the bundle is exported. */
+    exportBundleFile: () => deps.sendPageAction("exportBundleFile"),
   };
 }

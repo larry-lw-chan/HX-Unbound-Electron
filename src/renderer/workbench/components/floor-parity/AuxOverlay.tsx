@@ -1,7 +1,7 @@
 // Aux overlay: hosts the Command Center, Global EQ and Favorites views over the Workbench and sends
 // their actions through the page's ask. The open panel is a slice of the workbench overlay store.
 
-import type { Favourite } from "../../../../shared/types/floorAux";
+import type { Favourite, FavouritesView } from "../../../../shared/types/floorAux";
 import { useWorkbenchRuntime, useWorkbenchStore } from "../../WorkbenchContext";
 import CommandCenterView from "./CommandCenterView";
 import FavoritesPanel from "./FavoritesPanel";
@@ -38,7 +38,7 @@ function globalEqAsk(ask: Ask) {
 }
 
 /** Sends a Favorites action. */
-function favouritesAsk(ask: Ask) {
+function favouritesAsk(ask: Ask, view: FavouritesView) {
   const target = (favourite: Favourite) => ({ number: favourite.number, name: favourite.name });
   return {
     onUse: (favourite: Favourite) => ask("favourites", { what: "use", ...target(favourite) }),
@@ -49,6 +49,10 @@ function favouritesAsk(ask: Ask) {
     onMove: (favourite: Favourite, by: -1 | 1) => ask("favourites", { what: "move", ...target(favourite), by }),
     onSort: (by: "device" | "category" | "name") => ask("favourites", { what: "sort", by }),
     onPaste: () => ask("favourites", { what: "paste" }),
+    onExport: (favourite: Favourite) => ask("choose", { kind: "exportFavourite", favourite }),
+    onExportAll: () => ask("choose", { kind: "exportFavourites", favourites: view.list }),
+    onExportFolder: () => ask("choose", { kind: "favExport", favourites: view.list }),
+    onImport: () => ask("choose", { kind: "importFavourites" }),
   };
 }
 
@@ -70,7 +74,9 @@ export default function AuxOverlay() {
         <CommandCenterView view={commandCenter} actions={commandCenterAsk(ask)} />
       ) : null}
       {panel === "globalEq" && geq ? <GlobalEqView state={geq} actions={globalEqAsk(ask)} /> : null}
-      {panel === "favorites" && favourites ? <FavoritesPanel view={favourites} actions={favouritesAsk(ask)} /> : null}
+      {panel === "favorites" && favourites ? (
+        <FavoritesPanel view={favourites} actions={favouritesAsk(ask, favourites)} />
+      ) : null}
     </div>
   );
 }

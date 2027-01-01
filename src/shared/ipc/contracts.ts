@@ -1,5 +1,6 @@
 // Typed request/response and event maps for the preload-to-main IPC boundary.
 
+import type { Favourite } from "../types/floorAux";
 import type { IPC_CHANNELS } from "./channels";
 import type { ServerMessage } from "../protocol/messages";
 import type { LiveStatus } from "../types/app";
@@ -30,6 +31,12 @@ export type DropKind = "captures" | "irs";
 export interface LibraryChoice {
   kind: LibraryChooseKind;
   id?: string;
+  /** The favourites an export dialog writes. */
+  favourites?: Favourite[];
+  /** The one favourite a single `.fav` export writes. */
+  favourite?: Favourite;
+  /** The preset the export dialog was opened for. */
+  seen?: { setlist: number; number: number };
 }
 
 export interface DropRequest {
@@ -59,7 +66,13 @@ export type MenuAction =
   | "checkUpdates"
   | "commandCenter"
   | "globalEq"
-  | "favorites";
+  | "favorites"
+  | "importPresetsFile"
+  | "importSetlistFile"
+  | "importBundleFile"
+  | "exportPresetsFile"
+  | "exportSetlistFile"
+  | "exportBundleFile";
 
 export interface CommandRequest {
   name: string;

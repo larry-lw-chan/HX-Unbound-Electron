@@ -13,6 +13,8 @@ import { portAction } from "./livePortActions";
 import { historyStep, presetAction, saveAction, setlistAction } from "./livePresetActions";
 import { endpointAction, moveSplitAction, routeAction, splitTypeAction } from "./liveRoutingActions";
 import { snapValueAction, snapshotAction, tempoAction } from "./liveSnapshotActions";
+import { tempoDestinationAction } from "./liveTempoActions";
+import { endsAction } from "./liveEndsActions";
 import { defaultsAction } from "./liveDefaultActions";
 import { blockClipAction } from "./liveClipActions";
 import { busClipAction } from "./liveBusClipActions";
@@ -86,6 +88,8 @@ function setRequest(host: LiveActionHost, value: unknown): ServerMessage[] {
 /** Implements the `routingGroup` helper in the live action dispatch module. */
 function routingGroup(host: LiveActionHost, name: string, value: unknown): ServerMessage[] | undefined {
   if (name === "tempo") return tempoAction(host, value);
+  if (name === "tempoDestination") return tempoDestinationAction(host, value);
+  if (name === "ends") return endsAction(host, value);
   if (name === "endpoint") return endpointAction(host, value);
   if (name === "route") return routeAction(host, value);
   if (name === "splitType") return splitTypeAction(host, value);

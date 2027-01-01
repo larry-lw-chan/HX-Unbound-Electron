@@ -18,6 +18,7 @@ import type { FloorSettingsPort, FloorSettingsWorkerResult } from "../services/f
 import { LiveFloorSettingsPort } from "../services/floor/LiveFloorSettingsPort";
 import { FirmwareOperationQueue } from "./FirmwareOperationQueue";
 import { auxWorkerResponse } from "./FloorAuxWorker";
+import { NUMBER_ACTIONS, numberActionResponse } from "./CaptureNumberWorker";
 import { placeWorkerResponse } from "./FloorPlaceWorker";
 import {
   permanentCaptureResponse,
@@ -240,12 +241,7 @@ export class FirmwareWorkerHost {
     state: FirmwareCapabilityState,
   ): FirmwareWorkerResponse {
     const action = request.params.action;
-    if (action === "version-list") {
-      const list = adapter.versions.list(connectionId);
-      return list.ok
-        ? { id: request.id, ok: true, result: "confirmed", value: list.value }
-        : { id: request.id, ok: true, result: "refused", detail: list.reason };
-    }
+    if (NUMBER_ACTIONS.includes(action)) return numberActionResponse(request, adapter, connectionId);
     if (["version-upload", "version-replace", "full-upload", "full-replace", "version-delete"].includes(action))
       return versionStoreResponse(request.id, adapter, request.params);
     if (["upload", "replace", "preview"].includes(request.params.action)) {

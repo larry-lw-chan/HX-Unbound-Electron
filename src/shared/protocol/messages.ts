@@ -20,7 +20,8 @@ import type { SettingsChangeOutcome, SettingsReading } from "../types/floorSetti
 import type { MetronomeOutcome, MetronomeState } from "../types/metronome";
 import type { TransferOutcome } from "../types/floorCapture";
 import type { FloorJobView, PlacesEvent } from "../types/floorPlaces";
-import type { CommandCenterView, FavouritesView, GlobalEqState } from "../types/floorAux";
+import type { CommandCenterView, Favourite, FavouritesView, GlobalEqState, PresetEnds } from "../types/floorAux";
+import type { FileReport, PresetFileRequest } from "../types/floorFiles";
 import type { LookState, ToneViewState } from "../types/floorLookLive";
 import type { UpdateCheckResult } from "../types/updates";
 
@@ -166,6 +167,18 @@ interface FavouritesMessage {
   type: "favourites";
   favourites: FavouritesView;
 }
+interface FavouritesImportMessage {
+  type: "favouritesImport";
+  favourites: Favourite[];
+}
+interface FileReportMessage {
+  type: "fileReport";
+  report: FileReport;
+}
+interface FileChosenMessage {
+  type: "fileChosen";
+  request: PresetFileRequest;
+}
 interface CommandCenterMessage {
   type: "commandCenter";
   commandCenter: CommandCenterView;
@@ -173,6 +186,14 @@ interface CommandCenterMessage {
 interface GeqMessage {
   type: "geq";
   geq: GlobalEqState;
+}
+interface EndsMessage {
+  type: "ends";
+  ends: PresetEnds;
+}
+interface TempoDestinationMessage {
+  type: "tempoDestination";
+  tempoDestination: "snapshot" | "preset" | "global" | null;
 }
 interface UpdatesMessage {
   type: "updates";
@@ -223,8 +244,13 @@ export type ServerMessage =
   | JobMessage
   | PlacesMessage
   | FavouritesMessage
+  | FavouritesImportMessage
+  | FileReportMessage
+  | FileChosenMessage
   | CommandCenterMessage
   | GeqMessage
+  | TempoDestinationMessage
+  | EndsMessage
   | UpdatesMessage
   | LiveLookMessage
   | ToneViewMessage;

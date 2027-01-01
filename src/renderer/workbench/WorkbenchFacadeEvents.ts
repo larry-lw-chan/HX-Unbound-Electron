@@ -48,6 +48,24 @@ function bindMenuActions(deps: WorkbenchEventDeps): void {
     else if (action === "commandCenter" || action === "globalEq" || action === "favorites") {
       store.getState().setAuxPanel(action === "globalEq" ? "globalEq" : action);
       ask(action, { what: "read" });
+    } else if (action === "importSetlistFile" || action === "importBundleFile" || action === "importPresetsFile") {
+      ask("choose", {
+        kind:
+          action === "importSetlistFile"
+            ? "importSetlist"
+            : action === "importBundleFile"
+              ? "importBundle"
+              : "importPresets",
+      });
+    } else if (action === "exportSetlistFile" || action === "exportBundleFile" || action === "exportPresetsFile") {
+      const preset = store.getState().server.state?.preset;
+      const kind =
+        action === "exportSetlistFile"
+          ? "exportSetlist"
+          : action === "exportBundleFile"
+            ? "exportBundle"
+            : "exportPreset";
+      ask("choose", { kind, ...(preset ? { seen: { setlist: preset.setlist, number: preset.number } } : {}) });
     }
   });
 }

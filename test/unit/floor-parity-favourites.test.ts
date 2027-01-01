@@ -100,6 +100,21 @@ describe("favorites", () => {
     expect(state(session).list.map((item) => item.name)).toEqual(["Zeta", "Zeta"]);
   });
 
+  it("imports favourites at the next free numbers", () => {
+    const session = makeSession();
+    save(session, "Lead", delayBlock);
+    const answer = favourites(session, {
+      what: "import",
+      favourites: [
+        { number: 1, name: "Imported Amp", symbol: "HD2_AmpTest", block: { "@model": "HD2_AmpTest" } },
+        { number: 2, name: "Imported Echo", symbol: "HD2_DelayTransistorTape" },
+      ],
+    });
+    expect(noticeText(answer)).toContain("2 favourites added");
+    expect(state(session).list.map((item) => item.number)).toEqual([1, 2, 3]);
+    expect(state(session).list.map((item) => item.name)).toEqual(["Lead", "Imported Amp", "Imported Echo"]);
+  });
+
   it("caps the list at 128 favourites", () => {
     const session = makeSession();
     favourites(session, { what: "read" });
