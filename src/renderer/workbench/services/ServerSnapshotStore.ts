@@ -8,6 +8,8 @@ import type { LibraryState } from "../../../shared/types/library";
 import type { PresetState } from "../../../shared/types/preset";
 import type { ToneTrayState } from "../../../shared/types/tone3000";
 import type { FloorJobView, PlacesEvent } from "../../../shared/types/floorPlaces";
+import type { UpdateCheckResult } from "../../../shared/types/updates";
+import type { CommandCenterView, FavouritesView, GlobalEqState } from "../../../shared/types/floorAux";
 import { traceAppliedState } from "../../../domain/backend/live/liveSyncTrace";
 
 export const SERVER_FIELDS = [
@@ -45,6 +47,12 @@ export interface ServerSnapshot {
   job?: FloorJobView | null;
   /** The latest stored-place operation message (names, ask, done). */
   places?: PlacesEvent | null;
+  /** The latest Check for Updates answer. */
+  updates?: UpdateCheckResult | null;
+  /** The latest Favorites, Command Center and Global EQ views. */
+  favourites?: FavouritesView | null;
+  commandCenter?: CommandCenterView | null;
+  geq?: GlobalEqState | null;
 }
 
 /** Returns a fresh empty snapshot with the given visibility flag. */
@@ -68,6 +76,10 @@ export function emptySnapshot(visible: boolean): ServerSnapshot {
     toneTray: null,
     job: null,
     places: null,
+    updates: null,
+    favourites: null,
+    commandCenter: null,
+    geq: null,
   };
 }
 
@@ -92,6 +104,19 @@ const SNAPSHOT_UPDATERS: Record<string, SnapshotUpdater> = {
   session: (snapshot, input) => reduceSession(snapshot, input),
   job: (snapshot, input) => ({ ...snapshot, job: (input.job as FloorJobView | null) ?? null }),
   places: (snapshot, input) => ({ ...snapshot, places: (input.places as PlacesEvent | null) ?? null }),
+  updates: (snapshot, input) => ({
+    ...snapshot,
+    updates: (input.updates as UpdateCheckResult | null) ?? null,
+  }),
+  favourites: (snapshot, input) => ({
+    ...snapshot,
+    favourites: (input.favourites as FavouritesView | null) ?? null,
+  }),
+  commandCenter: (snapshot, input) => ({
+    ...snapshot,
+    commandCenter: (input.commandCenter as CommandCenterView | null) ?? null,
+  }),
+  geq: (snapshot, input) => ({ ...snapshot, geq: (input.geq as GlobalEqState | null) ?? null }),
 };
 
 /** Applies a state snapshot unless its epoch/revision metadata is older than the one already shown. */

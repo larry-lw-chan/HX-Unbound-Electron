@@ -25,6 +25,8 @@ export type LiveWorkerMethod =
 export interface LiveWorkerOpenOptions {
   resources: string;
   rendererRoot: string;
+  /** The running app's version, used by the Check for Updates action. */
+  applicationVersion?: string;
   backendRoot?: string;
   env?: Record<string, string | undefined>;
   /** Whether the managed snapshot has the `.hlx` metadata set; absent means the caller did not say. */

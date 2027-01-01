@@ -157,7 +157,15 @@ function createFloor(description = {}) {
       return { state: "confirmed" };
     }
     if (unit.kind === "favourite") {
-      favourites = [{ ...(unit.favourite ?? {}), name: unit.target }, ...favourites.slice(1)];
+      if (unit.removeFavourite) {
+        const before = favourites.length;
+        favourites = favourites.filter((favourite) => favourite.name !== unit.name);
+        if (favourites.length === before) return { state: "skipped", reason: `favourite ${unit.name} changed` };
+        return { state: "confirmed" };
+      }
+      const restored = { ...(unit.favourite ?? {}), name: unit.target };
+      const at = favourites.findIndex((favourite) => favourite.name === unit.target);
+      favourites = at < 0 ? [...favourites, restored] : favourites.map((item, index) => (index === at ? restored : item));
       return { state: "confirmed" };
     }
     return { state: "skipped", reason: `unit kind ${unit.kind} is not applied by the harness` };

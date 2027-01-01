@@ -79,5 +79,13 @@ export function applicationMenuActions(deps: ApplicationMenuDeps): MenuActions {
     openDocs: () => openWebExternal(deps.shell, deps.docsUrl),
     /** Opens the project. */
     openProject: () => openWebExternal(deps.shell, deps.projectUrl),
+    /** Asks the page to run the Check for Updates action. */
+    checkUpdates: () => deps.sendPageAction("checkUpdates"),
+    /** Asks the page to open the Command Center panel. */
+    commandCenter: () => deps.sendPageAction("commandCenter"),
+    /** Asks the page to open the Global EQ panel. */
+    globalEq: () => deps.sendPageAction("globalEq"),
+    /** Asks the page to open the Favorites panel. */
+    favorites: () => deps.sendPageAction("favorites"),
   };
 }

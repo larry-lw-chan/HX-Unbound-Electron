@@ -8,7 +8,7 @@ describe("capture removal guard", () => {
     const known = [{ presetName: "Lead", loaded: true, storage: "store" as const, numbers: [4] }];
     expect(service.canRemove({ storage: "store", number: 4 }, known)).toMatchObject({
       allowed: false,
-      usedBy: ["Lead"],
+      users: ["Lead"],
     });
     expect(service.canRemove({ storage: "ir-slot", number: 4 }, known).allowed).toBe(true);
   });

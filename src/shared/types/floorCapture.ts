@@ -128,3 +128,21 @@ export interface CaptureStoreInfo {
   versionMap?: StoreOpaqueValue;
   versionRegion?: StoreVersionRegionInfo;
 }
+
+/** The state of one amp number in the library: on the Floor, to send, or one of the refusal/damage states. */
+export type AmpNumberState = "onFloor" | "missing" | "toSend" | "madeAgain" | "damaged" | "foreign" | "unsupported";
+
+/** One capture version of an amp number and the version place it occupies. */
+export interface AmpNumberVersion {
+  version: CaptureKind;
+  place: number;
+  state: AmpNumberState;
+}
+
+/** One amp number: every version of one amplifier identity shares this number. */
+export interface AmpNumber {
+  ampId?: string;
+  number: number;
+  versions: AmpNumberVersion[];
+  state: AmpNumberState;
+}

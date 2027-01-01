@@ -16,6 +16,10 @@ import { snapValueAction, snapshotAction, tempoAction } from "./liveSnapshotActi
 import { defaultsAction } from "./liveDefaultActions";
 import { blockClipAction } from "./liveClipActions";
 import { busClipAction } from "./liveBusClipActions";
+import { clearAssignmentsEdit } from "./liveAssignments";
+import { favouriteAction } from "./liveFavouriteActions";
+import { commandCenterAction } from "./liveCommandCenterActions";
+import { geqAction } from "./liveGeqActions";
 import { severalAction } from "./liveSelectionActions";
 import { snapshotClipAction } from "./liveSnapshotClipActions";
 import { liveParityAction } from "./liveParityDispatch";
@@ -38,10 +42,16 @@ export function liveAction(
     presetGroup(host, name, value) ??
     portAction(host, name, value) ??
     (name === "edit"
-      ? (snapshotClipAction(host, value) ?? busClipAction(host, value) ?? blockClipAction(host, value))
+      ? (clearAssignmentsEdit(host, value) ??
+        snapshotClipAction(host, value) ??
+        busClipAction(host, value) ??
+        blockClipAction(host, value))
       : undefined) ??
     (name === "defaults" ? defaultsAction(host, value) : undefined) ??
     (name === "several" ? severalAction(host, value) : undefined) ??
+    (name === "commandCenter" ? commandCenterAction(host, value) : undefined) ??
+    (name === "geq" ? geqAction(host, value) : undefined) ??
+    (name === "favourites" ? favouriteAction(host, value) : undefined) ??
     liveParityAction(host, name, value)
   );
 }

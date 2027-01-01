@@ -15,6 +15,7 @@ import KnobDefs from "./components/KnobDefs";
 import WorkbenchPicturePicker from "./components/WorkbenchPicturePicker";
 import WorkbenchLeaveDialog from "./components/WorkbenchLeaveDialog";
 import Tuner from "./components/Tuner";
+import AuxOverlay from "./components/floor-parity/AuxOverlay";
 import { WorkbenchProvider, useWorkbenchRuntime, useWorkbenchStore } from "./WorkbenchContext";
 
 /** Implements the `WorkbenchShell` helper in the workbench page module. */
@@ -42,6 +43,7 @@ function WorkbenchShell() {
       <WorkbenchPicturePicker />
       <WorkbenchLeaveDialog />
       <Tuner />
+      <AuxOverlay />
       <StageScene />
       <WorkbenchHeader />
       <WorkbenchSide />

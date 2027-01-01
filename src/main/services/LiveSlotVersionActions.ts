@@ -28,6 +28,13 @@ function captureKindValue(value: unknown): CaptureKind | null {
   return typeof value === "string" && CAPTURE_KINDS.has(value) ? (value as CaptureKind) : null;
 }
 
+/** Refuses a capture removal when any stored preset uses its store number. */
+async function captureGuardRefusal(slots: LiveSlotService, number: number): Promise<ServerMessage[]> {
+  if (!slots.dependencyGuard) return [];
+  const decision = await slots.dependencyGuard.capture(number);
+  return decision.allowed ? [] : slots.notice(decision.reason ?? "That capture is in use by a stored preset.");
+}
+
 /** Resolves the version. */
 function resolveVersion(
   slots: LiveSlotService,
@@ -197,6 +204,8 @@ export async function floorRemoveAction(
   if ("messages" in resolved) return resolved.messages;
   const stored = await storeCaptureLocation(slots, resolved.identity, resolved.key);
   if (stored) {
+    const refusal = await captureGuardRefusal(slots, stored.address.number);
+    if (refusal.length > 0) return refusal;
     const outcome = await slots.permanentCapture(
       permanentRequest(slots, "library", stored.capture, "remove", {
         chosenAddress: stored.address,
@@ -229,6 +238,8 @@ export async function storeRemoveAction(
   const version = captureKindValue(value.version);
   if (!wholeSlot(number) || !identity || !version)
     return slots.notice("That capture is no longer in the Floor's capture store.");
+  const refusal = await captureGuardRefusal(slots, number);
+  if (refusal.length > 0) return refusal;
   const ampId = typeof value.ampId === "string" && value.ampId ? value.ampId : undefined;
   const capture = {
     captureId: typeof value.id === "string" && value.id ? value.id : identity,

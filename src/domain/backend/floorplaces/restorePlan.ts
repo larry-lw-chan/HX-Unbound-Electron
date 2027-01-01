@@ -32,6 +32,8 @@ export interface RestoreUnit {
   reason?: string;
   /** The full record to restore, when one exists for this unit's kind. */
   favourite?: BackupFavourite;
+  /** True for the unit that removes a favourite the backup does not list. */
+  removeFavourite?: boolean;
   ir?: BackupIr;
   setting?: BackupSetting;
   userDefault?: BackupUserDefault;
@@ -135,11 +137,17 @@ function planSettings(backup: FloorBackup, current: RestoreCurrentState, units: 
   }
 }
 
-/** Adds one write unit per favourite the backup names; the Floor's list is matched as a whole. */
+/** Adds the favourite units; a differing list is rebuilt (old names removed first), an empty backup changes nothing. */
 function planFavourites(backup: FloorBackup, current: RestoreCurrentState, units: RestoreUnit[]): void {
+  if (backup.favourites.length === 0) return;
   const same =
     backup.favourites.length === current.favouriteNames.length &&
     backup.favourites.every((favourite, index) => favourite.name === current.favouriteNames[index]);
+  if (!same) {
+    for (const name of current.favouriteNames) {
+      units.push({ kind: "favourite", name, expected: name, target: "", state: "write", removeFavourite: true });
+    }
+  }
   for (const favourite of backup.favourites) {
     units.push({
       kind: "favourite",
@@ -239,7 +247,7 @@ function unitLabel(unit: RestoreUnit): string {
   if (unit.kind === "setting") return `setting ${unit.identifier} ${unit.name}`;
   if (unit.kind === "setlistName") return `setlist ${unit.setlist} ${unit.name}`;
   if (unit.kind === "userDefault") return `user default ${unit.name}`;
-  return `favourite ${unit.name}`;
+  return unit.removeFavourite ? `favourite ${unit.name} (remove)` : `favourite ${unit.name}`;
 }
 
 /** Builds the durable journal for a planned restore, tied to the identity of the safety backup. */

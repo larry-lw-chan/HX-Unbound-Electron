@@ -158,3 +158,8 @@ export function migrationVerified(
       !entry.damaged,
   );
 }
+
+/** True when the store list predates the version region: at least one entry carries no place. */
+export function legacyCaptureLayout(entries: readonly StoreEntry[]): boolean {
+  return entries.some((entry) => entry.place === undefined);
+}

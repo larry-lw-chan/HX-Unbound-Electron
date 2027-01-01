@@ -257,3 +257,22 @@ export function paritySupport(state: FirmwareCapabilityState): ParitySupport {
     },
   };
 }
+
+type AuxFeature = "commandCenter" | "favorites" | "globalEq";
+
+export interface AuxSupport {
+  features: Record<AuxFeature, boolean>;
+  reasons: Partial<Record<AuxFeature, string>>;
+}
+
+/** Command Center, Favorites and Global EQ need a current, identified Floor; an absent answer is a reason. */
+export function auxSupport(state: FirmwareCapabilityState): AuxSupport {
+  if (state.status !== "current") {
+    const reason = state.status === "historical" ? "The Floor must be identified again." : state.reason;
+    return {
+      features: { commandCenter: false, favorites: false, globalEq: false },
+      reasons: { commandCenter: reason, favorites: reason, globalEq: reason },
+    };
+  }
+  return { features: { commandCenter: true, favorites: true, globalEq: true }, reasons: {} };
+}

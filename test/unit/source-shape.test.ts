@@ -54,6 +54,57 @@ describe("stored-place UI wiring", () => {
     const dispatch = source("src/domain/backend/live/liveActionDispatch.ts");
     expect(dispatch).toContain('name === "defaults"');
     expect(dispatch).toContain('name === "edit"');
+    expect(dispatch).toContain('name === "commandCenter"');
+    expect(dispatch).toContain('name === "geq"');
+    expect(dispatch).toContain('name === "favourites"');
+  });
+
+  it("wires the aux panels into the Workbench overlays and the menu", () => {
+    const page = source("src/renderer/workbench/WorkbenchPage.tsx");
+    expect(page).toContain("<AuxOverlay />");
+    const overlay = source("src/renderer/workbench/components/floor-parity/AuxOverlay.tsx");
+    for (const piece of ['ask("commandCenter"', 'ask("geq"', 'ask("favourites"']) expect(overlay).toContain(piece);
+    const events = source("src/renderer/workbench/WorkbenchFacadeEvents.ts");
+    expect(events).toContain('action === "commandCenter"');
+    expect(events).toContain("setAuxPanel");
+    const menu = source("src/main/app/MenuBuilder.ts");
+    for (const label of ["Command Center…", "Global EQ…", "Favorites…"]) expect(menu).toContain(label);
+  });
+
+  it("keeps the parity module layout assertions current", () => {
+    const modules: [string, string][] = [
+      ["src/domain/backend/flooraux/commandCenter.ts", "emptyCommandCenter"],
+      ["src/domain/backend/flooraux/geq.ts", "emptyGlobalEq"],
+      ["src/domain/backend/flooraux/favourites.ts", "findFavourite"],
+      ["src/domain/backend/floorfiles/favFile.ts", "decodeFavouriteFile"],
+      ["src/domain/backend/updates/releaseFeed.ts", "approvedReleaseUrl"],
+      ["src/domain/backend/floorlook/liveLookState.ts", "beginLiveLook"],
+      ["src/domain/backend/firmware/captureVersionPlaces.ts", "CAPTURE_VERSION_PLACES"],
+      ["src/domain/backend/firmware/ampNumbers.ts", "buildAmpNumbers"],
+      ["src/domain/backend/tone3000/toneViewPolicy.ts", "toneViewNavigation"],
+      ["src/main/services/UpdateService.ts", "UpdateService"],
+      ["src/main/services/floor/AmpNumberService.ts", "planAmpSend"],
+      ["src/main/workers/LiveWorkerUpdates.ts", "checkUpdatesAnswer"],
+    ];
+    for (const [path, symbol] of modules) expect(source(path)).toContain(symbol);
+  });
+
+  it("routes the aux views and gates the aux tools on a current Floor", () => {
+    const store = source("src/renderer/workbench/services/ServerSnapshotStore.ts");
+    for (const piece of ["favourites:", "commandCenter:", "geq:"]) expect(store).toContain(piece);
+    expect(source("src/domain/backend/firmware/capabilities.ts")).toContain("auxSupport");
+    expect(source("src/renderer/workbench/components/WorkbenchView.tsx")).toContain("UpdateDialog");
+  });
+
+  it("routes capture and IR removal through the whole-library dependency guard", () => {
+    const clear = source("src/main/services/LiveSlotClearActions.ts");
+    expect(clear).toContain("dependencyGuard");
+    expect(clear).toContain("guard.ir");
+    expect(source("src/main/services/LiveSlotVersionActions.ts")).toContain("dependencyGuard.capture");
+    expect(source("src/main/services/floor/CaptureStoreService.ts")).toContain("checkRemoval");
+    const guard = source("src/main/services/floor/PresetDependencyGuard.ts");
+    expect(guard).toContain("PresetUsageScan");
+    expect(guard).toContain("captureRemoval");
   });
 
   it("answers every places action through the service and the parity port", () => {

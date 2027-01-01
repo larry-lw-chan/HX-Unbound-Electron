@@ -104,3 +104,32 @@ test("the app menu is macOS-only and File closes the window on macOS, quits else
   assert.ok(roles(win).includes("quit"));
   assert.ok(roles(mac).includes("close"));
 });
+
+test("the Help menu offers Check for Updates and calls the checkUpdates action", () => {
+  const seen = [];
+  const template = buildTemplate({
+    actions: actionRecorder(seen),
+    isMac: true,
+    devTools: false,
+    appName: "HX Edit Unbound",
+  });
+  const hit = item(template, "Check for Updates…");
+  assert.ok(hit, "Check for Updates is in the Help menu");
+  hit.click();
+  assert.deepEqual(seen, ["checkUpdates"]);
+});
+
+test("the Workbench menu opens Command Center, Global EQ and Favorites", () => {
+  const seen = [];
+  const template = buildTemplate({
+    actions: actionRecorder(seen),
+    isMac: true,
+    devTools: false,
+    appName: "HX Edit Unbound",
+  });
+  for (const label of ["Command Center…", "Global EQ…", "Favorites…"]) assert.ok(item(template, label), label);
+  item(template, "Command Center…").click();
+  item(template, "Global EQ…").click();
+  item(template, "Favorites…").click();
+  assert.deepEqual(seen, ["commandCenter", "globalEq", "favorites"]);
+});

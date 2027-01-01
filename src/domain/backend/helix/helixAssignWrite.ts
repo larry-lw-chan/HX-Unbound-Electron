@@ -330,3 +330,47 @@ function switchRemove(sections: Map<unknown, unknown>, source: number, block: nu
   entries.splice(0, entries.length, ...kept);
   if (entries.length === 0) switches[source] = null;
 }
+
+/** True when one assignment item targets this block. */
+function assignmentItemTargets(item: unknown, block: number): boolean {
+  if (!(item instanceof Map)) return false;
+  const inner = item.get(1);
+  return inner instanceof Map && inner.get(K_BLOCK) === block;
+}
+
+/** Removes every controller/bypass assignment of one block from the source table. */
+function clearAssignmentSources(bySource: unknown[], block: number): number {
+  let removed = 0;
+  bySource.forEach((entries, sourceIndex) => {
+    if (sourceIndex === 0 || !Array.isArray(entries)) return;
+    const kept = entries.filter((item) => !assignmentItemTargets(item, block));
+    removed += entries.length - kept.length;
+    entries.splice(0, entries.length, ...kept);
+    if (entries.length === 0) bySource[sourceIndex] = null;
+  });
+  return removed;
+}
+
+/** Removes the switch-table entries that mirror a block's bypass assignments. */
+function clearSwitchEntries(sections: Map<unknown, unknown>, block: number): number {
+  const section = sections.get(SWITCH_SECTION);
+  if (!(section instanceof Map)) return 0;
+  const switches = section.get(SWITCHES);
+  if (!Array.isArray(switches)) return 0;
+  let removed = 0;
+  switches.forEach((entries, source) => {
+    if (!Array.isArray(entries)) return;
+    const before = entries.length;
+    switchRemove(sections, source, block);
+    removed += before - entries.length;
+  });
+  return removed;
+}
+
+/** Removes every controller and bypass assignment that targets one block; returns how many were removed. */
+export function clearBlockAssignments(sections: unknown, block: unknown): number {
+  if (!(sections instanceof Map) || !whole(block)) return 0;
+  const bySource = sections.get(ASSIGNMENTS_SECTION);
+  const assigned = Array.isArray(bySource) ? clearAssignmentSources(bySource, block) : 0;
+  return assigned + clearSwitchEntries(sections as Map<unknown, unknown>, block);
+}

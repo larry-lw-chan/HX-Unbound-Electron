@@ -11,7 +11,7 @@ const PEN =
 /** Implements the `SnapshotBar` helper in the snapshot bar module. */
 export default function SnapshotBar() {
   traceRender("SnapshotBar");
-  const { actions } = useWorkbenchRuntime();
+  const { actions, ask } = useWorkbenchRuntime();
   const data = useWorkbenchStore((state) => state.snapshots);
   const rename = useWorkbenchStore((state) => state.snapshotRename);
   const [value, setValue] = useState(rename ? rename.value : "");
@@ -28,6 +28,7 @@ export default function SnapshotBar() {
 
   if (!data) return <div className="snaps" id="snaps" hidden />;
   const act = actions;
+  const active = data.items.find((item) => item.on);
   /** Implements the `cancel` operation. */
   const cancel = () => act.cancelSnapshotRename();
   /** Implements the `finish` helper in the snapshot bar module. */
@@ -99,6 +100,24 @@ export default function SnapshotBar() {
           </button>
         );
       })}
+      {!rename && active ? (
+        <>
+          <button
+            className="grp"
+            title="Copy this snapshot"
+            onClick={() => ask("edit", { what: "copySnapshot", snapshot: active.index })}
+          >
+            Copy
+          </button>
+          <button
+            className="grp"
+            title="Paste onto this snapshot"
+            onClick={() => ask("edit", { what: "pasteSnapshot", snapshot: active.index })}
+          >
+            Paste
+          </button>
+        </>
+      ) : null}
       {data.more && !rename ? (
         <button className="grp" title={data.otherTitle} onClick={() => act.snapGroup(data.group ? 0 : 1)}>
           <b>{data.otherLabel}</b>

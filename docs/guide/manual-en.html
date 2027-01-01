@@ -349,6 +349,16 @@
         these actions are still being wired; until then the Workbench uses only its existing block controls.
       </p>
 
+      <h3>Command Center, Favorites and Global EQ</h3>
+      <p>
+        The live session edits the 24 Command Center positions (type, value, label and colour; copy and paste; copy-all,
+        paste-all and clear-all as single undo steps; undo, redo and save), the Favorites list (save the shown block,
+        copy and paste, rename, move, sort, delete one or several where all must still be shown, and place a favourite's
+        block with its saved values) and the Global EQ (bypass, mid gain and the five bands with undo, redo and save).
+        Favorites can be written as HX Edit <code>.fav</code> files or a favourites <code>.json</code>. The Workbench
+        views, menus and the Floor worker operations for these tools are still being wired.
+      </p>
+
       <h3>Routing</h3>
       <p>
         Each path can have two lanes with a split and a mixer. The chain's input/output and split/mixer controls change
@@ -679,7 +689,10 @@
         </tr>
         <tr>
           <td>Workbench</td>
-          <td>Tuner (Ctrl/⌘+T), TONE3000 Publishable Key…, Reveal Data Folder, Switch Demo Preset</td>
+          <td>
+            Tuner (Ctrl/⌘+T), Command Center… (Ctrl/⌘+Shift+M), Global EQ… (Ctrl/⌘+Shift+G), Favorites…
+            (Ctrl/⌘+Shift+F), TONE3000 Publishable Key…, Reveal Data Folder, Switch Demo Preset
+          </td>
         </tr>
         <tr>
           <td>View</td>
@@ -694,9 +707,15 @@
         </tr>
         <tr>
           <td>Help</td>
-          <td>HX Edit Unbound Documentation, HX Edit Unbound on GitHub</td>
+          <td>Check for Updates…, HX Edit Unbound Documentation, HX Edit Unbound on GitHub</td>
         </tr>
       </table>
+
+      <p>
+        <strong>Help → Check for Updates…</strong> asks GitHub for the latest published HX Edit Unbound release, shows
+        its release notes and offers its release page only when the address is an approved GitHub release link; a
+        network failure is reported in the dialog rather than hidden.
+      </p>
 
       <p>
         Useful keys inside the page: <strong>Esc</strong> closes a dialog/picker/view, <strong>Enter</strong> applies a

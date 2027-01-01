@@ -17,6 +17,7 @@ import { FloorSettingsService } from "../services/floor/FloorSettingsService";
 import type { FloorSettingsPort, FloorSettingsWorkerResult } from "../services/floor/FloorSettingsWorker";
 import { LiveFloorSettingsPort } from "../services/floor/LiveFloorSettingsPort";
 import { FirmwareOperationQueue } from "./FirmwareOperationQueue";
+import { auxWorkerResponse } from "./FloorAuxWorker";
 import { placeWorkerResponse } from "./FloorPlaceWorker";
 import {
   permanentCaptureResponse,
@@ -158,8 +159,7 @@ export class FirmwareWorkerHost {
     if (request.method === "settings") return this.settingsResponse(session, request);
     if (request.method === "metronome") return this.metronomeResponse(session, request);
     if (request.method === "place") return placeWorkerResponse(session, request);
-    if (request.method === "parity-aux")
-      return session === null ? noSessionResponse(request.id) : unwiredResponse(request.id);
+    if (request.method === "parity-aux") return auxWorkerResponse(request.id, session, request.params);
     if (session === null)
       return { id: request.id, ok: false, error: { code: "NO_SESSION", message: "No live session is open." } };
     const state = this.capabilityState(session);

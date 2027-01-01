@@ -15,6 +15,7 @@ import type { NamConverterPort } from "../../src/domain/backend/session/types";
 import type { LibraryRepository } from "../../src/main/services/LibraryRepository";
 import { LiveLibraryService } from "../../src/main/services/LiveLibraryService";
 import { LiveSlotService } from "../../src/main/services/LiveSlotService";
+import type { PresetDependencyGuard } from "../../src/main/services/floor/PresetDependencyGuard";
 import { storeRemoveAction } from "../../src/main/services/LiveSlotVersionActions";
 import type { PermanentCaptureRequest } from "../../src/shared/types/floorCapture";
 
@@ -190,7 +191,11 @@ interface Harness {
   slots: LiveSlotService;
 }
 
-function harness(editor: FakeIrEditor = new FakeIrEditor(), converter?: NamConverterPort): Harness {
+function harness(
+  editor: FakeIrEditor = new FakeIrEditor(),
+  converter?: NamConverterPort,
+  dependencyGuard?: PresetDependencyGuard,
+): Harness {
   const root = mkdtempSync(join(tmpdir(), "hx-live-slots-"));
   roots.push(root);
   const folder = join(root, "NAM Library");
@@ -205,6 +210,7 @@ function harness(editor: FakeIrEditor = new FakeIrEditor(), converter?: NamConve
     host: session,
     library,
     ...(converter ? { converter } : {}),
+    ...(dependencyGuard ? { dependencyGuard } : {}),
     cacheFolder: join(root, "workbench", "payloads"),
   });
   library.attachSlots(slots);
@@ -450,6 +456,26 @@ describe("the live User IR slots and capture installs", () => {
     expect(refused[0]?.type).toBe("notice");
     expect(noticeText(refused)).toContain("used by the loaded preset");
     expect(h.editor.irs.has(0)).toBe(true);
+  });
+
+  it("refuses to clear an IR slot that the whole-library dependency guard names as used", async () => {
+    const guard = {
+      ir: async (slot: number) =>
+        slot === 5
+          ? {
+              allowed: false,
+              users: ["Stored User"],
+              blocked: [],
+              reason: "Used by Stored User. Change those presets before removing it.",
+            }
+          : { allowed: true, users: [] },
+    } as unknown as PresetDependencyGuard;
+    const h = harness(new FakeIrEditor(), undefined, guard);
+    h.editor.irs.set(4, { name: "Spare", samples: [0.4, 0.3, 0.2] });
+    await ask(h.session, { name: "levels", value: { do: "open", page: "library" } });
+    const refused = await ask(h.session, { name: "clear", value: { slots: [5] } });
+    expect(noticeText(refused)).toContain("Stored User");
+    expect(h.editor.irs.has(4)).toBe(true);
   });
 
   it("imports a WAV IR, refuses duplicates and reports unusable files", () => {

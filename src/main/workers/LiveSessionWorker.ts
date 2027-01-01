@@ -36,6 +36,8 @@ import {
   toEnv,
   type LiveWorkerBrowser,
 } from "./LiveWorkerSupport";
+import { checkUpdatesAnswer } from "./LiveWorkerUpdates";
+import { liveBootMessagesFor } from "./LiveWorkerBoot";
 import { LiveNotificationPump } from "./LiveNotificationPump";
 import { firmwareWorkerHost } from "./FirmwareWorkerHost";
 import { snapshotAmpAction } from "../services/floor/SnapshotAmpActions";
@@ -65,6 +67,7 @@ export class LiveSessionWorker {
   private floorLease = false;
   private leaseState: LeaseState = "held";
   private closing = false;
+  private applicationVersion = "0.0.0";
   private pump: LiveNotificationPump | null = null;
 
   /** Initializes the LiveSessionWorker instance and its dependencies. */
@@ -89,7 +92,7 @@ export class LiveSessionWorker {
       case "open":
         return this.open(request.options);
       case "boot":
-        return this.liveBootMessages();
+        return liveBootMessagesFor(this.session, this.floor);
       case "ask":
         return this.ask(request.request);
       case "poll":
@@ -135,6 +138,8 @@ export class LiveSessionWorker {
   /** Implements the `ask` helper in the live session worker module. */
   private ask(request: unknown): ServerMessage[] | Promise<ServerMessage[]> {
     if (isRecord(request) && request["name"] === "poll") return this.pollEvents();
+    if (isRecord(request) && request["name"] === "updates")
+      return checkUpdatesAnswer(this.applicationVersion, this.browser, request["value"]);
     if (isRecord(request) && request["name"] === "firmware")
       return firmwareWorkerHost.answerAsk(this.session, request["value"]);
     if (isRecord(request) && request.name === "snapAmp" && this.session)
@@ -153,24 +158,13 @@ export class LiveSessionWorker {
     return messages;
   }
 
-  /** Returns the page boot messages for the session's current unit state. */
-  private liveBootMessages(): ServerMessage[] {
-    const session = requireSession(this.session);
-    try {
-      session.reconcileFromUnit();
-    } catch {
-      // Boot can still present the last known state; the banner reports an unreachable unit.
-    }
-    return [...session.bootMessages(), ...(this.floor?.messages(true) ?? [])];
-  }
-
   /** Implements the `open` operation. */
   private async open(options: LiveWorkerOpenOptions): Promise<LiveWorkerOpenResult> {
     await this.close();
     this.closing = false;
     this.leaseState = "held";
-    this.events = [];
     this.resources = options.resources;
+    this.applicationVersion = options.applicationVersion ?? "0.0.0";
     this.hlxAvailable = options.hlx !== false;
     this.floorArtAvailable = options.floorArt !== false;
     const env = toEnv(options.env);
@@ -265,7 +259,7 @@ export class LiveSessionWorker {
     library.attachSlots(opened.slots);
     this.startPump(opened.session);
     this.leaseState = "held";
-    return { folders: this.folders, boot: this.liveBootMessages() };
+    return { folders: this.folders, boot: liveBootMessagesFor(this.session, this.floor) };
   }
 
   /** Polls the session, falling back to the status poll if the notification path fails. */

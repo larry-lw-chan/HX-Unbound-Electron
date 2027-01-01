@@ -258,9 +258,26 @@ The design record is `specs/001-standalone-feature-parity/` (spec, plan, tasks, 
   `liveSnapshotClipActions` copy/paste snapshots through the `edit` action family; `liveBusClipActions` copy an
   input/output/split/mixer body onto the same kind of bus; `liveSelectionActions` selects
   several blocks and bypasses/removes them through the `several` family.
+- **Aux tools and updates**: `domain/backend/flooraux/` holds the Command Center (24 positions), Global EQ (5 bands,
+  mid gain) and Favourites (128 cap) rules; the live session's `liveCommandCenterActions`, `liveGeqActions` and
+  `liveFavouriteActions` store and edit them as session state (`liveActionDispatch` routes the
+  `commandCenter`/`geq`/`favourites` asks). `floorfiles/favFile.ts` is the HX Edit `.fav` and favourites JSON
+  codec. `domain/backend/updates/releaseFeed.ts` parses the GitHub release feed, compares versions,
+  filters links through `approvedReleaseUrl` and builds `updateError`; `services/UpdateService.ts` fetches it.
+  The live worker answers the `updates` ask through `LiveWorkerUpdates` (open an approved page in the player's
+  browser with the same allowlist) and receives the app version with its open options (`LiveWorkerBoot` holds the
+  boot-message helper). `domain/backend/floorlook/liveLookState.ts` is the live-look state model (off / reading /
+  onFloorSaving / upToDate / unsaved / unavailable) and its capability messages; the link-bridge host and the live
+  path are not built yet. `domain/backend/firmware/captureVersionPlaces.ts` maps the one-number capture layout's
+  version places (1..5), and `ampNumbers.ts` builds the one-number amp view from a store list.
+  `capabilities.auxSupport` gates Command Center/Favorites/Global EQ on a current Floor identity.
 - **Renderer**: `BackupService`/`JobService`, `BackupJobs`, `RestoreDialog`, the `job`/`places` fields of
-  `ServerSnapshot`, and the backup File-menu entries.
+  `ServerSnapshot`, and the backup File-menu entries. `UpdateDialog` shows the release answer from the Help menu's
+  Check for Updates action. `CommandCenterView`, `GlobalEqView` and `FavoritesPanel` are hosted by the `AuxOverlay`
+  over the Workbench, opened from the Workbench menu (Command Center…, Global EQ…, Favorites…); the store carries
+  `updates`/`favourites`/`commandCenter`/`geq` fields and `auxPanel` selects the open panel.
 
 The foundation is not wired end-to-end yet: the host-side backup action (reading the Floor, writing and verifying the
 `.hxb`, and starting the restore dialog from the menu) remains open, so users cannot yet create a real whole-Floor
-backup.
+backup. The auxiliary worker operations still return an explicit "not wired yet" refusal, and no parity port is
+injected into Application yet.

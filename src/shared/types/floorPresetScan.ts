@@ -20,3 +20,14 @@ export interface PresetUsageReport {
   blocked: string[];
   complete: boolean;
 }
+
+/** A removal or clear check against every stored preset: allowed, or refused with affected names. */
+export interface PresetUsageDecision {
+  allowed: boolean;
+  /** The stored presets (and any known loaded preset) that use the entry. */
+  users: string[];
+  /** The presets that could not be read; any one blocks the change. */
+  blocked: string[];
+  /** What the player is told when the decision is refused. */
+  reason?: string;
+}

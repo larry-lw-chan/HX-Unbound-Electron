@@ -20,6 +20,10 @@ export interface MenuActions {
   reloadFloor(): unknown;
   openDocs(): unknown;
   openProject(): unknown;
+  checkUpdates(): unknown;
+  commandCenter(): unknown;
+  globalEq(): unknown;
+  favorites(): unknown;
 }
 
 export const MENU_ACTION_NAMES = [
@@ -40,6 +44,10 @@ export const MENU_ACTION_NAMES = [
   "reloadFloor",
   "openDocs",
   "openProject",
+  "checkUpdates",
+  "commandCenter",
+  "globalEq",
+  "favorites",
 ] as const;
 
 export type MenuActionName = (typeof MENU_ACTION_NAMES)[number];
@@ -162,6 +170,10 @@ export class MenuBuilder {
       submenu: [
         this.item("Tuner", "tuner", { accelerator: "CmdOrCtrl+T" }),
         this.separator(),
+        this.item("Command Center…", "commandCenter", { accelerator: "CmdOrCtrl+Shift+M" }),
+        this.item("Global EQ…", "globalEq", { accelerator: "CmdOrCtrl+Shift+G" }),
+        this.item("Favorites…", "favorites", { accelerator: "CmdOrCtrl+Shift+F" }),
+        this.separator(),
         this.item("Catalog…", "catalog"),
         this.item("TONE3000 Publishable Key…", "toneKey"),
         this.item("Reveal Data Folder", "revealData"),
@@ -208,6 +220,8 @@ export class MenuBuilder {
     return {
       label: "Help",
       submenu: [
+        this.item("Check for Updates…", "checkUpdates"),
+        this.separator(),
         this.item("HX Edit Unbound Documentation", "openDocs"),
         this.item("HX Edit Unbound on GitHub", "openProject"),
         ...(this.isMac ? [] : [this.separator(), { role: "about" as const }]),

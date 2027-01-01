@@ -13,7 +13,7 @@ import type { ToneBrowserOpener } from "../../domain/backend/tone3000";
 import type { FeatureReadiness } from "../../domain/backend/catalog/catalogReadiness";
 
 export interface TsLiveBootstrapOptions {
-  app: Pick<App, "isPackaged">;
+  app: Pick<App, "isPackaged" | "getVersion">;
   paths: IPathResolver;
   configStore: IConfigStore;
   logger: ILogger;
@@ -52,7 +52,15 @@ export class TsLiveBootstrap {
     const floorArt =
       this.options.readiness?.some((item) => item.capability === "floorArt" && item.state === "available") ?? true;
     try {
-      await client.open({ resources, rendererRoot, backendRoot, env: this.options.env, hlx, floorArt });
+      await client.open({
+        resources,
+        rendererRoot,
+        backendRoot,
+        env: this.options.env,
+        hlx,
+        floorArt,
+        applicationVersion: this.options.app.getVersion(),
+      });
     } catch (error) {
       await client.close().catch(() => undefined);
       throw error;

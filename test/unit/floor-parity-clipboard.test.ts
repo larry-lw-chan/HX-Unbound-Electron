@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 
+import { controlsFor, decode, forBlock } from "../../src/domain/backend/helix";
 import { LiveSessionService } from "../../src/domain/backend/live";
 import { FakeLiveEditor, liveCatalog, liveDefaults, liveSymbolEntries } from "./fixtures/liveSessionFixture";
 
@@ -69,5 +70,25 @@ describe("bus settings clipboard", () => {
     expect(bus(1, "inputA")?.values).toEqual(bus(0, "inputA")?.values);
     const refused = ask(session, { name: "edit", value: { what: "pasteBus", at: { dsp: 1, id: "outputA" } } });
     expect(refused[0]).toMatchObject({ type: "notice", text: expect.stringContaining("same kind") });
+  });
+});
+
+describe("block assignment clearing", () => {
+  it("clears the selected block's controller and bypass assignments as one undo step", () => {
+    const session = makeSession();
+    ask(session, { name: "assign", value: { field: "controller", key: "Drive", value: 18 } });
+    ask(session, { name: "assign", value: { field: "fsIndex", value: 2 } });
+    const sections = () => decode(session.editor.writes[session.editor.writes.length - 1]!).sections;
+
+    expect(controlsFor(sections(), 0, 1, 2).get(0)?.controller).toBe(18);
+    expect(forBlock(sections(), 1).some((item) => item.kind === "bypass")).toBe(true);
+
+    ask(session, { name: "edit", value: { what: "clearAssignments" } });
+    expect(controlsFor(sections(), 0, 1, 2).get(0)?.controller).toBe(0);
+    expect(forBlock(sections(), 1).filter((item) => item.kind === "bypass")).toEqual([]);
+
+    ask(session, { name: "undo" });
+    expect(controlsFor(sections(), 0, 1, 2).get(0)?.controller).toBe(18);
+    expect(forBlock(sections(), 1).some((item) => item.kind === "bypass")).toBe(true);
   });
 });

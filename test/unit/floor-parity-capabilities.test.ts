@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { paritySupport } from "../../src/domain/backend/firmware/capabilities";
+import { auxSupport, paritySupport } from "../../src/domain/backend/firmware/capabilities";
 import { profileState } from "../fixtures/floor-firmware/FloorSimulator";
 
 describe("parity capability support", () => {
@@ -29,5 +29,19 @@ describe("parity capability support", () => {
     const support = paritySupport({ status: "unavailable", reason: "The Floor has not been read." });
     expect(support.features.versionStore).toBe(false);
     expect(support.reasons.versionStore).toBe("The Floor has not been read.");
+  });
+});
+
+describe("aux tool capability support", () => {
+  it("gates Command Center, Favorites and Global EQ on a current Floor identity", () => {
+    const base = profileState("all-kinds-store");
+    if (base.status !== "current") throw new Error("fixture changed");
+    expect(auxSupport(base).features).toEqual({ commandCenter: true, favorites: true, globalEq: true });
+    const unavailable = auxSupport({ status: "unavailable", reason: "The Floor has not been read." });
+    expect(unavailable.features).toEqual({ commandCenter: false, favorites: false, globalEq: false });
+    expect(unavailable.reasons.commandCenter).toBe("The Floor has not been read.");
+    const historical = auxSupport({ ...base, status: "historical", replacedAt: "now" });
+    expect(historical.features.globalEq).toBe(false);
+    expect(historical.reasons.globalEq).toBe("The Floor must be identified again.");
   });
 });

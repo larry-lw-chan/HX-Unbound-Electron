@@ -49,7 +49,17 @@ interface ToneKeyResult {
   error?: string;
 }
 
-export type MenuAction = "tuner" | "nextPreset" | "reloadFloor" | "backupCreate" | "backupExtract" | "backupRestore";
+export type MenuAction =
+  | "tuner"
+  | "nextPreset"
+  | "reloadFloor"
+  | "backupCreate"
+  | "backupExtract"
+  | "backupRestore"
+  | "checkUpdates"
+  | "commandCenter"
+  | "globalEq"
+  | "favorites";
 
 export interface CommandRequest {
   name: string;

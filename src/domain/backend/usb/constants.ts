@@ -102,3 +102,13 @@ export const HB_INTERVAL = 1.0;
 
 export const PENDING = Symbol("usb-pending");
 export type Pending = typeof PENDING;
+
+export const CMD_LIB_FAVOURITES = 0x70;
+export const CMD_LIB_FAVOURITE_READ = 0x71;
+export const CMD_LIB_FAVOURITE_WRITE = 0x72;
+export const CMD_LIB_FAVOURITE_DELETE = 0x74;
+export const CMD_LIB_FAVOURITE_RENAME = 0x75;
+export const CMD_USE_FAVOURITE = 0x76;
+export const CMD_SAVE_FAVOURITE = 0x77;
+export const K_INSERT = 0x1f;
+export const K_FAVOURITE_DATA = 0x22;

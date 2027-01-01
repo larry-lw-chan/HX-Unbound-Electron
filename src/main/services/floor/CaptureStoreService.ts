@@ -10,20 +10,38 @@ import { requiredCaptureStorage } from "../../../domain/backend/firmware/capture
 import type { CaptureStoreWorkerParams } from "../../../domain/backend/firmware/workerProtocol";
 import type { DeviceOperation, DeviceOperationTarget } from "../../../shared/types/firmwareOperation";
 import type { FirmwareCapabilityState } from "../../../shared/types/floorFirmware";
+import type { PresetUsageReport } from "../../../shared/types/floorPresetScan";
 import type { FirmwareOperationService } from "./FirmwareOperationService";
+import type { PresetDependencyGuard } from "./PresetDependencyGuard";
+import type { PresetUsageScanOptions } from "./PresetUsageScan";
 
 export type CaptureStoreCall = { kind: "operation"; operation: DeviceOperation } | { kind: "refused"; reason: string };
 
 /** Coordinates capture actions and refuses removal when a known loaded/opened preset uses the entry. */
 export class CaptureStoreService {
-  constructor(private readonly operations?: FirmwareOperationService) {}
+  constructor(
+    private readonly operations?: FirmwareOperationService,
+    private readonly guard?: PresetDependencyGuard,
+  ) {}
 
   /** Returns the removal decision for the selected storage kind and number. */
   canRemove(
     entry: { number: number; storage: "store" | "ir-slot" },
     knownUses: readonly KnownCaptureUse[],
+    wholeLibrary?: PresetUsageReport,
   ): CaptureRemovalDecision {
-    return captureRemoval(entry, knownUses);
+    return captureRemoval(entry, knownUses, wholeLibrary);
+  }
+
+  /** Runs the whole-library scan before a removal and refuses when any stored preset uses the entry. */
+  async checkRemoval(
+    entry: { number: number; storage: "store" | "ir-slot" },
+    knownUses: readonly KnownCaptureUse[],
+    options: PresetUsageScanOptions = {},
+  ): Promise<CaptureRemovalDecision> {
+    if (!this.guard) return captureRemoval(entry, knownUses);
+    const decision = await this.guard.check(entry, options);
+    return decision.allowed ? this.canRemove(entry, knownUses) : decision;
   }
 
   /** Reads the current store list through the same serialized operation path as writes. */

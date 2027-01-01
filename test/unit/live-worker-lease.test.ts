@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 
+import { liveBootMessagesFor } from "../../src/main/workers/LiveWorkerBoot";
 import { LiveSessionWorker } from "../../src/main/workers/LiveSessionWorker";
 
 type Payload = { type?: string; payload?: unknown; ok?: boolean };
@@ -181,7 +182,7 @@ describe("LiveSessionWorker Floor lease", () => {
       }),
     };
     Object.assign(worker as object, { session, floor: null });
-    const messages = (worker as unknown as { liveBootMessages(): unknown[] }).liveBootMessages();
+    const messages = liveBootMessagesFor(session as never, null);
     expect(calls).toEqual(["reconcile", "boot"]);
     expect(messages).toEqual([{ type: "notice", text: "unit state" }]);
   });

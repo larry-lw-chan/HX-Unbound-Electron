@@ -44,6 +44,11 @@ function bindMenuActions(deps: WorkbenchEventDeps): void {
       presetService.closePresets();
       presetService.loadPreset("next");
     } else if (action === "reloadFloor") ask("reload");
+    else if (action === "checkUpdates") ask("updates");
+    else if (action === "commandCenter" || action === "globalEq" || action === "favorites") {
+      store.getState().setAuxPanel(action === "globalEq" ? "globalEq" : action);
+      ask(action, { what: "read" });
+    }
   });
 }
 

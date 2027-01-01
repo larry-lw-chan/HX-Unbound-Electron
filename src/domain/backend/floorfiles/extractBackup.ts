@@ -2,6 +2,7 @@
 // favourites as .fav, settings and user defaults as JSON, and damaged entries as their named hex data.
 // The caller supplies the content reader; missing content is reported, never invented.
 
+import { encodeFavouriteFile, favouriteFileOf } from "./favFile";
 import type { FloorBackup } from "../../../shared/types/floorFiles";
 
 export interface ExtractEntry {
@@ -75,9 +76,7 @@ function addDocuments(backup: FloorBackup, entries: ExtractEntry[]): void {
   for (const favourite of backup.favourites) {
     entries.push({
       path: `Favourites/${safe(favourite.name)}.fav`,
-      bytes: encoder.encode(
-        JSON.stringify({ data: favourite.block ?? {}, schema: "L6ModelFavorite", version: 1 }, null, 2),
-      ),
+      bytes: encodeFavouriteFile(favouriteFileOf(favourite)),
     });
   }
   entries.push({ path: "settings.json", bytes: encoder.encode(JSON.stringify(backup.settings, null, 2)) });

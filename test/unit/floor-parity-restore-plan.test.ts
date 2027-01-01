@@ -25,6 +25,7 @@ const backup: FloorBackup = {
   settings: [
     { identifier: "15", name: "Tempo", kind: "number", value: 120 },
     { identifier: "7", name: "Phantom", kind: "boolean", value: false },
+    { identifier: "203", name: "Global EQ", kind: "boolean", value: true },
   ],
   favourites: [{ name: "Fav A" }],
   userDefaults: [],
@@ -64,6 +65,7 @@ describe("restore planning", () => {
     expect(setting?.state).toBe("write");
     expect(phantom?.state).toBe("skipped");
     expect(phantom?.reason).toBe("on-the-floor");
+    expect(plan.units.find((unit) => unit.identifier === "203")?.state).toBe("write");
   });
 
   it("replaces a damaged place but skips damaged entries inside the backup", () => {
@@ -89,6 +91,21 @@ describe("restore planning", () => {
     const current = { presets: [], irs: [], settings: [], favouriteNames: ["Fav A"] };
     expect(planRestore(backup, current, ["favourites"]).units[0]?.state).toBe("unchanged");
     expect(planRestore(backup, { ...current, favouriteNames: [] }, ["favourites"]).units[0]?.state).toBe("write");
+  });
+
+  it("rebuilds a differing favourite list, naming the removed favourites, and leaves an empty backup alone", () => {
+    const current = { presets: [], irs: [], settings: [], favouriteNames: ["Fav A", "Floor Only"] };
+    const plan = planRestore(backup, current, ["favourites"]);
+    const removals = plan.units.filter((unit) => unit.removeFavourite);
+    expect(removals.map((unit) => unit.name)).toEqual(["Fav A", "Floor Only"]);
+    const writes = plan.units.filter((unit) => unit.kind === "favourite" && !unit.removeFavourite);
+    expect(writes.map((unit) => unit.name)).toEqual(["Fav A"]);
+    expect(plan.units.findIndex((unit) => unit.removeFavourite)).toBeLessThan(
+      plan.units.findIndex((unit) => unit.kind === "favourite" && !unit.removeFavourite),
+    );
+
+    const empty = planRestore({ ...backup, favourites: [] }, current, ["favourites"]);
+    expect(empty.units.filter((unit) => unit.kind === "favourite")).toEqual([]);
   });
 
   it("plans setlist names and user defaults", () => {

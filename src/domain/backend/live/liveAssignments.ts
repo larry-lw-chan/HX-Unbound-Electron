@@ -2,6 +2,8 @@
 
 import type { ServerMessage } from "../../../shared/protocol/messages";
 import { isRecord } from "../catalog/catalogRecord";
+import { clearBlockAssignments } from "../helix/helixAssignWrite";
+import { GRID_SIZE } from "../helix/helixBlob";
 import type { SessionBlock } from "../session/types";
 import {
   assignmentBlock,
@@ -77,4 +79,22 @@ class LiveAssignments implements LiveAssignmentsPort {
     if (typeof field === "string" && SWITCH_FIELDS.has(field)) return switchField(ctx, value);
     return this.host.notice("That assignment is not available in the live session yet.");
   }
+}
+
+/** Clears the selected block's controller and bypass assignments as one undoable edit. */
+export function clearAssignmentsEdit(host: LiveHost, value: unknown): ServerMessage[] | undefined {
+  if (!isRecord(value) || value.what !== "clearAssignments") return undefined;
+  const named = value.dsp !== undefined || value.id !== undefined ? value : host.state.selected;
+  const block = named ? host.findBlock(named) : null;
+  if (!block) return host.notice("Select a block before clearing its assignments.");
+  const grid = gridIndexOf(block);
+  if (grid === null) return host.notice("That block has no assignments.");
+  const previous = host.blob;
+  const removed = clearBlockAssignments(host.sections, block.dsp * GRID_SIZE + grid);
+  if (removed === 0) return host.notice("That block has no assignments to clear.");
+  host.commitBlob(previous);
+  host.ports.assignments?.forget?.();
+  host.ports.assignments?.applyToState?.();
+  host.refresh();
+  return host.messages();
 }

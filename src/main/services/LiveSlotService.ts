@@ -42,6 +42,7 @@ import {
 } from "./LiveSlotView";
 import { firmwareWorkerHost } from "../workers/FirmwareWorkerHost";
 import { installPermanentSlot, permanentCaptureAction } from "./LiveSlotPermanentRunner";
+import type { PresetDependencyGuard } from "./floor/PresetDependencyGuard";
 
 export type SlotPending =
   | { kind: "load"; identity: string }
@@ -71,6 +72,7 @@ export interface LiveSlotServiceOptions {
   platform?: NodeJS.Platform;
   now?: () => number;
   player?: ListenPlayer;
+  dependencyGuard?: PresetDependencyGuard;
 }
 
 const AUDITION_MODELS: ReadonlySet<string> = new Set([
@@ -93,11 +95,13 @@ export class LiveSlotService implements LiveSlotsPort {
   error = "";
   page = "";
   prefs: SlotPrefs;
+  readonly dependencyGuard: PresetDependencyGuard | undefined;
 
   /** Initializes the LiveSlotService instance and its dependencies. */
   constructor(options: LiveSlotServiceOptions) {
     this.host = options.host;
     this.library = options.library;
+    this.dependencyGuard = options.dependencyGuard;
     this.payloads = new LiveSlotPayloads({
       repository: options.library.repository,
       ...(options.converter ? { converter: options.converter } : {}),

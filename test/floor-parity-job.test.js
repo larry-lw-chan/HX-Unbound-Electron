@@ -58,3 +58,18 @@ test("a restore journal survives a crash and is cleared after completion", async
     await rm(dir, { recursive: true, force: true });
   }
 });
+
+test("a long job publishes progress for every unit as it happens, not only at the end", async () => {
+  const messages = [];
+  const service = new FloorJobService((message) => messages.push(message));
+  const seen = [];
+  await service.run("backup", 5, async (run) => {
+    for (let i = 1; i <= 5; i += 1) {
+      run.progress(i, 5, `unit ${i}`);
+      const last = messages.filter((message) => message.type === "job").at(-1);
+      seen.push(last.job.done);
+    }
+    return { status: "done", outcome: "Done." };
+  });
+  assert.deepEqual(seen, [1, 2, 3, 4, 5]);
+});

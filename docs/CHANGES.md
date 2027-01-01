@@ -10,6 +10,36 @@ script-based macOS/Windows launchers; those are retired and their old manuals ar
   defaults (save/use/forget), and snapshot copy/paste — each one undoable edit-buffer step. The Workbench controls for
   these new actions are not all wired yet.
 
+- Whole-library dependency guards: every stored preset can be scanned for its capture numbers (the NAM `Model`
+  knob, per-snapshot values and controller ranges) and IR slots/hashes (`Index`, snapshot values, ranges and
+  `irUuidTable`), with results cached only behind the Floor's fingerprint and re-read when written this session.
+  A guard refuses a capture removal or IR-slot clear while a stored preset uses the number, slot or hash, names
+  the users, blocks on unreadable presets (a damaged preset is no capture user but a possible IR user) and is
+  shown in a scan-progress / affected-presets dialog component. The scan and guard are built and unit- and
+  integration-tested against the simulated Floor, but are not yet mounted into a host parity port.
+
+- Capture numbering now follows the one-number layout: every version of one amp (Full included, in the base place)
+  shares one number; the version places 1–5 are mapped as data (A2 Lite, Lite 16, Lite 14, Pedal, Full); a number
+  that belongs to another amp (`ampId`) is refused as foreign; and re-sending any version reuses the amp's existing
+  number. Version-store capability gating reports the version region only when the Floor reports it.
+
+- One-number capture view model and live-look/tone-view foundations: `buildAmpNumbers` groups the store list by
+  number with each version's place and state (onFloor, missing, toSend, madeAgain, damaged, foreign, unsupported);
+  `AmpNumberService.planAmpSend` sends only the missing versions, names a partial send and refuses unsupported,
+  damaged or foreign numbers, and `lateAmpVersions` reports versions that arrived later. The live-look state model
+  (off / reading / onFloorSaving / upToDate / unsaved / unavailable with stated reasons) and the embedded TONE3000
+  view navigation policy (TONE3000 https pages and its `/callback` path only) exist as tested domain models. The
+  snapshot bar now has Copy and Paste buttons for the active snapshot. The live-look bridge/service, the tone view
+  itself and the capture-number worker operations are not built yet.
+
+- Command Center, Favorites and Global EQ editing foundations: the live session edits the 24 Command Center
+  positions (type/value/label/colour, copy/paste, copy-all/paste-all/clear-all as one undo step, undo/redo/save),
+  the Favorites list (save the shown block, copy/paste, rename, move, sort, single and all-or-nothing batch delete,
+  place a block with its saved values, 128 cap) and the Global EQ (bypass, mid gain, five bands, undo/redo/save).
+  The `.fav` and favourites `.json` codecs exist and extracted `.fav` files follow HX Edit's shape; Global EQ
+  settings are classified for backup/restore; Check for Updates is wired from the Help menu through the live worker
+  to its dialog. The worker/Main aux operations, views, menus and capability-gated UI are not all mounted yet.
+
 - Added the foundation for the standalone editor's whole-Floor backup/restore parity: shared parity DTOs and
   job/places messages, runtime-validated worker request schemas, a fingerprinted stored-place protocol
   (read → compare → write → read-back), a single-slot job service with a durable restore journal, preset/IR

@@ -12,6 +12,7 @@ import LibraryView from "./views/LibraryView";
 import Tone3000View from "./views/Tone3000View";
 import BackupJobs from "./floor-parity/BackupJobs";
 import PlaceNotice from "./floor-parity/PlaceNotice";
+import UpdateDialog from "./floor-parity/UpdateDialog";
 import type { ToneStatus } from "../view-models";
 
 const boot =
@@ -35,6 +36,7 @@ export default function WorkbenchView() {
   const toneView = useWorkbenchStore((state) => state.toneView);
   const mini = useWorkbenchStore((state) => state.mini);
   const tone = useWorkbenchStore((state) => state.server.tone);
+  const updates = useWorkbenchStore((state) => state.server.updates ?? null);
   const act = actions;
   let view: ReactNode = null;
   if (full === "presets") {
@@ -105,6 +107,7 @@ export default function WorkbenchView() {
       </header>
       <BackupJobs />
       <PlaceNotice />
+      {updates ? <UpdateDialog result={updates} onOpenPage={(url) => ask("updates", { what: "open", url })} /> : null}
       <div className="vbody" id="vbody">
         {view}
       </div>

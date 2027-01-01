@@ -74,3 +74,36 @@ test("backup → mutate → restore all parts → compare; extract never overwri
     await fs.rm(dir, { recursive: true, force: true });
   }
 });
+
+test("restoring makes the favourite list match the backup after names changed or were added", async () => {
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), "floor-parity-favourites-"));
+  try {
+    const floor = createFloor({
+      setlistNames: [[0, "Setlist 1"]],
+      presets: [],
+      irs: [],
+      settings: [],
+      favourites: [
+        { name: "Alpha", number: 1, category: "amp" },
+        { name: "Beta", number: 2, category: "delay" },
+      ],
+    });
+    const original = floor.snapshot();
+    const destination = path.join(dir, "floor.hxb");
+    const host = createHost(floor, { dataFolder: path.join(dir, "data") });
+    host.setPaths({ save: destination, open: destination, extract: path.join(dir, "extracted") });
+    await host.service.create();
+
+    floor.setFavourites([
+      { name: "Gamma", number: 1 },
+      { name: "Alpha", number: 2 },
+    ]);
+    await host.service.restore();
+    assert.deepEqual(
+      floor.snapshot().favourites.map((favourite) => favourite.name),
+      original.favourites.map((favourite) => favourite.name),
+    );
+  } finally {
+    await fs.rm(dir, { recursive: true, force: true });
+  }
+});

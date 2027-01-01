@@ -12,6 +12,8 @@ export interface OverlaySlice {
   leave: LeaveModel | null;
   picturePicker: PicturePickerModel | null;
   tunerOpen: boolean;
+  /** The open auxiliary panel (Command Center, Global EQ, Favorites), or null. */
+  auxPanel: AuxPanel | null;
   dropTransfers: DropTransferRow[];
   showToast(text: string): void;
   clearToast(): void;
@@ -22,9 +24,12 @@ export interface OverlaySlice {
   setPicturePicker(picturePicker: PicturePickerModel | null): void;
   toggleTuner(): void;
   setTunerOpen(open: boolean): void;
+  setAuxPanel(panel: AuxPanel | null): void;
   setDropTransfers(rows: DropTransferRow[]): void;
   updateDropTransfer(id: string, patch: Partial<DropTransferRow>): void;
 }
+
+type AuxPanel = "commandCenter" | "globalEq" | "favorites";
 
 export interface DropTransferRow {
   id: string;
@@ -54,6 +59,7 @@ export const createOverlaySlice: WorkbenchSliceCreator<OverlaySlice> = (set, get
   leave: null,
   picturePicker: null,
   tunerOpen: false,
+  auxPanel: null,
   dropTransfers: [],
   /** Shows a short toast, refreshing its timer identity and closing any open confirmation. */
   showToast: (text) => set((state) => ({ toast: String(text || ""), toastId: state.toastId + 1, confirm: null })),
@@ -76,6 +82,8 @@ export const createOverlaySlice: WorkbenchSliceCreator<OverlaySlice> = (set, get
   toggleTuner: () => set((state) => ({ tunerOpen: !state.tunerOpen })),
   /** Sets the tuner overlay visibility explicitly. */
   setTunerOpen: (open) => set({ tunerOpen: open }),
+  /** Opens one auxiliary panel, or closes it when given null. */
+  setAuxPanel: (auxPanel) => set({ auxPanel }),
   /** Replaces the visible rows for the latest desktop drop batch. */
   setDropTransfers: (dropTransfers) => set({ dropTransfers }),
   /** Updates one per-file row without touching another file's outcome. */
