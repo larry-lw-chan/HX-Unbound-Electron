@@ -46,7 +46,7 @@ export class LivePresetFilePort implements PresetFilePort {
     }
   }
 
-  /** Setlist rename is not in the editor protocol yet. */
+  /** Renames one setlist through the connected editor and reports its read-back confirmation. */
   renameSetlist(index: number, name: string): Promise<boolean> {
     return this.places.renameSetlist(index, name);
   }

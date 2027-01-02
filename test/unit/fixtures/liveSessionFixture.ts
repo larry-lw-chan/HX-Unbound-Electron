@@ -324,6 +324,11 @@ export class FakeLiveEditor implements LiveEditor {
     }
   }
 
+  renameSetlist(setlist: number, name: string, settle = 0): void {
+    void settle;
+    if (setlist >= 0 && setlist < this.setlistNamesList.length) this.setlistNamesList[setlist] = name;
+  }
+
   loadPreset(preset: number, setlist = 0, settle = 0): CurrentPreset {
     void settle;
     this.loads.push([setlist, preset]);

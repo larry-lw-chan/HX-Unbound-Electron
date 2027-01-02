@@ -139,7 +139,12 @@ function parseDocument(document: string | Uint8Array): Record<string, unknown> {
 }
 
 /** Implements the `planHlx` helper in the HLX plan module. */
-export function planHlx(document: string | Uint8Array, templateBlob: Uint8Array, catalog: Catalog): HlxPlan {
+export function planHlx(
+  document: string | Uint8Array,
+  templateBlob: Uint8Array,
+  catalog: Catalog,
+  allowJunctionChanges = false,
+): HlxPlan {
   const parsed = parseDocument(document);
   const preset = decodePreset(templateBlob, true);
   const data = isRecord(parsed["data"]) ? parsed["data"] : null;
@@ -150,7 +155,7 @@ export function planHlx(document: string | Uint8Array, templateBlob: Uint8Array,
   runs.forEach((run, dspNumber) => {
     const dspValue = isRecord(tone) ? tone[`dsp${dspNumber}`] : null;
     if (!isRecord(dspValue)) return;
-    planDsp(dspValue, dspNumber, run, preset, catalog, placed, skipped);
+    planDsp(dspValue, dspNumber, run, preset, catalog, placed, skipped, allowJunctionChanges);
   });
   const steps: HlxPlanStep[] = [];
   const warnings: string[] = [];
@@ -189,6 +194,7 @@ function planDsp(
   catalog: Catalog,
   placed: Map<number, BuiltSlot>,
   skipped: string[],
+  allowJunctionChanges: boolean,
 ): void {
   const named = numbered(dsp, "block");
   named.sort((left, right) => Number(!explicitlyPlaced(dsp[left[1]])) - Number(!explicitlyPlaced(dsp[right[1]])));
@@ -199,7 +205,7 @@ function planDsp(
     if (!isRecord(node)) continue;
     placeBlock(dsp, node, key, dspNumber, run, cabNodes, preset, catalog, placed, used, skipped);
   }
-  checkJunctions(dsp, dspNumber, preset, catalog, skipped);
+  checkJunctions(dsp, dspNumber, preset, catalog, skipped, allowJunctionChanges);
 }
 
 /** Implements the `placeBlock` helper in the HLX plan module. */
@@ -307,6 +313,7 @@ function checkJunctions(
   preset: HlxPreset,
   catalog: Catalog,
   skipped: string[],
+  allowJunctionChanges: boolean,
 ): void {
   if (dspNumber >= preset.paths.length) return;
   const path = preset.paths[dspNumber]!;
@@ -322,10 +329,11 @@ function checkJunctions(
     const holdingSymbol = junctionNumber !== null ? catalog.symbol(junctionNumber) : null;
     const holding = holdingSymbol ? holdingSymbol.symbol : null;
     if (holding === wanted) continue;
-    if (holding !== null) {
-      skipped.push(`dsp${dspNumber}/${nodeKey}: the file wants ${wanted}, the chain has ${holding}`);
-    } else {
+    if (holding === null) {
       skipped.push(`dsp${dspNumber}/${nodeKey}: the file wants ${wanted}, the chain has no ${nodeKey}`);
+      continue;
     }
+    if (!allowJunctionChanges)
+      skipped.push(`dsp${dspNumber}/${nodeKey}: the file wants ${wanted}, the chain has ${holding}`);
   }
 }

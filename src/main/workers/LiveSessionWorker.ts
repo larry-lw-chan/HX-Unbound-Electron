@@ -46,7 +46,7 @@ import { snapshotAmpAction } from "../services/floor/SnapshotAmpActions";
 import { requireEditable, requireHlx, requireLibrary, requireSession } from "./LiveWorkerRequirements";
 import { startLiveHardware } from "./LiveWorkerHardware";
 import { createLiveParity } from "./LiveWorkerParity";
-import { createLiveLookWorker } from "./LiveLookWorker";
+import { createLiveLookWorker, liveLookAfterAnswer } from "./LiveLookWorker";
 import type { UsbTransferBridge } from "./UsbTransferBridge";
 
 type LeaseState = "held" | "releasing" | "released" | "tool-running" | "resuming" | "failed";
@@ -156,7 +156,7 @@ export class LiveSessionWorker {
     if (this.session === null) {
       return notice("The live session is busy with the Floor. Try again when it finishes.");
     }
-    return this.session.handle(request);
+    return liveLookAfterAnswer(this.liveLook, request, this.session.handle(request));
   }
 
   /** Implements the `pollEvents` helper in the live session worker module. */
@@ -265,6 +265,7 @@ export class LiveSessionWorker {
       this.dataFolder,
       this.floorArtAvailable,
       (message) => this.events.push(message),
+      () => this.floor?.lookRecord() ?? null,
     );
     this.trayBinding?.attach(opened.session, opened.slots);
     opened.session.notificationsActive = true;
@@ -294,7 +295,7 @@ export class LiveSessionWorker {
   private async stopHardware(): Promise<void> {
     this.pump?.stop();
     this.pump = null;
-    this.liveLook?.service.close();
+    this.liveLook?.close();
     this.liveLook = null;
     const session = this.session;
     const slots = this.slots;

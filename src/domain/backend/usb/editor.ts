@@ -5,9 +5,9 @@ import {
   CMD_GET_CURRENT,
   CMD_GET_EDITBUF,
   CMD_LIB_PRESET_LIST,
+  CMD_LIB_RENAME_SETLIST,
   CMD_LIB_RENAME_PRESET,
   CMD_LOAD_PRESET,
-  CMD_RENAME_PRESET,
   CMD_SAVE_PRESET,
   CMD_SELECT_BLOCK,
   CMD_SET_EDITBUF,
@@ -52,6 +52,7 @@ import {
   mapGet,
   mapNumber,
   usbMap,
+  type TransportMessage,
   type UsbMap,
   type UsbTrace,
   type UsbValue,
@@ -169,6 +170,12 @@ export class Editor {
       return null;
     }
   }
+
+  /** Routes the bridge port's replies to the linked Floor-tool relay. */
+  setBridgeSink = (sink: ((message: TransportMessage) => void) | null): void => this.port.setBridgeSink(sink);
+
+  /** Writes one relayed frame from a linked Floor tool on the shared link. */
+  writeBridgeFrame = (data: Uint8Array): void => this.port.writeBridgeFrame(data);
 
   /** Reads and returns any complete notification messages without waiting for more. */
   pollNotifications(): UsbValue[] {
@@ -296,19 +303,28 @@ export class Editor {
 
   /** Implements the `renamePreset` helper in the editor module. */
   renamePreset(setlist: number, preset: number, name: string, settle = 0.75): void {
-    const args = usbMap([
-      [K_SETLIST, setlist],
-      [K_PRESET, preset],
-      [K_NAME, asciiField(name)],
-    ]);
-    let reply: UsbValue | Pending;
-    try {
-      reply = this.editor.request(CMD_RENAME_PRESET, args);
-    } catch (error) {
-      if (!(error instanceof FloorUsbError)) throw error;
-      reply = this.librarian.request(CMD_LIB_RENAME_PRESET, args);
-    }
+    const reply = this.librarian.request(
+      CMD_LIB_RENAME_PRESET,
+      usbMap([
+        [K_SETLIST, setlist],
+        [K_PRESET, preset],
+        [K_NAME, asciiField(name)],
+      ]),
+    );
     this.traceReply("preset rename", reply);
+    this.settle(settle);
+  }
+
+  /** Renames one of the Floor's setlists through the librarian service. */
+  renameSetlist(setlist: number, name: string, settle = 0.75): void {
+    const reply = this.librarian.request(
+      CMD_LIB_RENAME_SETLIST,
+      usbMap([
+        [K_SETLIST, setlist],
+        [K_NAME, asciiField(name)],
+      ]),
+    );
+    this.traceReply("setlist rename", reply);
     this.settle(settle);
   }
 

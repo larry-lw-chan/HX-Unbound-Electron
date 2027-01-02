@@ -116,4 +116,59 @@ describe("restore execution", () => {
     expect(calls).toBe(2);
     expect(refreshed).toBe(1);
   });
+
+  it("starts a fresh plan when a completed journal has the same safety backup", async () => {
+    const dir = await tempDir();
+    const journal = new FloorJobJournal(join(dir, "restore-journal.json"));
+    const first = planRestore(
+      backup,
+      {
+        presets: [
+          { setlist: 0, number: 0, fingerprint: "old" },
+          { setlist: 0, number: 1, fingerprint: "bbb" },
+        ],
+        irs: [],
+        settings: [],
+        favouriteNames: [],
+      },
+      ["presets"],
+    );
+    const applied: string[] = [];
+    const port = {
+      apply: async (unit: { name: string }) => {
+        applied.push(unit.name);
+        return { state: "confirmed" as const };
+      },
+    };
+    const firstRun = await runRestoreJob({
+      jobs: new FloorJobService(),
+      journal,
+      plan: first,
+      safetyBackupHash: "same",
+      port,
+    });
+    expect(firstRun.status).toBe("done");
+    const second = planRestore(
+      backup,
+      {
+        presets: [
+          { setlist: 0, number: 0, fingerprint: "aaa" },
+          { setlist: 0, number: 1, fingerprint: "old" },
+        ],
+        irs: [],
+        settings: [],
+        favouriteNames: [],
+      },
+      ["presets"],
+    );
+    const secondRun = await runRestoreJob({
+      jobs: new FloorJobService(),
+      journal,
+      plan: second,
+      safetyBackupHash: "same",
+      port,
+    });
+    expect(secondRun.status).toBe("done");
+    expect(applied).toEqual(["Lead", "Rhythm"]);
+  });
 });

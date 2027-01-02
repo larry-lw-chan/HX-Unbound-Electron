@@ -2268,6 +2268,60 @@
   grid-template-columns: repeat(auto-fit, minmax(290px, 1fr));
   gap: 16px;
 }
+.settings-layout {
+  display: grid;
+  grid-template-columns: 210px minmax(0, 1fr);
+  gap: 26px;
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+.settings-tabs {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.settings-tabs button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 12px;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: var(--dim);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.settings-tabs button.on {
+  background: rgba(126, 87, 232, 0.18);
+  color: var(--ink);
+}
+.settings-tabs button i {
+  color: #f0b94a;
+  font-size: 12px;
+  font-style: normal;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.settings-panel {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0 28px;
+  align-content: start;
+}
+.settings-panel > .settings-page:only-child {
+  grid-column: 1 / -1;
+}
+.settings-panel .settings-page {
+  border-top: 0;
+  padding-top: 0;
+}
+.settings-panel .settings-page + .settings-page {
+  border-top: 1px solid var(--line);
+}
 .settings-page {
   border-top: 1px solid var(--line);
   padding-top: 8px;
@@ -2314,6 +2368,13 @@
 .settings-row input {
   min-width: 0;
   width: 100%;
+  padding: 4px 8px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: #171922;
+  color: var(--ink);
+  font: inherit;
+  color-scheme: dark;
 }
 .version-notice {
   grid-column: 1 / -1;

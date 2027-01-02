@@ -26,7 +26,7 @@ export function irText(value: unknown): string | null {
 
 /** Implements the `asciiField` helper in the names module. */
 export function asciiField(name: string, width = 16): Uint8Array {
-  const bytes = new Uint8Array(Math.max(width, name.length));
+  const bytes = new Uint8Array(Math.max(width, name.length + 1));
   for (let index = 0; index < name.length; index++) {
     const code = name.charCodeAt(index);
     if (code > 0x7f) throw new UsbArgumentError("a Helix preset name is ASCII text");

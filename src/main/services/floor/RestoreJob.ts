@@ -42,10 +42,8 @@ function noteOutcome(entry: RestoreJournal["plan"][number], outcome: RestoreUnit
   return false;
 }
 
-/** Loads the journal for this safety backup, or creates a fresh one. */
+/** Creates and saves a fresh journal for this restore's plan. */
 async function restoreJournal(options: RestoreRunOptions, clock: () => number): Promise<RestoreJournal> {
-  const saved = await options.journal.load();
-  if (saved && saved.safetyBackupHash === options.safetyBackupHash) return saved;
   const journal = journalFor(options.plan, options.safetyBackupHash, clock());
   await options.journal.save(journal);
   return journal;
@@ -109,8 +107,8 @@ async function runRestoreUnits(
 export async function runRestoreJob(options: RestoreRunOptions): Promise<FloorJobView> {
   const clock = options.now ?? Date.now;
   const saved = await options.journal.load();
-  const resuming = !!saved && saved.safetyBackupHash === options.safetyBackupHash;
-  const journal = resuming ? saved : await restoreJournal(options, clock);
+  const resuming = !!saved && saved.safetyBackupHash === options.safetyBackupHash && saved.status !== "complete";
+  const journal = resuming && saved ? saved : await restoreJournal(options, clock);
   if (resuming) await options.port.refresh?.();
   const total = options.plan.units.filter((unit) => unit.state === "write").length;
   return options.jobs.run("restore", total, (run) => runRestoreUnits(options, journal, run, total, clock));

@@ -13,6 +13,7 @@ import ModelCapturePicker, { BlockPicture } from "../picker/ModelCapturePicker";
 import { useOptionalWorkbenchRuntime, useOptionalWorkbenchStore } from "../../WorkbenchContext";
 import type { WorkbenchActions } from "../../WorkbenchFacade";
 import type { InspectorAdding, InspectorAsk, InspectorBlockView, InspectorModel } from "../../models";
+import { blockVersionView } from "../../services/BlockVersionView";
 
 const TABS: Array<[string, string]> = [
   ["controls", "Controls"],
@@ -38,14 +39,56 @@ function Tabs({ active, actions }: { active: string; actions: WorkbenchActions }
 }
 
 /** Implements the `CapturePanel` helper in the workbench inspector module. */
-function CapturePanel({ view, actions }: { view: InspectorBlockView; actions: WorkbenchActions }) {
+function CapturePanel({
+  view,
+  state,
+  actions,
+  ask,
+}: {
+  view: InspectorBlockView;
+  state: InspectorModel["state"];
+  actions: WorkbenchActions;
+  ask: InspectorAsk;
+}) {
   const taken = view.taken;
+  const versions = blockVersionView(view.block, state);
   if (!taken) return null;
   return (
     <aside className="capt">
       <h5>
-        Capture on this block <span className="num">IR slot {taken.slot}</span>
+        Amp on this block <span className="num">Number {taken.slot}</span>
       </h5>
+      {versions ? (
+        <div className="vsw-box">
+          <div className="vsw-h">
+            <span>Version</span>
+            <span>Number {taken.slot} stays</span>
+          </div>
+          <div className="vsw" role="listbox" aria-label="Version">
+            {versions.choices.map((choice) => (
+              <button
+                key={choice.key}
+                role="option"
+                aria-selected={choice.current}
+                className={
+                  "vs-" + choice.key + (choice.current ? " on" : "") + (choice.available || choice.current ? "" : " no")
+                }
+                disabled={!choice.available && !choice.current}
+                title={
+                  choice.current
+                    ? "This block plays it"
+                    : choice.available
+                      ? "Switch this block to " + choice.label
+                      : "Not on the Floor yet. Make it in the NAM library."
+                }
+                onClick={() => ask("levels", { do: "useVersion", arg: versions.identity, key: choice.key })}
+              >
+                {choice.label}
+              </button>
+            ))}
+          </div>
+        </div>
+      ) : null}
       <div className="who">
         <img className="pic" alt="" src={taken.urls[0]} />
         <div>
@@ -81,7 +124,7 @@ function CapturePanel({ view, actions }: { view: InspectorBlockView; actions: Wo
         </button>
       </div>
       <p className="later">
-        The capture's light version, its level and A/B compare are in the NAM library for now.{" "}
+        Its level and A/B compare are in the NAM library for now.{" "}
         <button
           onClick={() => actions.setView && actions.setView("open", "library")}
           title="Opens the NAM library over the whole work area"
@@ -163,7 +206,7 @@ function contentFor(data: InspectorModel, act: WorkbenchActions, ask: InspectorA
           <SnapshotTab block={block} params={list} catalog={catalog} state={state} ask={ask} />
         )}
       </div>
-      {view.isNam && view.taken ? <CapturePanel view={view} actions={act} /> : null}
+      {view.isNam && view.taken ? <CapturePanel view={view} state={state} actions={act} ask={ask} /> : null}
       <TempoEndsPanel ask={ask} />
     </>
   );

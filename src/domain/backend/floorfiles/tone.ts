@@ -21,6 +21,16 @@ export function toneFromPresetBlob(blob: Uint8Array, name: string, catalog: Cata
 }
 
 /** Plans in the existing .hlx live path without a second converter; the caller applies the plan. */
-export function planTone(tone: ToneDocument, templateBlob: Uint8Array, catalog: Catalog): HlxPlan {
-  return planHlx(JSON.stringify({ data: { meta: { name: tone.name }, tone: tone.tone } }), templateBlob, catalog);
+export function planTone(
+  tone: ToneDocument,
+  templateBlob: Uint8Array,
+  catalog: Catalog,
+  allowJunctionChanges = false,
+): HlxPlan {
+  return planHlx(
+    JSON.stringify({ data: { meta: { name: tone.name }, tone: tone.tone } }),
+    templateBlob,
+    catalog,
+    allowJunctionChanges,
+  );
 }

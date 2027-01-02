@@ -85,31 +85,92 @@ A Helix Floor was connected over USB and the app opened a live session. Checks b
 - **PC model defaults — wiring pass.** `defaults {what:"list"}` answered “There are no saved model defaults.”
   (it previously refused with “not available in this session”). The store is now the session’s defaults port and
   is part of backups; no default was saved on hardware.
-- **Live look — wired, unavailable on this unit.** `liveLook {what:"enable"}` emitted `status:"unavailable"`,
-  `bridge:"no-bridge-port"` with the capability reason; `liveLook {what:"close"}` returned `off`. This Floor
-  reports no bridge port, so no live look change was run; no renderer control enables it yet.
+- **Live look — initially unavailable on this unit.** The capability gate then reported no bridge port; the
+  follow-up below added the shared-link bridge and passed on hardware.
 - **1. Backup with HX Edit before anything else — not done.** The HX Edit window was not driven.
 - **4. TONE3000 embedded view — not run.**
 - **5. This record lists everything tried.** “Pass” rows above are device-read, round-trip or dialog checks on
   the connected Floor. Restore parts other than presets and favourites (IRs, settings, setlist names, user
   defaults) were previewed but not written; `.hlb` import and the default import target were not exercised.
 
-### Remaining-gap review (2027-01-01)
+### Follow-up from the standalone protocol (2027-01-01, rounds 7–8)
 
-- **Setlist rename — no protocol found.** The editor has `setlistNames()` but no setlist-write command; the wire
-  specs and the standalone reference show only preset rename. `LivePresetPlacePort.renameSetlist` therefore returns
-  false and the place service does not confirm a rename.
-- **Settings restore — nothing writable exposed.** The settings reading returns only the 28 `shown` settings
-  (0xCC–0xEB display/UI preferences). The restore preview lists all 28 as `skipped` / `unknown` because none are in
-  `RESTORED_SETTINGS` (the Global EQ / menu numbers the standalone table lists are not in this reading).
-- **IR slot install — blocked in the live library.** `LiveLibraryService.importIr` says installing an IR in a Floor
-  slot is not available in this live session; the restore preview shows the one IR unchanged, so no differing IR
-  could be produced for a restore test.
-- **Split-model `.hlx` tones — catalog gap.** 36 of the setlist’s tones want `HD2_AppDSPFlowSplitXOver` or
-  `HD2_AppDSPFlowSplitAB`; the live resource catalog only carries `HD2_AppDSPFlowSplitY`.
-- **Live look enable — record builder missing.** `LiveLookService` takes a `LookContent` look store; the renderer has
-  no producer for that store and no enable control. The worker stack and capability gate are wired and tested.
-- **`.hlb` bundle import / default empty-place target — not run.**
+- **Setlist rename — pass on hardware.** The standalone's librarian commands gave the missing operation:
+  command `0x03` with `{setlist, name}` renames a setlist (command `0x06` is the preset rename the editor should use
+  on the librarian service). `places {what:"renameSetlist", setlist:7, name:"PARITY TEST"}` answered `done`, and
+  the reverse call restored “TEMPLATES”. `floor-parity-live-place-port.test.ts` covers the read-back.
+- **Whole Global Settings reading — pass on hardware.** Editor command `0x55` decoded the all-settings groups; the
+  standalone's settings list supplies 54 stock rows (names, words, defaults, menu writability), and the build's own
+  Unbound table supplies 28 more. With the new reader the settings page lists 82 rows in the seven standalone
+  groups; the Unbound table alone had shown only 28.
+- **Settings restore — pass on hardware.** A new `/tmp/hx-backup-4.hxb` held 54 setting values. Changing “Preset
+  Numbering” made the preview report one `write`; `backup restore parts:["settings"]` reported
+  “Restored 1 unit.”; the next preview showed 35 unchanged, 19 skipped (`on-the-floor`) and 0 writes. The restore
+  writer now accepts boolean settings as well as numbers. `floor-parity-global-settings.test.ts` covers the
+  decoder, the stock rows and a stock write.
+- **IR restore — unit pass.** `floor-parity-live-backup-ir.test.ts` applies a backed-up IR to a slot, checks the
+  upload name/samples and read-back hash, and checks that a slot that changed since planning is skipped. No
+  differing IR was written on the connected Floor this round.
+- **User-default restore — pass on hardware.** Saving the selected Wah block made a `HD2_WahWeeper` default; the
+  new `/tmp/hx-backup-5.hxb` carried it. Forgetting the default made the preview list one `userDefault` write;
+  `backup restore parts:["userDefaults"]` reported “Restored 1 unit.” and the values in `model-defaults.json`
+  matched the backup. The test default was forgotten afterwards.
+- **Restore journal — regression fixed.** A completed journal whose safety-backup content hash matched the next
+  restore's safety backup was treated as resumable and the new restore reported “Restored 0 units.” Completed
+  journals now get a fresh plan; `floor-parity-restore-job.test.ts` reproduces two different plans under one
+  safety hash. On hardware, a presets restore after a completed settings restore then wrote the expected 4
+  placeholder presets; a full preview against backup 4 showed 311 presets, 35 settings, 19 skipped settings and 8
+  setlist names unchanged, with 0 writes.
+- **Live look — pass on hardware.** `FloorLiveService.lookRecord()` builds the store; the worker starts the pinned
+  tool with `--input`, `--record` and `--json`. `LiveToolBridge` relays the tool's one-frame multiprocessing
+  messages between its Unix socket and host ports `0x10F0–0x10F3` → bridge port `0x03F1` on the app's USB link,
+  and `LiveLookCatalog` prepares the HX Edit resource layout the tool's model map reads. On the connected Floor,
+  “Turn on live look” reached `upToDate`, changing the Wah block to “Walnut Table” reached `onFloorSaving` and
+  then `upToDate`, changing back to “Studio Desk” saved and returned `upToDate` (and left `settings.json`
+  byte-identical to its pre-test copy), and `liveLook close` returned `off` and ended the tool. Tests:
+  `floor-parity-live-tool-bridge.test.ts`, `floor-parity-live-look-worker.test.ts` and
+  `floor-parity-bridge-spike.test.ts`.
+- **Still open — split-model `.hlx` tones.** 36 tones in the setlist still require
+  `HD2_AppDSPFlowSplitXOver` or `HD2_AppDSPFlowSplitAB`; the live resource catalog carries only
+  `HD2_AppDSPFlowSplitY`.
+- **Automated only, not on hardware this round:** `.hlb` bundle import and the default first-empty-place import
+  target (`test/floor-parity-files-live.test.js`), and restoring an IR.
 
-The manual checklist remains incomplete: restore IRs/settings/setlist names/user defaults on hardware, import
-`.hlb` or the default target, and run live look on a unit with the bridge port.
+The manual checklist is otherwise complete for presets, favourites, settings and setlist names. Live look is now
+verified on the connected Floor; the round-9 follow-up below resolves the remaining items.
+
+### Follow-up from the standalone protocol (2027-01-01, round 9)
+
+- **Split-model `.hlx` conversion — pass on hardware.** `planHlx`/`planTone` now allow a rebuilt template's
+  junction model to follow the tone, and only `toneToPresetBlob` enables that option. A hardware import of
+  `BAS:WrkngMandrin` (which wants `HD2_AppDSPFlowSplitXOver`) into `setlist 0 / number 4` reported
+  “1 presets imported.” and read back that name and fingerprint; restoring from backup 4 reported
+  “Restored 1 unit.” and previewed 0 writes. `floor-parity-tone-blob.test.ts` covers a SplitAB tone and the
+  resulting junction model.
+- **IR restore — pass on hardware.** Two `.hxb` files held different IR samples for slot 126.
+  `backup restore parts:["irs"]` wrote the first (“Restored 1 unit.”), preview then read unchanged; restoring
+  the second reported “Restored 1 unit.” and made the first preview list one `write`; restoring the first again
+  returned it to unchanged. Clearing slot 127 through `clear` left the slot empty again.
+- **`.hlb` bundle export/import — pass on hardware.** `exportBundle` wrote `/tmp/hx-bundle-test.hlb` with the
+  eight setlists (128, 128, 4, 8, 0, 0, 0 and 43 presets). A two-preset bundle taken from it imported with
+  `scope:"loaded"` and reported “2 presets imported.” with no notes.
+- **Default first-empty import target — probed on hardware without a write.** With setlist 3 loaded (valid
+  places 0–7), a deliberately unconvertible `.hlx` made the production import path choose target number 8. The
+  target was observed through a temporary log, the import reported “Nothing was imported,” and the log was
+  removed before the final build.
+- **Per-block NAM version selector — UI on hardware.** The Workbench inspector now says “Amp on this block” with
+  its Number and a Version row. A temporary `HD2_AmpNAMLite` block at number 1 showed **A2 Lite** active and
+  Lite 16, Lite 14, Pedal and Full disabled because none are installed. The temporary block was discarded by
+  loading another stored preset and returning. `block-version-view.test.ts` covers the grouping; the
+  `useVersion` action remains covered by `live-slot-service.test.ts`.
+- **After the user restarted the hung Floor:** the four temporary `New Preset` entries in setlist 2 were gone
+  (`places` read them empty), while the rest was unchanged. A full preview against backup 4 now lists exactly
+  those four `New Preset` presets as `write`, with 307 other presets, 35 settings, 19 skipped settings and 8
+  setlist names unchanged. They were not restored again.
+- **Setlist 0 after a full `.hls` round trip:** a later import reported 94 of 128, and after reconnecting the
+  Floor all 307 preset fingerprints matched backup 5 exactly (`preview` reports 0 writes). Three preset-list
+  labels are shifted: index 69 reads `RABEAAFRO LEAD` instead of `RIFFS AND BEARDS`, index 70 reads
+  `RIFFS AND BEARDS` instead of `FELIX MARK IV`, and index 71 reads `FELIX MARK IV` instead of
+  `FELIX JAZZ 120`. Writes and renames of those places were answered “could not be confirmed by reading the
+  place back,” including after adding the missing NUL to full-length names. The labels survived a Floor power
+  cycle and an app relaunch; another retry shifted index 71 too. Preset content itself still matches baseline.

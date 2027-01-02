@@ -13,8 +13,16 @@ import {
   type UnboundSetting,
   type UnboundSettingsTable,
 } from "../../../domain/backend/firmware/settingsTable";
+import { globalSettingsRows, readGlobalSettingsValue } from "../../../domain/backend/firmware/globalSettingsList";
+import { groupSettings } from "../../../domain/backend/firmware/settingsReading";
 import type { SettingsReading, SettingsRow } from "../../../shared/types/floorSettings";
-import { CMD_READ_SETTING, CMD_WRITE_SETTING, K_SETTING_ID, K_VALUE } from "../../../domain/backend/usb/constants";
+import {
+  CMD_ALL_SETTINGS,
+  CMD_READ_SETTING,
+  CMD_WRITE_SETTING,
+  K_SETTING_ID,
+  K_VALUE,
+} from "../../../domain/backend/usb/constants";
 import { isUsbMap, mapGet, usbMap } from "../../../domain/backend/usb/types";
 import type { FloorSettingsPort } from "./FloorSettingsWorker";
 
@@ -28,14 +36,20 @@ export class LiveFloorSettingsPort implements FloorSettingsPort {
   /** Reads every value its shown settings share and reports a current or honestly unavailable reading. */
   async read(): Promise<SettingsReading> {
     const state = settingsTableFromFloorIdentity(this.session.editor.info());
-    if (state.state !== "valid") {
-      this.clear();
-      return unavailable(this.session.syncEpoch, state);
-    }
+    const table = state.state === "valid" ? state.table : null;
     try {
-      const words = this.readWords(state.table);
-      const reading = settingsReadingFromTable(this.session.syncEpoch, new Date().toISOString(), state.table, words);
-      this.table = state.table;
+      const rows = this.readRows(table);
+      if (rows === null) {
+        this.clear();
+        return unavailable(this.session.syncEpoch, state);
+      }
+      const reading: SettingsReading = {
+        connectionId: this.session.syncEpoch,
+        readAt: new Date().toISOString(),
+        groups: groupSettings(rows),
+        status: "current",
+      };
+      this.table = table;
       this.reading = reading;
       return reading;
     } catch (error) {
@@ -50,19 +64,46 @@ export class LiveFloorSettingsPort implements FloorSettingsPort {
     }
   }
 
+  /** Reads the stock answers and, when present, the build's own Unbound settings table. */
+  private readRows(table: UnboundSettingsTable | null): SettingsRow[] | null {
+    const rows: SettingsRow[] = [];
+    let values: ReturnType<typeof readGlobalSettingsValue> = null;
+    try {
+      values = readGlobalSettingsValue(this.channel().request(CMD_ALL_SETTINGS));
+    } catch {
+      values = null;
+    }
+    if (values) rows.push(...globalSettingsRows(values));
+    if (table) rows.push(...this.tableRows(table));
+    return values || table ? rows : null;
+  }
+
+  /** Reads the build's own settings rows from its pack-word table. */
+  private tableRows(table: UnboundSettingsTable): SettingsRow[] {
+    const reading = settingsReadingFromTable(
+      this.session.syncEpoch,
+      new Date().toISOString(),
+      table,
+      this.readWords(table),
+    );
+    return reading.groups.flatMap((group) => group.rows);
+  }
+
   /** Rechecks the pack word, preserves its other fields, then makes exactly one write attempt. */
   async write(settingId: string, value: unknown): Promise<"confirmed" | "refused" | "unknown"> {
     const previous = this.reading;
-    const table = this.table;
-    if (!previous || !table) return "refused";
+    if (!previous) return "refused";
     const previousRow = findRow(previous, settingId);
-    const setting = findSetting(table, settingId);
-    if (!previousRow || !setting) return "refused";
+    if (!previousRow) return "refused";
     const fresh = await this.read();
     const freshRow = fresh.status === "current" ? findRow(fresh, settingId) : undefined;
     if (!freshRow || freshRow.rawValue !== previousRow.rawValue) return "refused";
-    if (typeof value !== "number" || !Number.isInteger(value)) return "refused";
     if (!checkSettingValue(freshRow, value).ok) return "refused";
+    if (typeof value !== "number" && typeof value !== "boolean") return "refused";
+    if (!settingId.startsWith("0x")) return this.writeListedSetting(freshRow.identifier, value);
+    const table = this.table;
+    const setting = table ? findSetting(table, settingId) : undefined;
+    if (!table || !setting || typeof value !== "number" || !Number.isInteger(value)) return "refused";
     const rawWord = this.readWord(setting.word);
     if (settingValue(setting, rawWord) !== freshRow.rawValue) return "refused";
     const next = withSettingValue(setting, rawWord, value);
@@ -73,6 +114,24 @@ export class LiveFloorSettingsPort implements FloorSettingsPort {
         usbMap([
           [K_SETTING_ID, setting.word],
           [K_VALUE, next],
+        ]),
+      );
+      return "confirmed";
+    } catch {
+      return "unknown";
+    }
+  }
+
+  /** Writes one stock/global setting by the number its all-settings row carries. */
+  private writeListedSetting(identifier: string, value: number | boolean): "confirmed" | "refused" | "unknown" {
+    const number = Number(identifier);
+    if (!Number.isInteger(number)) return "refused";
+    try {
+      this.channel().request(
+        CMD_WRITE_SETTING,
+        usbMap([
+          [K_SETTING_ID, number],
+          [K_VALUE, value],
         ]),
       );
       return "confirmed";

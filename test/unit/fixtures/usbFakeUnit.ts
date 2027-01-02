@@ -21,8 +21,8 @@ import {
   CMD_GET_CURRENT,
   CMD_GET_EDITBUF,
   CMD_LIB_PRESET_LIST,
+  CMD_LIB_RENAME_SETLIST,
   CMD_LIB_RENAME_PRESET,
-  CMD_RENAME_PRESET,
   CMD_SET_EDITBUF,
   OP_LIST_SETLISTS,
   NOTIFY,
@@ -213,10 +213,17 @@ export class FakeUnit {
     if (command === OP_LIST_SETLISTS) {
       return this.setlists.map((name, index) => usbMap([[index, name]]));
     }
-    if (command === CMD_LIB_RENAME_PRESET || command === CMD_RENAME_PRESET) {
+    if (command === CMD_LIB_RENAME_PRESET) {
       const index = mapGet(params, K_PRESET);
       if (typeof index === 'number' && index >= 0 && index < this.presets.length) {
         this.presets[index] = (mapGet(params, K_NAME) as Uint8Array) ?? new Uint8Array(0);
+      }
+      return null;
+    }
+    if (command === CMD_LIB_RENAME_SETLIST) {
+      const index = mapGet(params, K_SETLIST);
+      if (typeof index === 'number' && index >= 0 && index < this.setlists.length) {
+        this.setlists[index] = (mapGet(params, K_NAME) as Uint8Array) ?? new Uint8Array(0);
       }
       return null;
     }

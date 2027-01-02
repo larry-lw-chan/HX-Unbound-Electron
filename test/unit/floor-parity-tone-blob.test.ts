@@ -72,6 +72,29 @@ describe("toneToPresetBlob", () => {
       toneToPresetBlob({ name: document.data.meta.name, tone: document.data.tone }, blob, catalog, models()),
     ).toThrow(/cannot place/);
   });
+
+  it("takes the split junction model the tone asks for when the template holds another", () => {
+    const sources = helixSources();
+    const symbols = JSON.parse(sources["Helix.sym"] ?? "[]") as Array<Record<string, unknown>>;
+    symbols.push({ symbol: "HD2_AppDSPFlowSplitAB" }, { symbol: "HD2_AppDSPFlowSplitXOver" });
+    sources["Helix.sym"] = JSON.stringify(symbols);
+    const catalog = new Catalog(sources);
+    const blob = new Uint8Array(readFileSync(resolve("test/fixtures/parity/helix-synthetic.bin")));
+    const document = JSON.parse(readFileSync(resolve("test/unit/fixtures/helix-synthetic.hlx"), "utf8")) as {
+      data: { meta: { name: string }; tone: Record<string, unknown> };
+    };
+    delete (document.data.tone.dsp0 as Record<string, unknown>).block2;
+    const split = (document.data.tone.dsp0 as Record<string, Record<string, unknown>>).split;
+    if (!split) throw new Error("the fixture has no split");
+    split["@model"] = "HD2_AppDSPFlowSplitAB";
+
+    const out = toneToPresetBlob({ name: document.data.meta.name, tone: document.data.tone }, blob, catalog, models());
+    const slot = decodePreset(out, false).slots.find((item) => item.kind === 2);
+    expect(slot).toBeDefined();
+    expect(decodePreset(out, false).junctionModel(slot!.index)).toBe(
+      catalog.resolve("HD2_AppDSPFlowSplitAB", {})!.number,
+    );
+  });
 });
 
 describe("tone backup hashes", () => {

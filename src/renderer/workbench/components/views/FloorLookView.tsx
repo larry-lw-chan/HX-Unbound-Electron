@@ -35,7 +35,15 @@ function Say({ tokens = [] }: { tokens?: LookToken[] }) {
 }
 
 /** Implements the `LookPanel` helper in the floor look view module. */
-function LookPanel({ model, act }: { model: LookViewModel; act: Partial<WorkbenchActions> }) {
+function LookPanel({
+  model,
+  act,
+  onEnableLiveLook,
+}: {
+  model: LookViewModel;
+  act: Partial<WorkbenchActions>;
+  onEnableLiveLook?: () => void;
+}) {
   const grid = model.grid;
   /** Implements the `doOp` helper in the floor look view module. */
   const doOp = (op: LookOp): void => {
@@ -69,6 +77,15 @@ function LookPanel({ model, act }: { model: LookViewModel; act: Partial<Workbenc
             {action.label}
           </button>
         ))}
+        {onEnableLiveLook ? (
+          <button
+            className="btn"
+            title="A look change reaches the Floor at once; its save follows in the background."
+            onClick={onEnableLiveLook}
+          >
+            Turn on live look
+          </button>
+        ) : null}
         <FloorChip send={floorAsk} state={model.floor} onOpenPacks={() => act.lookScope?.("packs")} />
       </div>
       {model.scope === "packs" ? (
@@ -214,10 +231,18 @@ interface FloorLookViewProps {
 export default function FloorLookView({ data, actions, half = false }: FloorLookViewProps = {}) {
   const context = useOptionalWorkbenchRuntime();
   const storedLook = useOptionalWorkbenchStore((state) => state.lookView);
+  const liveLook = useOptionalWorkbenchStore((state) => state.server.liveLook ?? null);
   const model = data || storedLook;
   const act: Partial<WorkbenchActions> = actions || context?.actions || {};
+  const enableLiveLook =
+    context?.ask && (!liveLook || liveLook.status === "off")
+      ? () => context.ask("liveLook", { what: "enable" })
+      : undefined;
   if (!model) return null;
-  if (half) return <LookPanel model={model} act={act} />;
+  if (half) {
+    const live = enableLiveLook;
+    return <LookPanel model={model} act={act} {...(live ? { onEnableLiveLook: live } : {})} />;
+  }
   return (
     <div className="flfull">
       <div className="left">
@@ -248,7 +273,7 @@ export default function FloorLookView({ data, actions, half = false }: FloorLook
           ))}
         </div>
       </div>
-      <LookPanel model={model} act={act} />
+      <LookPanel model={model} act={act} {...(enableLiveLook ? { onEnableLiveLook: enableLiveLook } : {})} />
     </div>
   );
 }

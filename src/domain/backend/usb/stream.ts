@@ -141,6 +141,7 @@ export class Port implements StreamPort {
   readonly streams: Stream[] = [];
   heartbeatIntervalSeconds = HB_INTERVAL;
   private heartbeatTimer: ReturnType<typeof setInterval> | null = null;
+  private bridgeSink: ((message: TransportMessage) => void) | null = null;
 
   /** Initializes the Port instance and its dependencies. */
   constructor(
@@ -163,6 +164,17 @@ export class Port implements StreamPort {
     return buf.length > 0;
   }
 
+  /** Gives the link-bridge relay the messages tool streams exchange on port 0x03F1. */
+  setBridgeSink(sink: ((message: TransportMessage) => void) | null): void {
+    this.bridgeSink = sink;
+  }
+
+  /** Writes a tool frame and reads the reply in the same turn, keeping large look reads fast. */
+  writeBridgeFrame(data: Uint8Array): void {
+    this.link.write(data);
+    this.poll(10);
+  }
+
   /** Implements the `route` helper in the stream module. */
   private route(buf: Uint8Array, forStream?: Stream): void {
     for (const message of parseMessages(buf)) this.routeOne(message, forStream);
@@ -170,6 +182,15 @@ export class Port implements StreamPort {
 
   /** Implements the `routeOne` helper in the stream module. */
   private routeOne(message: TransportMessage, forStream?: Stream): void {
+    if (
+      this.bridgeSink &&
+      message.source === 0x03f1 &&
+      message.destination >= 0x10f0 &&
+      message.destination <= 0x10f3
+    ) {
+      this.bridgeSink(message);
+      return;
+    }
     const target = this.streamFor(message) ?? forStream ?? this.streams[0];
     if (target === undefined) return;
     try {

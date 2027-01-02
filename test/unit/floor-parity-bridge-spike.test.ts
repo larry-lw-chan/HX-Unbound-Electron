@@ -134,4 +134,24 @@ describe("link bridge host", () => {
     child.emit("close", 0);
     expect(exits).toEqual([true]);
   });
+
+  it("passes the store file and last-sent record to the live tool", () => {
+    const child = fakeChild();
+    const spawned: string[][] = [];
+    const session = new FloorLiveSession({
+      command: "python3",
+      script: "/tools/floor_look.py",
+      storePath: "/tmp/floor-send.json",
+      recordPath: "/tmp/floor-sent.json",
+      onEvent: () => undefined,
+      spawnProcess: (_command, args) => {
+        spawned.push(args);
+        return child as unknown as ChildProcess;
+      },
+    });
+    expect(session.start()).toBe(true);
+    expect(spawned).toEqual([
+      ["/tools/floor_look.py", "live", "--input", "/tmp/floor-send.json", "--record", "/tmp/floor-sent.json", "--json"],
+    ]);
+  });
 });

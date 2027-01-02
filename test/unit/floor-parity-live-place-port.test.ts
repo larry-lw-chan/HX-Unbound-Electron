@@ -45,6 +45,9 @@ function fakeEditor(places: { name: string; bytes: Uint8Array }[]): LiveEditor {
     renamePreset: (setlist: number, preset: number, name: string) => {
       places[preset] = { name, bytes: places[preset]?.bytes ?? new Uint8Array() };
     },
+    renameSetlist: (index: number, name: string) => {
+      if (index >= 0 && index < setlistNames.length) setlistNames[index] = name;
+    },
     librarian: {
       request(command: number, params: UsbMap) {
         if (command === CMD_LIB_READ_PRESET) return read(params);
@@ -126,5 +129,12 @@ describe("LivePresetPlacePort", () => {
     });
     expect(place.some((message) => message.type === "places" && message.places.what === "done")).toBe(true);
     expect(places[0]?.name).toBe("After");
+  });
+
+  it("renames a setlist and returns its fresh read-back name", async () => {
+    const { port } = make([{ name: "Before", bytes: bytes("same") }]);
+    expect(await port.renameSetlist(1, "Second Set")).toBe(true);
+    expect(await port.setlistNames()).toEqual(["Set One", "Second Set"]);
+    expect(await port.renameSetlist(1, "trailing ")).toBe(false);
   });
 });

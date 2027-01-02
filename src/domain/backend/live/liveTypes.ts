@@ -14,7 +14,7 @@ import type {
   TonePort,
 } from "../session/types";
 import type { CurrentPreset } from "../usb/editor";
-import type { UsbMap, UsbValue } from "../usb/types";
+import type { TransportMessage, UsbMap, UsbValue } from "../usb/types";
 import type { LiveParityPort } from "./liveParityDispatch";
 import type { LiveScheduler } from "./liveSyncTypes";
 import type { LiveSyncTrace } from "./liveSyncTrace";
@@ -53,6 +53,7 @@ export interface LiveEditor {
   loadPreset(preset: number, setlist?: number, settle?: number): CurrentPreset;
   savePreset(setlist?: number, preset?: number, name?: string, settle?: number): void;
   renamePreset(setlist: number, preset: number, name: string, settle?: number): void;
+  renameSetlist(setlist: number, name: string, settle?: number): void;
   clearBlock(block: number): void;
   setBlockModel(block: number, model: number, paired?: number | null): void;
   setBlockParam(block: number, index: number, value: boolean | number, options?: { float?: boolean }): void;
@@ -70,6 +71,10 @@ export interface LiveEditor {
   editor?: LiveEditorChannel;
   /** The librarian service channel used by capture-store and other non-editor commands. */
   librarian?: LiveEditorChannel;
+  /** Receives the transport messages addressed to the link-bridge tool hosts. */
+  setBridgeSink?(sink: ((message: TransportMessage) => void) | null): void;
+  /** Writes one transport frame from a linked tool to the shared link. */
+  writeBridgeFrame?(data: Uint8Array): void;
   port?: {
     readonly link?: { readonly product?: number };
     startHeartbeat?(interval?: number): void;

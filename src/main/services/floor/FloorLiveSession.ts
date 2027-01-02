@@ -11,6 +11,12 @@ import { floorToolEnvironment } from "./FloorToolRunner";
 export interface FloorLiveSessionOptions {
   command: string;
   script: string;
+  /** The store file the worker reads before any look request arrives. */
+  storePath?: string;
+  /** The last-sent record the worker checks every look against. */
+  recordPath?: string;
+  /** The catalog resource folder the tool reads model names from. */
+  hxEditRes?: string;
   env?: NodeJS.ProcessEnv;
   onEvent: (event: LiveLookEvent) => void;
   /** The worker ended: it said `gone`, or its process closed for another reason. */
@@ -42,7 +48,11 @@ export class FloorLiveSession implements FloorLiveSessionPort {
   start(): boolean {
     if (this.running) return true;
     const env = floorToolEnvironment(this.options.env ?? process.env);
-    const args = [this.options.script, "live", "--json"];
+    const args = [this.options.script, "live"];
+    if (this.options.storePath) args.push("--input", this.options.storePath);
+    if (this.options.recordPath) args.push("--record", this.options.recordPath);
+    args.push("--json");
+    if (this.options.hxEditRes) env.HX_EDIT_RES = this.options.hxEditRes;
     const spawnProcess =
       this.options.spawnProcess ??
       ((command: string, argv: string[], childEnv: NodeJS.ProcessEnv) =>

@@ -3,6 +3,49 @@
 This changelog describes the behaviour of the Electron desktop app in this repository. Earlier releases were
 script-based macOS/Windows launchers; those are retired and their old manuals are no longer shipped.
 
+## Whole-Floor settings, setlist rename and the live-look store
+
+- **Setlist rename is wired through the editor protocol.** The standalone editor's librarian command 3 renames a
+  setlist; the preset rename is librarian command 6. The USB editor now sends those commands on the librarian
+  service, the live stored-place port reads the setlists back to confirm the name, and the existing `places`
+  `renameSetlist` action reaches it. On the connected Floor, setlist 7 was renamed from “TEMPLATES” to
+  “PARITY TEST” and back, each action answered `done`.
+- **The Floor settings page reads the whole Global Settings table.** Editor command 0x55 (read all settings) is
+  decoded into groups, and the standalone's `floor_settings_list.json` supplies names, words, defaults and the
+  writable-menu flags. The 54 stock rows are merged with the build's own Unbound settings table (28 rows on the
+  connected Floor, 82 rows in all). Writable Global Settings use editor commands 0x18/0x19, including boolean rows,
+  and the restore path now writes both number and boolean setting values.
+- **The settings page uses the standalone arrangement:** a group tab list with the changed count beside each group,
+  and the selected group's pages in a two-column panel. The backup files action is named “Back up Unbound…” and the
+  restore action “Restore Unbound…”.
+- **Hardware settings restore passed.** A fresh backup (`/tmp/hx-backup-4.hxb`) held 54 setting values. Changing
+  “Preset Numbering” on the Floor made the preview list one `write`; `backup restore parts:["settings"]` reported
+  “Restored 1 unit.” and the next preview showed 0 writes (35 unchanged, 19 skipped as “on-the-floor”).
+- **User-default restore passed on hardware.** The Wah block's values were saved as a default for `HD2_WahWeeper`
+  (`defaults {what:"save"}`); a new `/tmp/hx-backup-5.hxb` carried it. Forget removed the local default, the
+  preview listed one `userDefault` write, and `backup restore parts:["userDefaults"]` reported “Restored 1 unit.”;
+  the stored values matched the backup. The temporary default was forgotten afterwards.
+- **A completed restore journal no longer hijacks the next restore.** When two restores from the same Floor state
+  produced the same safety-backup content hash, `runRestoreJob` reused the previous completed journal and reported
+  “Restored 0 units.” A completed journal now gets a fresh plan; a regression test covers two different plans under
+  one safety hash. On the Floor, a presets restore after a completed settings restore wrote the expected 4 units.
+- **IR restore passed on hardware.** Two crafted `.hxb` files carried different IRs at slot 126. Restoring the
+  first reported “Restored 1 unit.” and its preview read unchanged. Restoring the second reported “Restored
+  1 unit.”, made the first backup list a `write`, and restoring the first again made it unchanged once more.
+  Clearing slot 127 through `clear` left the slot empty. `floor-parity-live-backup-ir.test.ts` still covers
+  upload, read-back and the changed-slot skip.
+- **The live-look stack now runs on the connected Floor.** `FloorLiveService.lookRecord()` produces the store
+  record; the worker writes it to the staging path and starts `floor_look.py live` with `--input`, `--record` and
+  `--json`. `LiveToolBridge.ts` opens the tool's socket and relays its transport frames on host ports
+  `0x10F0–0x10F3` to bridge port `0x03F1` through the editor's shared USB port; `LiveLookCatalog.ts` supplies the
+  HX Edit resource layout the tool asks for while building its model-picture map. A `look` change queues a
+  live-look change after the settings are saved, and the Workbench Floor look page has a “Turn on live look”
+  control.
+  - **Hardware pass:** enabling read the look to `upToDate`; changing the Wah block's scene to “Walnut Table”
+    reached `onFloorSaving` and then `upToDate`; changing it back to “Studio Desk” also saved and returned
+    `upToDate`, leaving the app's `settings.json` identical to its pre-test copy. `liveLook {what:"close"}`
+    returned `off` and stopped the worker.
+
 ## Live preset files (.hlx, .hls, .hlb)
 
 - The live worker now answers the `files` parity family through `PresetFileService`: the preset-file port is built
@@ -18,8 +61,32 @@ script-based macOS/Windows launchers; those are retired and their old manuals ar
   digit tone rounding let a second import take 92 presets; the remaining 36 all want a different split model
   (`HD2_AppDSPFlowSplitXOver` / `HD2_AppDSPFlowSplitAB` vs the chain’s `HD2_AppDSPFlowSplitY`). After the rounding
   change the remaining restore reported “Restored 4 units.” and the preview was again 0 writes.
+- **Split-model `.hlx` tones now convert.** `planHlx`/`planTone` accept an explicit junction-change option, used
+  only by the blob builder, so a tone that asks for `HD2_AppDSPFlowSplitAB` or `HD2_AppDSPFlowSplitXOver` changes
+  the template’s `HD2_AppDSPFlowSplitY` instead of being skipped. A hardware import of `BAS:WrkngMandrin` (Split
+  XOver) into `setlist 0 / number 4` reported “1 presets imported.” and read back that name and fingerprint; a
+  presets restore from backup 4 then reported “Restored 1 unit.” and returned the preview to 0 writes.
+- **`.hlb` bundle export/import passed on hardware.** `exportBundle` wrote `/tmp/hx-bundle-test.hlb` with the eight
+  setlists (128, 128, 4, 8, 0, 0, 0 and 43 presets). A two-preset `.hlb` taken from that bundle imported with
+  `scope:"loaded"` and reported “2 presets imported.” with no notes.
+- **Default first-empty target probed without writing.** With setlist 3 loaded (presets at 0–7), a deliberately
+  unconvertible `.hlx` showed the first empty target was number 8; the import reported “Nothing was imported” and
+  wrote nothing. The probe log was removed before the final build.
+- **Full-length preset names keep their terminator.** `asciiField` now always leaves a NUL after the name, even
+  at 16 characters; `renamePreset` and preset writes already use that helper. `backend-usb-editor.test.ts`
+  asserts the 17-byte field for a 16-character name.
 - `test/unit/floor-parity-tone-blob.test.ts` checks the tone→blob converter against the synthetic fixtures;
   `floor-parity-files-live.test.js` stays the service-level suite.
+
+## Per-block NAM version selector
+
+- The Workbench inspector's NAM panel now has the standalone's “Amp on this block” heading, its Number, and a
+  Version row. `BlockVersionView.ts` groups the original, store and legacy IR version rows for the selected
+  capture; the row shows A2 Lite, Lite 16, Lite 14, Pedal and Full, marks the current one, and disables versions
+  that are not on the Floor. Choosing an available version sends `levels {do:"useVersion", arg, key}`.
+- On hardware a temporary `HD2_AmpNAMLite` block at number 1 showed **A2 Lite** active and the four missing
+  versions disabled. No installed Light version was available to switch to; `live-slot-service.test.ts` covers
+  the `useVersion` path. The temporary block was discarded by loading another stored preset and returning.
 
 ## Live Favorites carried by whole-Floor backup and restore
 

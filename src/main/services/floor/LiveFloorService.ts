@@ -128,6 +128,18 @@ export class LiveFloorService implements LiveFloorPort {
     return this.startTransfer("look", discard);
   }
 
+  /** The look record the pinned live tool reads, and its staging and last-sent files. */
+  lookRecord(): { record: Record<string, unknown>; storePath: string; recordPath: string } | null {
+    const host = this.options.currentHost();
+    if (!host || !this.files.sent()) return null;
+    const store = serviceStore(this.options, host, false);
+    return {
+      record: lookStore(store.store, this.files.sent()),
+      storePath: this.files.sendPath,
+      recordPath: this.files.sentPath,
+    };
+  }
+
   /** Implements the `close` operation. */
   async close(): Promise<void> {
     this.closed = true;

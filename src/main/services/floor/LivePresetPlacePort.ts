@@ -86,9 +86,15 @@ export class LivePresetPlacePort implements PresetPlacePort {
     return this.editor.setlistNames();
   }
 
-  /** A setlist rename is not in the editor protocol yet, so it is reported unconfirmed. */
-  async renameSetlist(_index: number, _name: string): Promise<boolean> {
-    return false;
+  /** Renames one setlist and confirms the name from a fresh Floor reading. */
+  async renameSetlist(index: number, name: string): Promise<boolean> {
+    if (!Number.isInteger(index) || index < 0 || !/^[\x20-\x7e]{0,15}[\x21-\x7e]$/.test(name)) return false;
+    try {
+      this.editor.renameSetlist(index, name);
+      return this.editor.setlistNames()[index] === name;
+    } catch {
+      return false;
+    }
   }
 
   /** The loaded preset's identity and the content file of its current edit buffer. */

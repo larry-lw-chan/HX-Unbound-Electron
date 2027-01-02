@@ -26,12 +26,6 @@ function hash(bytes: Uint8Array): string {
   return createHash("sha1").update(bytes).digest("hex");
 }
 
-/** The plain JSON value a setting row holds, or undefined for a value a backup cannot carry. */
-function settingValue(value: unknown): string | number | boolean | undefined {
-  if (typeof value === "string" || typeof value === "number" || typeof value === "boolean") return value;
-  return undefined;
-}
-
 export class LiveBackupFloorPort implements ParityFloorPort {
   private readonly settings: LiveFloorSettingsPort;
   private readonly restoreContent = new Map<string, Uint8Array>();
@@ -227,7 +221,8 @@ export class LiveBackupFloorPort implements ParityFloorPort {
     if (!row || JSON.stringify(row.rawValue) !== unit.expected)
       return { state: "skipped", reason: "the setting changed" };
     const value = JSON.parse(unit.target) as unknown;
-    if (typeof value !== "number") return { state: "skipped", reason: "this setting value is not writable here" };
+    if (typeof value !== "number" && typeof value !== "boolean")
+      return { state: "skipped", reason: "this setting value is not writable here" };
     const written = await this.settings.write(unit.identifier ?? "", value);
     if (written !== "confirmed") return { state: written === "unknown" ? "failed" : "skipped", reason: written };
     const after = await this.settings.read();
@@ -280,8 +275,9 @@ export class LiveBackupFloorPort implements ParityFloorPort {
     if (reading.status !== "current") return [];
     const out: BackupSetting[] = [];
     for (const row of reading.groups.flatMap((group) => group.rows)) {
-      const value = settingValue(row.rawValue);
-      if (value === undefined) continue;
+      if (!/^\d+$/.test(row.identifier)) continue;
+      const value = row.rawValue;
+      if (typeof value !== "number" && typeof value !== "boolean" && typeof value !== "string") continue;
       out.push({
         identifier: row.identifier,
         name: row.label,

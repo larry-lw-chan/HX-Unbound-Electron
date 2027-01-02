@@ -85,7 +85,7 @@ export function toneToPresetBlob(
   catalog: Catalog,
   models: LiveModelContext,
 ): Uint8Array {
-  const plan = planTone(tone, template, catalog);
+  const plan = planTone(tone, template, catalog, true);
   if (plan.skipped.length > 0)
     throw new Error(`the tone has content the converter cannot place: ${plan.skipped.join("; ")}`);
   const cabs = cabValuesBySlot(tone.tone, catalog);

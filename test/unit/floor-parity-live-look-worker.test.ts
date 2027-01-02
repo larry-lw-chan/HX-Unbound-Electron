@@ -25,4 +25,40 @@ describe("liveLook worker wiring", () => {
     expect(messages.at(-1)).toMatchObject({ type: "liveLook", look: { status: "off" } });
     rmSync(folder, { recursive: true, force: true });
   });
+
+  it("uses the worker-built look store rather than a renderer record", () => {
+    const folder = mkdtempSync(join(tmpdir(), "hx-live-look-worker-"));
+    const messages: ServerMessage[] = [];
+    const session = { editor: { info: () => ({}) }, syncEpoch: "test" } as unknown as LiveSessionService;
+    const worker = createLiveLookWorker(
+      session,
+      { resources: "", rendererRoot: "" },
+      {},
+      folder,
+      false,
+      (message) => messages.push(message),
+      () => ({ record: { built: "here" }, storePath: "/tmp/unused-store.json", recordPath: "/tmp/unused-sent.json" }),
+    );
+    worker.handle({ what: "enable", record: { fromRenderer: true } });
+    expect(messages.at(-1)).toMatchObject({ type: "liveLook", look: { record: { built: "here" } } });
+    rmSync(folder, { recursive: true, force: true });
+  });
+
+  it("tells the player to send the look first when the store is not available", () => {
+    const folder = mkdtempSync(join(tmpdir(), "hx-live-look-worker-"));
+    const session = { editor: { info: () => ({}) }, syncEpoch: "test" } as unknown as LiveSessionService;
+    const worker = createLiveLookWorker(
+      session,
+      { resources: "", rendererRoot: "" },
+      {},
+      folder,
+      false,
+      () => undefined,
+      () => null,
+    );
+    expect(worker.handle({ what: "enable" })).toEqual([
+      { type: "notice", text: "Send the look to the Floor first, then turn on live look." },
+    ]);
+    rmSync(folder, { recursive: true, force: true });
+  });
 });

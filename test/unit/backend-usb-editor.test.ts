@@ -4,9 +4,9 @@ import {
   CMD_CLEAR_BLOCK,
   CMD_GET_CURRENT,
   CMD_GET_EDITBUF,
+  CMD_LIB_RENAME_SETLIST,
   CMD_LIB_RENAME_PRESET,
   CMD_LOAD_PRESET,
-  CMD_RENAME_PRESET,
   CMD_SAVE_PRESET,
   CMD_SET_EDITBUF,
   CMD_SET_ENABLED,
@@ -110,15 +110,22 @@ describe("Editor request/reply over a fake unit", () => {
 
     editor.renamePreset(2, 1, "Renamed", 0);
     expect(editor.presetNames(2)).toEqual(["US Double Nrm", "Renamed"]);
-    const renamed = sent(unit, CMD_RENAME_PRESET)[0]!;
+    const renamed = sent(unit, CMD_LIB_RENAME_PRESET)[0]!;
     equalBytes(mapGet(renamed, K_NAME), asciiField("Renamed"));
   });
 
-  it("falls back to the librarian rename when the editor form is refused", () => {
-    const unit = new FakeUnit({ refuse: { [CMD_RENAME_PRESET]: -3 } });
+  it("renames a setlist through the librarian command the standalone editor uses", () => {
+    const unit = new FakeUnit();
     const editor = unitEditor(unit);
-    editor.renamePreset(0, 1, "Other name", 0);
-    expect(unit.commands.some(([command]) => command === CMD_LIB_RENAME_PRESET)).toBe(true);
+    editor.renameSetlist(1, "Second", 0);
+    expect(editor.setlistNames()).toEqual(["PRESETS", "Second"]);
+    const renamed = sent(unit, CMD_LIB_RENAME_SETLIST)[0]!;
+    expect(mapNumber(renamed, K_SETLIST)).toBe(1);
+    equalBytes(mapGet(renamed, K_NAME), asciiField("Second"));
+  });
+
+  it("keeps the NUL terminator on a full-length preset name", () => {
+    equalBytes(asciiField("1234567890123456"), bytes("1234567890123456\0"));
   });
 
   it("carries the typed direct-edit parameters", () => {
